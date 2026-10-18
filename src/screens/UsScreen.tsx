@@ -1,0 +1,256 @@
+// Us: this week's leaderboard, inviting friends, group reminders, and account settings.
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
+import { BellIcon, FlameIcon, PlusIcon } from '../components/Icons';
+import { daysUntil, parseShortDate, shortDate } from '../lib/dates';
+import { useStore } from '../state/store';
+import { Reminder, UNKNOWN_MEMBER } from '../state/types';
+import { colors, fonts, outline, sticker, type } from '../theme';
+
+const REPEAT_LABEL: Record<Reminder['repeat'], string> = { once: 'On the day', daily: 'Every day', weekly: 'Every week' };
+
+function clock(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}:${m.toString().padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+export function UsScreen() {
+  const { members, me, reminders, group } = useStore();
+  const [adding, setAdding] = useState(false);
+  const ranked = [...members].sort((a, b) => b.points - a.points || b.streak - a.streak);
+  const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
+  const topStreak = [...members].sort((a, b) => b.streak - a.streak)[0];
+
+  return (
+    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <Text style={type.hero}>Us</Text>
+
+      <View style={{ marginTop: 16 }}>
+        <SectionTitle title="This week" action={<Chip label="Resets Monday" color={colors.card} />} />
+        <View style={[styles.board, sticker(5)]}>
+          {ranked.map((m, i) => (
+            <View key={m.id} style={[styles.rankRow, i === 0 && styles.first, i === ranked.length - 1 && { borderBottomWidth: 0 }]}>
+              <Text style={styles.rank}>{i + 1}</Text>
+              <Avatar member={m} size={38} />
+              <View style={{ flex: 1 }}>
+                <Text style={type.bodyStrong}>{m.id === me.id ? 'You' : m.name}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <FlameIcon size={13} />
+                  <Text style={type.small}>{m.streak ? `${m.streak}-day streak` : 'No streak yet'}</Text>
+                </View>
+              </View>
+              <Text style={styles.points}>{m.points}</Text>
+            </View>
+          ))}
+        </View>
+        {topStreak && topStreak.streak > 1 && (
+          <Text style={[type.small, { marginTop: 8 }]}>
+            {topStreak.id === me.id ? 'You have' : `${topStreak.name} has`} the longest streak: {topStreak.streak} days.
+          </Text>
+        )}
+      </View>
+
+      {group && <Invite name={group.name} code={group.inviteCode} count={members.length} />}
+
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Group reminders" />
+        <Text style={[type.body, { marginBottom: 12 }]}>Set one and everyone in {group?.name ?? 'the group'} gets the same notification at the same time.</Text>
+        <View style={{ gap: 10 }}>
+          {reminders.map((r) => {
+            const d = daysUntil(r.dueDate);
+            return (
+              <Card key={r.id} style={styles.reminder}>
+                <View style={styles.days}>
+                  <Text style={styles.daysNum}>{d}</Text>
+                  <Text style={styles.daysLabel}>{d === 1 ? 'day' : 'days'}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={type.bodyStrong}>{r.title}</Text>
+                  <Text style={type.small}>
+                    {shortDate(r.dueDate)}, set by {r.setBy === me.id ? 'you' : byId(r.setBy).name}
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
+                    <BellIcon size={14} color={colors.inkSoft} />
+                    <Text style={type.small}>
+                      {REPEAT_LABEL[r.repeat]} at {clock(r.time)}
+                    </Text>
+                  </View>
+                </View>
+              </Card>
+            );
+          })}
+          {reminders.length === 0 && <Text style={type.small}>No reminders yet. Add an exam, a birthday or a rent date.</Text>}
+        </View>
+        {adding ? (
+          <AddReminder onDone={() => setAdding(false)} />
+        ) : (
+          <Button label="Add a reminder" variant="sun" icon={<PlusIcon />} onPress={() => setAdding(true)} style={{ marginTop: 16 }} />
+        )}
+      </View>
+
+      <Settings />
+    </ScrollView>
+  );
+}
+
+function Invite({ name, code, count }: { name: string; code: string; count: number }) {
+  const [copied, setCopied] = useState(false);
+  const message = `Join our group "${name}" on Orbit! Sign in with Google, choose "Join a group" and enter the code ${code}`;
+  return (
+    <View style={{ marginTop: 28 }}>
+      <SectionTitle title="Invite friends" action={<Chip label={`${count}/15`} color={colors.card} />} />
+      <Card tint={colors.violetSoft} style={{ gap: 12 }}>
+        <Text style={type.body}>Share this code. Friends enter it after signing in.</Text>
+        <Text style={styles.code} selectable accessibilityLabel={`Invite code ${code.split('').join(' ')}`}>
+          {code}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label="Share invite" small onPress={() => Share.share({ message })} disabled={count >= 15} />
+          <Button
+            label={copied ? 'Copied' : 'Copy code'}
+            small
+            variant="secondary"
+            onPress={async () => {
+              await Clipboard.setStringAsync(code);
+              setCopied(true);
+            }}
+          />
+        </View>
+        {count >= 15 && <Text style={type.small}>This group is full. Groups hold up to 15 people.</Text>}
+      </Card>
+    </View>
+  );
+}
+
+function AddReminder({ onDone }: { onDone: () => void }) {
+  const { addReminder, busy } = useStore();
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState('');
+  const [repeat, setRepeat] = useState<Reminder['repeat']>('daily');
+  const [time, setTime] = useState('21:00');
+  const parsed = parseShortDate(date);
+  const ready = title.trim() && parsed;
+
+  return (
+    <Card style={{ marginTop: 16 }} tint="#FFF6D6">
+      <Text style={type.heading}>New group reminder</Text>
+      <TextInput value={title} onChangeText={setTitle} maxLength={60} placeholder="What? e.g. Marketing exam" placeholderTextColor={colors.inkSoft} style={styles.input} />
+      <TextInput value={date} onChangeText={setDate} maxLength={12} placeholder="Date, e.g. 15 Nov" placeholderTextColor={colors.inkSoft} style={styles.input} />
+      {date.length > 2 && !parsed && <Text style={[type.small, { color: '#C0392B', marginTop: 4 }]}>Write the date like 15 Nov.</Text>}
+
+      <Text style={[type.bodyStrong, { marginTop: 14, marginBottom: 6 }]}>Remind everyone</Text>
+      <Options value={repeat} onChange={setRepeat} options={[['once', 'On the day'], ['daily', 'Daily'], ['weekly', 'Weekly']]} />
+      <Text style={[type.bodyStrong, { marginTop: 12, marginBottom: 6 }]}>At</Text>
+      <Options value={time} onChange={setTime} options={[['09:00', '9 am'], ['18:00', '6 pm'], ['21:00', '9 pm']]} />
+
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+        <Button
+          label={busy ? 'Adding…' : 'Add reminder'}
+          small
+          disabled={!ready || busy}
+          onPress={async () => {
+            if (!parsed) return;
+            await addReminder({ title: title.trim(), dueDate: parsed, repeat, time });
+            onDone();
+          }}
+        />
+        <Button label="Cancel" small variant="secondary" onPress={onDone} />
+      </View>
+    </Card>
+  );
+}
+
+function Settings() {
+  const { signOut, leaveGroup, deleteAccount, group, mode, busy } = useStore();
+  const [confirm, setConfirm] = useState<null | 'leave' | 'delete'>(null);
+
+  return (
+    <View style={{ marginTop: 36 }}>
+      <SectionTitle title="Settings" />
+      {confirm ? (
+        <Card tint="#FFE3E3" style={{ gap: 12 }}>
+          <Text style={type.heading}>{confirm === 'leave' ? `Leave ${group?.name ?? 'this group'}?` : 'Delete your account?'}</Text>
+          <Text style={type.body}>
+            {confirm === 'leave'
+              ? 'You stop seeing this group. You can rejoin later with its invite code.'
+              : 'This removes your profile, photos, messages and points from every group. It cannot be undone.'}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button
+              label={confirm === 'leave' ? 'Leave group' : 'Delete account'}
+              small
+              disabled={busy}
+              onPress={async () => {
+                if (confirm === 'leave') await leaveGroup();
+                else await deleteAccount();
+                setConfirm(null);
+              }}
+            />
+            <Button label="Keep it" small variant="secondary" onPress={() => setConfirm(null)} />
+          </View>
+        </Card>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <Row label="Sign out" onPress={signOut} />
+          <Row label={`Leave ${group?.name ?? 'group'}`} onPress={() => setConfirm('leave')} />
+          <Row label="Delete my account" onPress={() => setConfirm('delete')} danger />
+          {mode === 'sample' && <Text style={type.small}>Preview: these actions only reset the sample group.</Text>}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Row({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
+  return (
+    <Pressable onPress={onPress} style={styles.settingRow} accessibilityRole="button">
+      <Text style={[type.bodyStrong, danger && { color: '#B42318' }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Options<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {options.map(([v, label]) => {
+        const on = v === value;
+        return (
+          <Pressable key={v} onPress={() => onChange(v)} style={[styles.option, on && { backgroundColor: colors.violet }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+            <Text style={[styles.optionText, on && { color: '#FFFFFF' }]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40 },
+  board: { backgroundColor: colors.card, borderRadius: 24, borderWidth: outline, borderColor: colors.ink, overflow: 'hidden' },
+  rankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 2, borderBottomColor: colors.line },
+  first: { backgroundColor: '#FFF3C4' },
+  rank: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, width: 22 },
+  points: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
+  code: { fontFamily: fonts.display, fontSize: 36, letterSpacing: 8, color: colors.ink, textAlign: 'center' },
+  reminder: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
+  days: { width: 58, height: 58, borderRadius: 16, backgroundColor: colors.sun, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  daysNum: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.ink },
+  daysLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink },
+  input: {
+    fontFamily: fonts.body,
+    fontSize: 15,
+    color: colors.ink,
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginTop: 10,
+  },
+  option: { flex: 1, alignItems: 'center', borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingVertical: 8, backgroundColor: colors.card },
+  optionText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  settingRow: { borderWidth: 2, borderColor: colors.ink, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: colors.card },
+});

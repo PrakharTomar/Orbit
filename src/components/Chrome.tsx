@@ -1,0 +1,206 @@
+// App chrome: the group header with its switcher, the bottom tab bar and the toast.
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors, fonts, outline, sticker, type } from '../theme';
+import { ChatIcon, ChevronDown, DiceIcon, FlameIcon, PinIcon, PlusIcon, SunIcon, UsIcon } from './Icons';
+import { Toast } from '../state/types';
+import { useStore } from '../state/store';
+import { Button } from './ui';
+import { GroupSetupScreen } from '../screens/GroupSetupScreen';
+
+export type TabKey = 'today' | 'chat' | 'plans' | 'play' | 'us';
+
+const TABS: { key: TabKey; label: string; color: string; Icon: typeof SunIcon }[] = [
+  { key: 'today', label: 'Today', color: colors.sun, Icon: SunIcon },
+  { key: 'chat', label: 'Chat', color: colors.sky, Icon: ChatIcon },
+  { key: 'plans', label: 'Plans', color: colors.pink, Icon: PinIcon },
+  { key: 'play', label: 'Play', color: colors.mint, Icon: DiceIcon },
+  { key: 'us', label: 'Us', color: colors.violetSoft, Icon: UsIcon },
+];
+
+export function Header() {
+  const { me, group, groups, switchGroup } = useStore();
+  const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <View style={styles.header}>
+      <Pressable style={styles.groupPill} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Switch group">
+        <View style={styles.groupDot} />
+        <Text style={styles.groupName} numberOfLines={1}>
+          {group?.name ?? 'Orbit'}
+        </Text>
+        <ChevronDown />
+      </Pressable>
+      <View style={styles.stats}>
+        <View style={[styles.stat, { backgroundColor: colors.card }]} accessibilityLabel={`${me.streak}-day streak`}>
+          <FlameIcon size={16} />
+          <Text style={styles.statText}>{me.streak}</Text>
+        </View>
+        <View style={[styles.stat, { backgroundColor: colors.sun }]} accessibilityLabel={`${me.points} points this week`}>
+          <Text style={styles.statText}>{me.points} pts</Text>
+        </View>
+      </View>
+
+      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+        <View style={styles.sheet}>
+          {adding ? (
+            <View style={{ height: 560 }}>
+              <GroupSetupScreen
+                onCancel={() => setAdding(false)}
+                onDone={() => {
+                  setAdding(false);
+                  setOpen(false);
+                }}
+              />
+            </View>
+          ) : (
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+              <Text style={type.title}>Your groups</Text>
+              {groups.map((g) => {
+                const on = g.id === group?.id;
+                return (
+                  <Pressable
+                    key={g.id}
+                    onPress={() => {
+                      switchGroup(g.id);
+                      setOpen(false);
+                    }}
+                    style={[styles.groupRow, on && { backgroundColor: colors.violetSoft }]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={type.bodyStrong}>{g.name}</Text>
+                    <Text style={type.small}>{on ? 'Open now' : `Code ${g.inviteCode}`}</Text>
+                  </Pressable>
+                );
+              })}
+              <Button label="Start or join another group" variant="sun" icon={<PlusIcon />} onPress={() => setAdding(true)} />
+            </ScrollView>
+          )}
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+export function TabBar({ active, onChange }: { active: TabKey; onChange: (t: TabKey) => void }) {
+  return (
+    <View style={[styles.tabBar, sticker(3)]}>
+      {TABS.map(({ key, label, color, Icon }) => {
+        const on = key === active;
+        return (
+          <Pressable
+            key={key}
+            onPress={() => onChange(key)}
+            style={styles.tab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={label}
+          >
+            <View style={[styles.tabIcon, on && { backgroundColor: color, borderColor: colors.ink }]}>
+              <Icon size={24} fill={on ? colors.card : 'none'} />
+            </View>
+            <Text style={[styles.tabLabel, on && { fontFamily: fonts.bodyBold, color: colors.ink }]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function ToastBanner({ toast }: { toast: Toast }) {
+  const y = useRef(new Animated.Value(-140)).current;
+  useEffect(() => {
+    if (!toast) return;
+    y.setValue(-140);
+    Animated.sequence([
+      Animated.spring(y, { toValue: 0, friction: 6, useNativeDriver: true }),
+      Animated.delay(toast.kind === 'error' ? 4000 : 2200),
+      Animated.timing(y, { toValue: -140, duration: 250, useNativeDriver: true }),
+    ]).start();
+  }, [toast, y]);
+  if (!toast) return null;
+  const error = toast.kind === 'error';
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityLiveRegion="polite"
+      style={[styles.toast, sticker(3), error && { backgroundColor: '#FFD6D6' }, { transform: [{ translateY: y }] }]}
+    >
+      <Text style={styles.toastText}>{toast.text}</Text>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
+  groupPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.card,
+    borderWidth: outline,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    flexShrink: 1,
+  },
+  groupDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.violet, borderWidth: 2, borderColor: colors.ink },
+  groupName: { fontFamily: fonts.display, fontSize: 17, color: colors.ink, flexShrink: 1 },
+  stats: { flexDirection: 'row', gap: 8 },
+  stat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  statText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  backdrop: { flex: 1, backgroundColor: 'rgba(26, 20, 70, 0.35)' },
+  sheet: {
+    backgroundColor: colors.paper,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: outline,
+    borderColor: colors.ink,
+    maxHeight: '85%',
+    paddingBottom: 24,
+  },
+  groupRow: { borderWidth: 2, borderColor: colors.ink, borderRadius: 16, padding: 14, backgroundColor: colors.card, gap: 2 },
+  tabBar: {
+    flexDirection: 'row',
+    marginHorizontal: 12,
+    marginBottom: 10,
+    backgroundColor: colors.card,
+    borderWidth: outline,
+    borderColor: colors.ink,
+    borderRadius: 28,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  tab: { flex: 1, alignItems: 'center', gap: 2 },
+  tabIcon: { width: 44, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  tabLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.inkSoft },
+  toast: {
+    position: 'absolute',
+    top: 12,
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+    backgroundColor: colors.sun,
+    borderWidth: outline,
+    borderColor: colors.ink,
+    borderRadius: 22,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    zIndex: 50,
+  },
+  toastText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, textAlign: 'center' },
+});
+

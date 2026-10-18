@@ -1,0 +1,215 @@
+// Today: the home screen. Post your photo, see the group's day, play the game of the day, answer the daily question.
+import React, { useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { OrbitRing } from '../components/OrbitRing';
+import { Collage } from '../components/Collage';
+import { GameCard } from '../components/GameCard';
+import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
+import { CameraIcon } from '../components/Icons';
+import { pickPhoto } from '../lib/pickPhoto';
+import { daysUntil } from '../lib/dates';
+import { useStore } from '../state/store';
+import { Member, planStatus, UNKNOWN_MEMBER } from '../state/types';
+import { colors, fonts, outline, type } from '../theme';
+
+function todayLabel() {
+  return new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+export function TodayScreen() {
+  const { members, me, postPhoto, busy, yesterday, gameState } = useStore();
+  const posted = Boolean(me.photo);
+
+  async function onPost() {
+    const uri = await pickPhoto();
+    if (uri) await postPhoto(uri);
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+      <Text style={type.small}>{todayLabel()}</Text>
+      <Text style={[type.hero, { marginTop: 2 }]}>{posted ? 'You’re in orbit today' : 'Your tile is still empty'}</Text>
+
+      <View style={{ marginVertical: 8 }}>
+        <OrbitRing members={members} meId={me.id} />
+      </View>
+
+      <Button
+        label={busy ? 'Uploading…' : posted ? 'Change today’s photo' : 'Post today’s photo'}
+        variant={posted ? 'secondary' : 'primary'}
+        icon={<CameraIcon color={posted ? colors.ink : '#FFFFFF'} />}
+        onPress={onPost}
+        disabled={busy}
+      />
+      <Text style={[type.small, styles.center]}>
+        {posted
+          ? `Posted at ${me.postedAt}. The collage builds itself at midnight.`
+          : me.streak
+            ? `Post before midnight to keep your ${me.streak}-day streak.`
+            : 'Post before midnight to start your streak.'}
+      </Text>
+
+      <View style={styles.section}>
+        <SectionTitle title="Today’s photos" />
+        {!posted && members.length > 1 && <Text style={[type.body, { marginBottom: 12 }]}>Post yours to unblur everyone else’s.</Text>}
+        <View style={styles.grid}>
+          {members.map((m) => (
+            <PhotoTile key={m.id} member={m} isMe={m.id === me.id} locked={!posted && m.id !== me.id} />
+          ))}
+        </View>
+        {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>Invite friends from the Us tab to fill this grid.</Text>}
+      </View>
+
+      <View style={styles.section}>
+        <SectionTitle title="Game of the day" action={<GameChip />} />
+        <GameCard key={gameState.game.id} />
+      </View>
+
+      <DailyQuestion />
+      <Countdowns />
+
+      {yesterday.length > 0 && (
+        <View style={styles.section}>
+          <SectionTitle title="Yesterday" />
+          <Card style={{ padding: 10 }}>
+            <Collage photos={yesterday} />
+            <Text style={[type.small, { marginTop: 8, marginLeft: 4 }]}>
+              {yesterday.length} of {members.length} posted.{yesterday.length === members.length ? ' Full house!' : ''}
+            </Text>
+          </Card>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+function GameChip() {
+  const { gameState, me } = useStore();
+  const grid = gameState.game.id === 'color-hunt' || gameState.game.id === 'photo-bingo';
+  if (grid) return <Chip label={`${gameState.myCells.filter(Boolean).length}/9`} color={colors.sun} />;
+  return <Chip label={gameState.progress[me.id] ? 'Played' : 'Not played'} color={gameState.progress[me.id] ? colors.mint : colors.card} />;
+}
+
+function PhotoTile({ member, isMe, locked }: { member: Member; isMe: boolean; locked: boolean }) {
+  if (!member.photo) {
+    return (
+      <View style={[styles.tile, styles.tileEmpty]}>
+        <Text style={[type.small, { textAlign: 'center' }]}>{isMe ? 'Your photo goes here' : `${member.name} hasn’t posted yet`}</Text>
+        <Chip label={isMe ? 'You' : member.name} color={member.color} style={styles.tileChip} />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.tile}>
+      <Image source={member.photo} style={styles.tileImg} blurRadius={locked ? 22 : 0} />
+      <Chip label={isMe ? 'You' : member.name} color={member.color} style={styles.tileChip} />
+      {!locked && <Text style={styles.tileTime}>{member.postedAt}</Text>}
+    </View>
+  );
+}
+
+function DailyQuestion() {
+  const { question, answer, answers, answerQuestion, members, me, busy } = useStore();
+  const [draft, setDraft] = useState('');
+  const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
+
+  return (
+    <View style={styles.section}>
+      <SectionTitle title="Daily question" />
+      <Card tint={colors.violetSoft}>
+        <Text style={type.heading}>{question}</Text>
+        {answer === null ? (
+          <>
+            <Text style={[type.small, { marginTop: 6 }]}>Answer to see what everyone said.</Text>
+            <TextInput value={draft} onChangeText={setDraft} maxLength={280} placeholder="Your answer" placeholderTextColor={colors.inkSoft} style={styles.input} />
+            <Button label="Send answer" small disabled={busy || !draft.trim()} onPress={() => answerQuestion(draft.trim())} style={{ alignSelf: 'flex-start' }} />
+          </>
+        ) : (
+          <View style={{ marginTop: 12, gap: 12 }}>
+            {answers.map((a) => (
+              <View key={a.memberId} style={styles.answerRow}>
+                <Avatar member={byId(a.memberId)} size={32} />
+                <View style={{ flex: 1 }}>
+                  <Text style={type.bodyStrong}>{a.memberId === me.id ? 'You' : byId(a.memberId).name}</Text>
+                  <Text style={type.body}>{a.text}</Text>
+                </View>
+              </View>
+            ))}
+            {answers.length === 1 && <Text style={type.small}>Nobody else has answered yet. Their answers appear here as they come in.</Text>}
+          </View>
+        )}
+      </Card>
+    </View>
+  );
+}
+
+function Countdowns() {
+  const { reminders, plans } = useStore();
+  const now = Date.now();
+  const live = plans.filter((p) => planStatus(p, now) !== 'burned' && now - p.createdAt < 7 * 86400000).slice(0, 2);
+  const items = [
+    ...live.map((p) => ({ id: p.id, label: `${p.title}, ${p.when}`, hot: true })),
+    ...reminders.map((r) => {
+      const d = daysUntil(r.dueDate);
+      return { id: r.id, label: d === 0 ? `${r.title} today` : `${r.title} in ${d} day${d === 1 ? '' : 's'}`, hot: false };
+    }),
+  ];
+  if (!items.length) return null;
+  return (
+    <View style={styles.section}>
+      <SectionTitle title="Coming up" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }}>
+        {items.map((it) => (
+          <Chip key={it.id} label={it.label} color={it.hot ? colors.pink : colors.card} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32 },
+  center: { textAlign: 'center', marginTop: 10 },
+  section: { marginTop: 28 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: {
+    width: '48%',
+    flexGrow: 1,
+    aspectRatio: 4 / 5,
+    borderRadius: 18,
+    borderWidth: outline,
+    borderColor: colors.ink,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+  },
+  tileEmpty: { borderStyle: 'dashed', backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', padding: 14 },
+  tileImg: { width: '100%', height: '100%' },
+  tileChip: { position: 'absolute', left: 8, bottom: 8 },
+  tileTime: {
+    position: 'absolute',
+    right: 8,
+    top: 8,
+    fontFamily: fonts.bodyBold,
+    fontSize: 12,
+    color: colors.ink,
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
+  input: {
+    fontFamily: fonts.body,
+    fontSize: 15,
+    color: colors.ink,
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginTop: 12,
+    marginBottom: 12,
+  },
+  answerRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+});

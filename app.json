@@ -1,25 +1,53 @@
 {
   "expo": {
-    "name": "orbit",
+    "name": "Orbit",
     "slug": "orbit",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "in.orbitapp.friends"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F3F0FF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "in.orbitapp.friends",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Orbit",
+      "backgroundColor": "#F3F0FF"
+    },
+    "backgroundColor": "#F3F0FF",
+    "scheme": "orbit",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Orbit uses your photos for the daily photo and photo games.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#6B4EFF"
+        }
+      ],
+      "expo-web-browser",
+      "expo-font"
+    ]
   }
 }

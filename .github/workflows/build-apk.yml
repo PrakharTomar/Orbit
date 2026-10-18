@@ -1,0 +1,62 @@
+# Builds the Orbit Android app (APK) on GitHub's free servers every time code is pushed.
+# The finished APK appears under "Releases" on the repository page, ready to download and share.
+name: Build Android app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Check the code
+        run: npx tsc --noEmit
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+
+      - name: Build the APK
+        working-directory: android
+        # Only phone processors (ARM) are included, which roughly halves the download size.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Publish the APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="orbit-build-${{ github.run_number }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          gh release create "build-${{ github.run_number }}" "$APK" \
+            --title "Orbit build ${{ github.run_number }}" \
+            --notes "Open this page on your Android phone, tap ${APK} to download it, then open the file to install. Share the file on WhatsApp to send it to friends." \
+            --latest
