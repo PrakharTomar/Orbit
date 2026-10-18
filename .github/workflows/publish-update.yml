@@ -1,0 +1,65 @@
+# Sends an automatic update to every installed copy of Orbit each time code is pushed.
+# Phones download it in the background and show "A new version of Orbit is ready".
+# Pushes that change phone-level parts (packages, app.json) are skipped here: those need a new APK,
+# which build-apk.yml makes, and they must come with a new app version.
+name: Publish app update
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ota-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check whether this push needs a new APK instead
+        id: native
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$BEFORE" "${{ github.sha }}" | grep -qE '^(package\.json|package-lock\.json|app\.json|eas\.json)$'; then
+            echo "Phone-level parts changed: skipping the automatic update; build-apk.yml makes a new APK."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.native.outputs.changed == 'false'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages
+        if: steps.native.outputs.changed == 'false'
+        run: npm ci
+
+      - name: Check the code
+        if: steps.native.outputs.changed == 'false'
+        run: npx tsc --noEmit
+
+      - name: Publish the update
+        if: steps.native.outputs.changed == 'false'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MESSAGE: ${{ github.event.head_commit.message || 'Manual update' }}
+        run: |
+          npx eas-cli@25 channel:create production --non-interactive || true
+          npx eas-cli@25 update \
+            --channel production \
+            --platform android \
+            --environment production \
+            --message "$(printf '%s' "$MESSAGE" | head -n 1)" \
+            --non-interactive

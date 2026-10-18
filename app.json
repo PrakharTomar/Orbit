@@ -2,7 +2,7 @@
   "expo": {
     "name": "Orbit",
     "slug": "orbit",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -19,9 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "in.orbitapp.friends",
-      "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -36,8 +34,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Orbit uses your photos for the daily photo and photo games.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "cameraPermission": false
         }
       ],
       [
@@ -47,7 +44,27 @@
         }
       ],
       "expo-web-browser",
-      "expo-font"
-    ]
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Orbit uses the microphone for voice notes and Hum It.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/PROJECT_ID_PENDING",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    }
   }
 }

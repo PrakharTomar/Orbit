@@ -12,6 +12,7 @@ import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { StoreProvider, useStore } from './src/state/store';
 import { Header, TabBar, TabKey, ToastBanner } from './src/components/Chrome';
+import { UpdateBanner } from './src/components/UpdateBanner';
 import { SignInScreen } from './src/screens/SignInScreen';
 import { GroupSetupScreen } from './src/screens/GroupSetupScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
@@ -56,6 +57,7 @@ function Main() {
   return (
     <View style={{ flex: 1 }}>
       {body}
+      <UpdateBanner />
       <ToastBanner toast={toast} />
     </View>
   );
