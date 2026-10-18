@@ -447,7 +447,8 @@ create policy "change own entry today" on public.game_entries for update to auth
 create policy "members see points" on public.points_ledger for select to authenticated
   using (public.is_member(group_id));
 
--- Functions people may call directly; the rest are internal.
+-- Functions people may call directly; the rest are internal. Signed-out visitors can call none of them.
+revoke execute on all functions in schema public from anon;
 revoke execute on function public.photo_streak(uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.award(uuid, uuid, int, text, text) from public, anon, authenticated;
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
