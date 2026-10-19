@@ -132,6 +132,38 @@ export type PlayInput = {
   toast?: string; // shown on success, e.g. "+10  Same Shot posted!"
 };
 
+/** One person's month, for Group Wrapped. */
+export type WrappedPerson = {
+  memberId: string;
+  photos: number;
+  bestRun: number; // most days in a row with a photo
+  points: number;
+  messages: number;
+  voiceNotes: number;
+  games: number;
+  pledgesKept: number;
+  answers: number;
+};
+
+/** A group's month in numbers. */
+export type Wrapped = {
+  month: string; // YYYY-MM
+  days: number; // days counted so far
+  members: number;
+  photos: number;
+  fullHouseDays: number; // days everyone posted
+  bestDay: string | null;
+  messages: number;
+  voiceNotes: number;
+  voiceMs: number;
+  plans: number;
+  plansLocked: number;
+  pledges: number;
+  pledgesKept: number;
+  games: number;
+  people: WrappedPerson[]; // most points first
+};
+
 export type Toast = { key: number; text: string; kind: 'points' | 'error' } | null;
 
 export type Status = 'loading' | 'signedOut' | 'needsGroup' | 'ready';
@@ -195,6 +227,8 @@ export type Store = {
   resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
 
   setStations: (home: string | null, work: string | null) => Promise<void>;
+
+  loadWrapped: (day: string) => Promise<Wrapped | null>; // the month that day falls in
 
   freeTimes: FreeTime[]; // this week, everyone
   toggleFree: (day: string, slot: FreeSlot) => Promise<void>;

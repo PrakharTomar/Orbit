@@ -625,6 +625,38 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           show(done ? '+25  Pledge kept!' : 'Pledge closed. The doubters win this one.', 'points');
         }),
 
+      loadWrapped: async (day) => {
+        const { data: w, error } = await db().rpc('group_wrapped', { gid, m: day });
+        if (error || !w) return null;
+        const r = w as any;
+        return {
+          month: r.month,
+          days: r.days,
+          members: r.members,
+          photos: r.photos,
+          fullHouseDays: r.full_house_days,
+          bestDay: r.best_day ?? null,
+          messages: r.messages,
+          voiceNotes: r.voice_notes,
+          voiceMs: r.voice_ms,
+          plans: r.plans,
+          plansLocked: r.plans_locked,
+          pledges: r.pledges,
+          pledgesKept: r.pledges_kept,
+          games: r.games,
+          people: (r.people ?? []).map((p: any) => ({
+            memberId: p.user_id,
+            photos: p.photos,
+            bestRun: p.best_run,
+            points: p.points,
+            messages: p.messages,
+            voiceNotes: p.voice_notes,
+            games: p.games,
+            pledgesKept: p.pledges_kept,
+            answers: p.answers,
+          })),
+        };
+      },
       setStations: (home, work) =>
         act(async () => {
           const { error } = await db().from('profiles').update({ home_station: home, work_station: work }).eq('id', uid);

@@ -13,6 +13,7 @@ import {
   sampleAnswers,
   yesterdayCollage,
 } from '../data/sample';
+import { sampleWrapped } from '../data/sampleWrapped';
 import { sampleEntries, sampleMission, samplePastPhotos, sampleQuiz, sampleReveal, sampleSecrets } from '../data/sampleGames';
 import { dayNumber, todayIST, weekdayIndex } from '../lib/dates';
 import { addDays, gameOfTheDay, GameId, questionOfTheDay, weeklyGame, WeeklyGameId } from '../lib/daily';
@@ -213,6 +214,7 @@ export function SampleStoreProvider({
         setPledges((ps) => ps.map((p) => (p.id === pledgeId ? { ...p, status: done ? 'done' : 'failed' } : p)));
         if (done) celebrate(25, 'Pledge kept!');
       },
+      loadWrapped: async (day) => sampleWrapped(day, members),
       setStations: async (home, work) => {
         setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, homeStation: home, workStation: work } : m)));
       },

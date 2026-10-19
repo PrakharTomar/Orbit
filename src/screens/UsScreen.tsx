@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 
 import * as Clipboard from 'expo-clipboard';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { MyStations } from '../components/Meet';
+import { WrappedSection } from '../components/Wrapped';
 import { EpisodeCard } from '../components/Voice';
 import { BellIcon, FlameIcon, PlusIcon } from '../components/Icons';
 import { daysUntil, parseShortDate, shortDate } from '../lib/dates';
@@ -55,6 +56,11 @@ export function UsScreen() {
       </View>
 
       {group && <Invite name={group.name} code={group.inviteCode} count={members.length} />}
+
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Group Wrapped" />
+        <WrappedSection />
+      </View>
 
       <View style={{ marginTop: 28 }}>
         <SectionTitle title="Episode" />

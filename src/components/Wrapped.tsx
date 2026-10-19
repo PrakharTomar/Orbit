@@ -1,0 +1,167 @@
+// Group Wrapped: the group's month in numbers and awards, as a card you can share.
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, ViewInstance } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
+import { useStore } from '../state/store';
+import { UNKNOWN_MEMBER, Wrapped, WrappedPerson } from '../state/types';
+import { addDays } from '../lib/daily';
+import { colors, fonts, outline, sticker, type } from '../theme';
+import { Avatar, Button } from './ui';
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1];
+
+/** A day in the previous month. */
+const lastMonthDay = (today: string) => addDays(`${today.slice(0, 8)}01`, -1);
+
+type Award = { title: string; key: keyof WrappedPerson; unit: (n: number) => string };
+const AWARDS: Award[] = [
+  { title: 'MVP', key: 'points', unit: (n) => `${n} points` },
+  { title: 'Shutterbug', key: 'photos', unit: (n) => `${n} daily photos` },
+  { title: 'Longest streak', key: 'bestRun', unit: (n) => `${n} days in a row` },
+  { title: 'Chatterbox', key: 'messages', unit: (n) => `${n} messages` },
+  { title: 'Voice of the group', key: 'voiceNotes', unit: (n) => `${n} voice notes` },
+  { title: 'Game master', key: 'games', unit: (n) => `${n} games played` },
+  { title: 'Promise keeper', key: 'pledgesKept', unit: (n) => `${n} pledge${n === 1 ? '' : 's'} kept` },
+];
+
+export function WrappedSection() {
+  const { today, loadWrapped, group } = useStore();
+  // In the first week of a month, last month's Wrapped leads; otherwise this month so far.
+  const early = Number(today.slice(8)) <= 7;
+  const [which, setWhich] = useState<'this' | 'last'>(early ? 'last' : 'this');
+  const [data, setData] = useState<Wrapped | null | 'loading'>('loading');
+  const day = which === 'this' ? today : lastMonthDay(today);
+
+  useEffect(() => {
+    let live = true;
+    setData('loading');
+    loadWrapped(day).then((w) => live && setData(w));
+    return () => {
+      live = false;
+    };
+  }, [day, group?.id, loadWrapped]);
+
+  const thisName = monthName(today.slice(0, 7));
+  const lastName = monthName(lastMonthDay(today).slice(0, 7));
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={styles.segment}>
+        {(['last', 'this'] as const).map((k, i) => (
+          <Pressable
+            key={k}
+            onPress={() => setWhich(k)}
+            style={[styles.segBtn, i === 0 && styles.segDivider, which === k && { backgroundColor: colors.sun }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: which === k }}
+          >
+            <Text style={styles.segText}>{k === 'this' ? `${thisName} so far` : lastName}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {data === 'loading' ? (
+        <ActivityIndicator color={colors.violet} style={{ marginVertical: 24 }} />
+      ) : !data || data.days === 0 ? (
+        <Text style={type.body}>Nothing to show for this month.</Text>
+      ) : (
+        <WrappedCard w={data} partial={which === 'this'} />
+      )}
+    </View>
+  );
+}
+
+function WrappedCard({ w, partial }: { w: Wrapped; partial: boolean }) {
+  const { members, me, group } = useStore();
+  const card = useRef<ViewInstance>(null);
+  const [sharing, setSharing] = useState(false);
+  const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
+  const nameOf = (id: string) => (id === me.id ? 'You' : byId(id).name);
+
+  const awards = AWARDS.map((a) => {
+    const top = [...w.people].sort((x, y) => (y[a.key] as number) - (x[a.key] as number))[0];
+    return top && (top[a.key] as number) > 0 ? { ...a, who: top.memberId, n: top[a.key] as number } : null;
+  }).filter(Boolean) as (Award & { who: string; n: number })[];
+
+  const voiceMin = Math.round(w.voiceMs / 60000);
+  const stats: [string, string][] = [
+    [String(w.photos), 'daily photos'],
+    [String(w.fullHouseDays), w.fullHouseDays === 1 ? 'day everyone posted' : 'days everyone posted'],
+    [`${w.plansLocked}/${w.plans}`, 'plans locked in'],
+    [String(w.messages), 'messages'],
+    [String(w.games), 'games played'],
+    [voiceMin ? `${voiceMin} min` : String(w.voiceNotes), voiceMin ? 'of voice notes' : 'voice notes'],
+  ];
+  if (w.pledges) stats.push([`${w.pledgesKept}/${w.pledges}`, 'pledges kept']);
+
+  async function share() {
+    setSharing(true);
+    try {
+      const uri = await captureRef(card.current as unknown as Parameters<typeof captureRef>[0], { format: 'png', quality: 1, result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: `${group?.name ?? 'Orbit'} Wrapped` });
+    } catch {
+      // The share sheet was closed or the phone couldn't share; nothing to do.
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 12 }}>
+      <View ref={card} collapsable={false} style={[styles.card, sticker(5)]}>
+        <Text style={styles.kicker}>{group?.name ?? 'Your group'} · Orbit Wrapped</Text>
+        <Text style={styles.month}>
+          {monthName(w.month)}
+          {partial ? ' so far' : ''}
+        </Text>
+        <View style={styles.statGrid}>
+          {stats.map(([n, label]) => (
+            <View key={label} style={styles.stat}>
+              <Text style={styles.statNum}>{n}</Text>
+              <Text style={styles.statLabel}>{label}</Text>
+            </View>
+          ))}
+        </View>
+        {awards.length > 0 && (
+          <View style={{ gap: 8, marginTop: 6 }}>
+            <Text style={styles.awardsHead}>Awards</Text>
+            {awards.map((a) => (
+              <View key={a.title} style={styles.award}>
+                <Avatar member={byId(a.who)} size={34} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.awardTitle}>{a.title}</Text>
+                  <Text style={styles.awardWho}>
+                    {nameOf(a.who)}, {a.unit(a.n)}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+        <Text style={styles.footer}>{partial ? `${w.days} days in. Keep it going.` : 'See you next month.'}</Text>
+      </View>
+      {Platform.OS !== 'web' && (
+        <Button label={sharing ? 'Getting it ready…' : 'Share as image'} small variant="sun" disabled={sharing} onPress={share} style={{ alignSelf: 'flex-start' }} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  segment: { flexDirection: 'row', borderWidth: outline, borderColor: colors.ink, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.card },
+  segBtn: { flex: 1, paddingVertical: 9, alignItems: 'center' },
+  segDivider: { borderRightWidth: 2, borderRightColor: colors.ink },
+  segText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  card: { backgroundColor: colors.violet, borderRadius: 26, borderWidth: outline, borderColor: colors.ink, padding: 18, gap: 10 },
+  kicker: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#E4DEFF' },
+  month: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, color: '#FFFFFF', letterSpacing: -0.5 },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  stat: { width: '48%', backgroundColor: colors.sun, borderRadius: 16, borderWidth: 2, borderColor: colors.ink, padding: 10 },
+  statNum: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: colors.ink },
+  statLabel: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
+  awardsHead: { fontFamily: fonts.display, fontSize: 20, color: '#FFFFFF' },
+  award: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 16, borderWidth: 2, borderColor: colors.ink, padding: 10 },
+  awardTitle: { fontFamily: fonts.display, fontSize: 15, color: colors.ink },
+  awardWho: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
+  footer: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#E4DEFF', marginTop: 4 },
+});
