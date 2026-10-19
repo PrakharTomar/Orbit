@@ -33,7 +33,7 @@ export function SecretMission() {
         <>
           <Pressable
             onPress={() => setShown((s) => !s)}
-            style={[gameStyles.option, { backgroundColor: shown ? colors.card : colors.ink, paddingVertical: 16 }]}
+            style={[gameStyles.option, { backgroundColor: shown ? colors.card : colors.violet, paddingVertical: 16 }]}
             accessibilityRole="button"
             accessibilityLabel={shown ? 'Hide your mission' : 'Show your secret mission'}
           >
@@ -47,7 +47,7 @@ export function SecretMission() {
                 <Text style={type.small}>Tap to hide. Don’t get caught!</Text>
               </View>
             ) : (
-              <Text style={[type.bodyStrong, { color: '#FFFFFF', textAlign: 'center' }]}>Tap to see your secret mission</Text>
+              <Text style={[type.bodyStrong, { color: colors.onAccent, textAlign: 'center' }]}>Tap to see your secret mission</Text>
             )}
           </Pressable>
 

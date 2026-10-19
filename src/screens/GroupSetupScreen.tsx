@@ -18,7 +18,7 @@ export function GroupSetupScreen({ onDone, onCancel }: { onDone?: () => void; on
           A group is up to 15 friends. Start one and share the code, or join with a code a friend sent you.
         </Text>
 
-        <Card style={styles.card} tint="#FFF6D6">
+        <Card style={styles.card} tint={colors.tintCream}>
           <Text style={type.heading}>Join a group</Text>
           <TextInput
             value={code}

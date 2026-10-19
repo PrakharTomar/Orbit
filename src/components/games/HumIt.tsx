@@ -125,7 +125,7 @@ function HumRow({ hum }: { hum: GameEntry }) {
           <Text style={[type.body, { flex: 1 }]}>
             You said “{myGuess}”.{answer ? ` It was ${answer}.` : ''}
           </Text>
-          {right !== null && <Chip label={right ? 'Got it!' : 'Nope'} color={right ? colors.mint : '#FFD6D6'} />}
+          {right !== null && <Chip label={right ? 'Got it!' : 'Nope'} color={right ? colors.mint : colors.tintRed} />}
         </View>
       )}
     </View>

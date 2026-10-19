@@ -71,8 +71,8 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
         <View style={styles.sheetHead}>
           <Avatar member={member} size={34} />
           <View style={{ flex: 1 }}>
-            <Text style={[type.bodyStrong, { color: '#FFFFFF' }]}>{isMe ? 'Your photo' : `${member.name}’s photo`}</Text>
-            {member.postedAt && <Text style={[type.small, { color: '#D9D3F5' }]}>Posted at {member.postedAt}</Text>}
+            <Text style={[type.bodyStrong, { color: colors.onAccent }]}>{isMe ? 'Your photo' : `${member.name}’s photo`}</Text>
+            {member.postedAt && <Text style={[type.small, { color: colors.onAccentSoft }]}>Posted at {member.postedAt}</Text>}
           </View>
           <Button label="Close" small variant="secondary" onPress={onClose} />
         </View>
@@ -82,7 +82,7 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
         <View style={{ gap: 12, padding: 16 }}>
           <ReactionBar mine={mine} onPick={(e) => react('post', member.postId!, e)} />
           {list.length > 0 && (
-            <Text style={[type.small, { color: '#D9D3F5', textAlign: 'center' }]}>
+            <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center' }]}>
               {list.map((r) => `${nameOf(r.memberId)} ${r.emoji}`).join('   ')}
             </Text>
           )}
@@ -93,12 +93,12 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
               </View>
             ) : (
               <Pressable onPress={() => setReporting(true)} accessibilityRole="button">
-                <Text style={[type.small, { color: '#D9D3F5', textAlign: 'center', textDecorationLine: 'underline' }]}>Report this photo</Text>
+                <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center', textDecorationLine: 'underline' }]}>Report this photo</Text>
               </Pressable>
             ))}
           {!isMe &&
             (sent ? (
-              <Text style={[type.bodyStrong, { color: '#FFFFFF', textAlign: 'center' }]}>Sent to the chat ✓</Text>
+              <Text style={[type.bodyStrong, { color: colors.onAccent, textAlign: 'center' }]}>Sent to the chat ✓</Text>
             ) : (
               <View style={styles.replyRow}>
                 <TextInput

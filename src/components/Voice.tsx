@@ -77,7 +77,7 @@ export function VoiceDiaryCard() {
   const [rerecord, setRerecord] = useState(false);
 
   return (
-    <Card tint="#DDF3FF">
+    <Card tint={colors.tintSky}>
       <Text style={type.heading}>How was your day?</Text>
       {!voiceSupported ? (
         <Text style={[type.body, { marginTop: 6 }]}>Voice notes work in the Orbit app on your phone. Record up to a minute about your day, and on Sunday the week plays back as one episode.</Text>
@@ -205,7 +205,7 @@ export function Recorder({
         </View>
         {onCancel && !recording && <Button label="Cancel" small variant="secondary" onPress={onCancel} />}
       </View>
-      {problem && <Text style={[type.small, { color: '#B42318' }]}>{problem}</Text>}
+      {problem && <Text style={[type.small, { color: colors.danger }]}>{problem}</Text>}
     </View>
   );
 }
@@ -239,7 +239,7 @@ export function EpisodeCard({ sunday }: { sunday?: boolean }) {
   const nowMember = now ? members.find((m) => m.id === now.memberId) ?? UNKNOWN_MEMBER : null;
 
   return (
-    <Card tint="#E4DEFF" style={{ gap: 8 }}>
+    <Card tint={colors.tintLilac} style={{ gap: 8 }}>
       <Text style={type.heading}>{sunday ? 'The Sunday episode is ready' : 'This week’s episode'}</Text>
       {playable.length === 0 ? (
         <Text style={type.body}>No voice notes this week yet. Record one on the Today tab and it becomes part of Sunday’s episode.</Text>
@@ -277,8 +277,8 @@ export function VoiceBubble({ note, mine }: { note: VoiceNote | undefined; mine:
     <View style={styles.bubbleRow}>
       <PlayButton playKey={`chat-${note.id}`} url={note.url} label="voice note" />
       <View>
-        <Text style={[type.bodyStrong, mine && { color: '#FFFFFF' }]}>Voice diary, {weekday(note.day)}</Text>
-        <Text style={[type.small, mine && { color: '#E4DEFF' }]}>{formatDuration(note.durationMs)}</Text>
+        <Text style={[type.bodyStrong, mine && { color: colors.onAccent }]}>Voice diary, {weekday(note.day)}</Text>
+        <Text style={[type.small, mine && { color: colors.onAccentSoft }]}>{formatDuration(note.durationMs)}</Text>
       </View>
     </View>
   );

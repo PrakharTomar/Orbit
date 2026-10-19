@@ -20,17 +20,17 @@ import { AlphabetHunt } from './games/AlphabetHunt';
 import { isGridGame, shortRange } from '../lib/daily';
 
 const TINT: Record<string, string> = {
-  'color-hunt': '#FFE7D6',
-  'photo-bingo': '#E4DEFF',
-  'most-likely': '#D6F7E8',
-  'caption-it': '#FFE0EE',
-  'same-shot': '#FFF6D6',
-  'whose-photo': '#DDF3FF',
-  'know-me': '#FFE0EE',
-  'two-truths': '#E4DEFF',
-  'hum-it': '#D6F7E8',
-  'secret-mission': '#E4DEFF',
-  'alphabet-hunt': '#FFE7D6',
+  'color-hunt': colors.tintPeach,
+  'photo-bingo': colors.tintLilac,
+  'most-likely': colors.tintMint,
+  'caption-it': colors.tintPink,
+  'same-shot': colors.tintCream,
+  'whose-photo': colors.tintSky,
+  'know-me': colors.tintPink,
+  'two-truths': colors.tintLilac,
+  'hum-it': colors.tintMint,
+  'secret-mission': colors.tintLilac,
+  'alphabet-hunt': colors.tintPeach,
 };
 
 function GameBody() {

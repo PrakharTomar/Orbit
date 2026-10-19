@@ -104,7 +104,7 @@ function PhotoDump({ plan }: { plan: Plan }) {
         <Pressable style={styles.viewer} onPress={() => setOpen(null)} accessibilityRole="button" accessibilityLabel="Close photo">
           {shown && <Image source={shown.photo} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
           {shown && (
-            <Text style={[type.bodyStrong, { color: '#FFFFFF' }]}>
+            <Text style={[type.bodyStrong, { color: colors.onAccent }]}>
               From {shown.memberId === me.id ? 'you' : (members.find((m) => m.id === shown.memberId) ?? UNKNOWN_MEMBER).name} · tap to close
             </Text>
           )}
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   thumb: { flex: 1, borderRadius: 10, overflow: 'hidden', borderWidth: 2, borderColor: colors.ink },
   viewer: { flex: 1, backgroundColor: 'rgba(26,20,70,0.95)', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 16 },
   shareRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  paid: { fontFamily: fonts.bodyBold, fontSize: 14, color: '#178A5A' },
+  paid: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.success },
   link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
   input: {
     fontFamily: fonts.body,

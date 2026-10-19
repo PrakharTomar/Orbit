@@ -20,7 +20,7 @@ import { ChatScreen } from './src/screens/ChatScreen';
 import { PlansScreen } from './src/screens/PlansScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
 import { UsScreen } from './src/screens/UsScreen';
-import { colors, type } from './src/theme';
+import { colors, isDark, type } from './src/theme';
 import { onNotificationTap } from './src/lib/notifications';
 import { installGlobalErrorReporting } from './src/lib/errors';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
@@ -101,7 +101,7 @@ export default function App() {
             </ErrorBoundary>
           </SafeAreaView>
         </View>
-        <StatusBar style="dark" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
       </StoreProvider>
     </SafeAreaProvider>
   );

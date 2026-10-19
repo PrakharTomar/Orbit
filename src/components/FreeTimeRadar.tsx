@@ -84,7 +84,7 @@ export function FreeTimeRadar({ onPlan }: { onPlan: (when: string, day: string, 
                   accessibilityState={{ selected: mine }}
                   accessibilityLabel={`${slotPhrase(day, key)}: ${ids.length} free${mine ? ', including you' : ''}`}
                 >
-                  <Text style={[styles.count, mine && { color: '#FFFFFF' }]}>{ids.length || ''}</Text>
+                  <Text style={[styles.count, mine && { color: colors.onAccent }]}>{ids.length || ''}</Text>
                   {mine && <Text style={styles.you}>you</Text>}
                 </Pressable>
               );
@@ -126,9 +126,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cellHot: { borderStyle: 'solid', backgroundColor: '#D6F7E8' },
+  cellHot: { borderStyle: 'solid', backgroundColor: colors.tintMint },
   cellMine: { borderStyle: 'solid', backgroundColor: colors.violet, borderWidth: outline },
   count: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
-  you: { fontFamily: fonts.bodyBold, fontSize: 10, color: '#FFFFFF', marginTop: -2 },
-  match: { backgroundColor: '#D6F7E8', borderRadius: 16, borderWidth: 2, borderColor: colors.ink, padding: 12, gap: 10 },
+  you: { fontFamily: fonts.bodyBold, fontSize: 10, color: colors.onAccent, marginTop: -2 },
+  match: { backgroundColor: colors.tintMint, borderRadius: 16, borderWidth: 2, borderColor: colors.ink, padding: 12, gap: 10 },
 });

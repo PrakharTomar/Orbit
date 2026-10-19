@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     left: 3,
     top: 1,
     fontSize: 13,
-    color: '#FFFFFF',
+    color: colors.onAccent,
     textShadowColor: colors.ink,
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },

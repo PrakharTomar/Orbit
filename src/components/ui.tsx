@@ -1,7 +1,7 @@
 // Small reusable pieces: buttons, cards, avatars, chips.
 import React from 'react';
 import { Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { colors, fonts, outline, sticker, type } from '../theme';
+import { colors, fonts, outline, sticker, textOn, type } from '../theme';
 import { Member } from '../state/types';
 
 type ButtonProps = {
@@ -16,7 +16,7 @@ type ButtonProps = {
 
 export function Button({ label, onPress, variant = 'primary', icon, style, small, disabled }: ButtonProps) {
   const bg = variant === 'primary' ? colors.violet : variant === 'sun' ? colors.sun : colors.card;
-  const fg = variant === 'primary' ? '#FFFFFF' : colors.ink;
+  const fg = variant === 'primary' ? colors.onAccent : textOn(bg);
   return (
     <Pressable
       onPress={onPress}
@@ -58,7 +58,7 @@ export function Avatar({ member, size = 40, dashed, style }: { member: Member; s
         style,
       ]}
     >
-      <Text style={{ fontFamily: fonts.display, fontSize: size * 0.42, color: dashed ? colors.inkSoft : colors.ink }}>
+      <Text style={{ fontFamily: fonts.display, fontSize: size * 0.42, color: dashed ? colors.inkSoft : textOn(member.color) }}>
         {member.name[0]}
       </Text>
     </View>
@@ -68,7 +68,7 @@ export function Avatar({ member, size = 40, dashed, style }: { member: Member; s
 export function Chip({ label, color = colors.card, textStyle, style }: { label: string; color?: string; textStyle?: TextStyle; style?: ViewStyle }) {
   return (
     <View style={[styles.chip, { backgroundColor: color }, style]}>
-      <Text style={[styles.chipText, textStyle]}>{label}</Text>
+      <Text style={[styles.chipText, { color: textOn(color) }, textStyle]}>{label}</Text>
     </View>
   );
 }

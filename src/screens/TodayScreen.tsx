@@ -70,7 +70,7 @@ export function TodayScreen() {
         <Button
           label={busy ? 'Uploading…' : posted ? 'Change today’s photo' : 'Post today’s photo'}
           variant={posted ? 'secondary' : 'primary'}
-          icon={<CameraIcon color={posted ? colors.ink : '#FFFFFF'} />}
+          icon={<CameraIcon color={posted ? colors.ink : colors.onAccent} />}
           onPress={onPost}
           disabled={busy}
         />

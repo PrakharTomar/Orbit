@@ -65,7 +65,7 @@ function PledgeComposer({ onDone }: { onDone: () => void }) {
   const ready = body.trim().length >= 3;
 
   return (
-    <Card tint="#FFF6D6" style={{ gap: 10 }}>
+    <Card tint={colors.tintCream} style={{ gap: 10 }}>
       <Text style={type.heading}>I will…</Text>
       <TextInput
         value={body}
@@ -81,7 +81,7 @@ function PledgeComposer({ onDone }: { onDone: () => void }) {
           const on = o.day === day;
           return (
             <Pressable key={o.day} onPress={() => setDay(o.day)} style={[styles.option, on && styles.optionOn]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-              <Text style={[styles.optionText, on && { color: '#FFFFFF' }]}>{o.label}</Text>
+              <Text style={[styles.optionText, on && { color: colors.onAccent }]}>{o.label}</Text>
             </Pressable>
           );
         })}
@@ -132,7 +132,7 @@ export function PledgeCard({ pledge }: { pledge: Pledge }) {
         ) : (
           <>
             {yesPts > 0 && <View style={[styles.meterPart, { flex: yesPts, backgroundColor: colors.mint }]} />}
-            {noPts > 0 && <View style={[styles.meterPart, { flex: noPts, backgroundColor: '#FFB3B3' }]} />}
+            {noPts > 0 && <View style={[styles.meterPart, { flex: noPts, backgroundColor: colors.tintRed }]} />}
           </>
         )}
       </View>
@@ -150,7 +150,7 @@ export function PledgeCard({ pledge }: { pledge: Pledge }) {
       ) : myBet ? (
         <Chip
           label={`You bet ${myBet.stake} on “${myBet.willHappen ? 'it’ll happen' : 'no chance'}”`}
-          color={myBet.willHappen ? colors.mint : '#FFB3B3'}
+          color={myBet.willHappen ? colors.mint : colors.tintRed}
           style={{ marginTop: 4 }}
         />
       ) : betsOpen ? (
@@ -174,7 +174,7 @@ function BetPicker({ pledgeId }: { pledgeId: string }) {
         <Pressable onPress={() => setSide(true)} style={[styles.side, side === true && { backgroundColor: colors.mint }]} accessibilityRole="button" accessibilityState={{ selected: side === true }}>
           <Text style={styles.sideText}>It’ll happen</Text>
         </Pressable>
-        <Pressable onPress={() => setSide(false)} style={[styles.side, side === false && { backgroundColor: '#FFB3B3' }]} accessibilityRole="button" accessibilityState={{ selected: side === false }}>
+        <Pressable onPress={() => setSide(false)} style={[styles.side, side === false && { backgroundColor: colors.tintRed }]} accessibilityRole="button" accessibilityState={{ selected: side === false }}>
           <Text style={styles.sideText}>No chance</Text>
         </Pressable>
       </View>
@@ -193,7 +193,7 @@ function BetPicker({ pledgeId }: { pledgeId: string }) {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on, disabled: !ok }}
                 >
-                  <Text style={[styles.optionText, on && { color: '#FFFFFF' }]}>{s} pts</Text>
+                  <Text style={[styles.optionText, on && { color: colors.onAccent }]}>{s} pts</Text>
                 </Pressable>
               );
             })}
@@ -232,7 +232,7 @@ function DoerActions({ pledge }: { pledge: Pledge }) {
   }
   return (
     <View style={{ gap: 6, marginTop: 4 }}>
-      {lateness === 1 && <Text style={[type.small, { color: '#B42318' }]}>Deadline passed. Mark it today or it fails at midnight.</Text>}
+      {lateness === 1 && <Text style={[type.small, { color: colors.danger }]}>Deadline passed. Mark it today or it fails at midnight.</Text>}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button label="I did it" small onPress={() => setConfirm('done')} />
         <Button label="Give up" small variant="secondary" onPress={() => setConfirm('quit')} />
@@ -256,7 +256,7 @@ function SettledRow({ pledge }: { pledge: Pledge }) {
         </Text>
         {won !== null && <Text style={type.small}>{won ? `You won ${myBet!.stake * 2} points` : `You lost ${myBet!.stake} points`}</Text>}
       </View>
-      <Chip label={done ? 'Kept' : 'Broken'} color={done ? colors.mint : '#FFB3B3'} />
+      <Chip label={done ? 'Kept' : 'Broken'} color={done ? colors.mint : colors.tintRed} />
     </Card>
   );
 }

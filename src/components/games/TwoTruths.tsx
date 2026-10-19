@@ -85,7 +85,7 @@ export function TwoTruths() {
       <View style={{ gap: 6 }}>
         <Text style={type.small}>Yours</Text>
         {mine.map((l, i) => (
-          <View key={i} style={[gameStyles.option, String(i) === myLie && { backgroundColor: '#FFE0EE' }]}>
+          <View key={i} style={[gameStyles.option, String(i) === myLie && { backgroundColor: colors.tintPink }]}>
             <Text style={type.body}>{l}</Text>
             {String(i) === myLie && <Text style={type.small}>Your lie</Text>}
           </View>
@@ -104,7 +104,7 @@ export function TwoTruths() {
             <View style={gameStyles.row}>
               <Avatar member={byId(a)} size={28} />
               <Text style={[type.bodyStrong, { flex: 1 }]}>{byId(a).name}</Text>
-              {guess !== null && answer != null && <Chip label={guess === answer ? 'Spotted it!' : 'Fooled you'} color={guess === answer ? colors.mint : '#FFD6D6'} />}
+              {guess !== null && answer != null && <Chip label={guess === answer ? 'Spotted it!' : 'Fooled you'} color={guess === answer ? colors.mint : colors.tintRed} />}
             </View>
             {linesOf(a).map((l, i) => {
               const isLie = answer != null && String(i) === answer;

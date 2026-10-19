@@ -80,7 +80,7 @@ export function TodayChecklist({ onJump, onAllDone }: { onJump: (s: TodaySection
   }, [done, items.length]);
 
   return (
-    <View style={[styles.card, all && { backgroundColor: '#D6F7E8' }, sticker(4)]}>
+    <View style={[styles.card, all && { backgroundColor: colors.tintMint }, sticker(4)]}>
       <Ring done={done} total={items.length} />
       <View style={{ flex: 1, gap: 6 }}>
         <Text style={type.heading}>{all ? 'All done. Legend.' : 'Today: 3 things'}</Text>
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: '#FFF6D6',
+    backgroundColor: colors.tintCream,
     borderRadius: 22,
     borderWidth: outline,
     borderColor: colors.ink,

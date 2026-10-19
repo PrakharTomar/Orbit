@@ -52,7 +52,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
       const ins = Object.values(plan.rsvps).filter((v) => v === 'in').length;
       const status = planStatus(plan);
       return (
-        <Card key={msg.id} tint="#FFE0EE" style={styles.systemCard}>
+        <Card key={msg.id} tint={colors.tintPink} style={styles.systemCard}>
           <Text style={type.small}>{msg.memberId === me.id ? 'You' : byId(msg.memberId).name} proposed a plan</Text>
           <Text style={type.heading}>{plan.title}</Text>
           <Text style={type.body}>
@@ -76,13 +76,13 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
       const bets = pledge.predictions.length;
       const status = pledge.status === 'done' ? 'Kept' : pledge.status === 'failed' ? 'Broken' : `${bets} bet${bets === 1 ? '' : 's'}`;
       return (
-        <Card key={msg.id} tint="#FFF6D6" style={styles.systemCard}>
+        <Card key={msg.id} tint={colors.tintCream} style={styles.systemCard}>
           <Text style={type.small}>
             {msg.memberId === me.id ? 'You' : byId(msg.memberId).name} pledged, {byLabel(pledge.deadline)}
           </Text>
           <Text style={type.heading}>{pledge.body}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
-            <Chip label={status} color={pledge.status === 'done' ? colors.mint : pledge.status === 'failed' ? '#FFB3B3' : colors.card} />
+            <Chip label={status} color={pledge.status === 'done' ? colors.mint : pledge.status === 'failed' ? colors.tintRed : colors.card} />
             <Pressable onPress={onOpenPlay} accessibilityRole="button">
               <Text style={styles.link}>{pledge.status === 'open' && msg.memberId !== me.id ? 'Place a bet' : 'Open'}</Text>
             </Pressable>
@@ -119,9 +119,9 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             {msg.type === 'voice' ? (
               <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
             ) : (
-              <Text style={[type.body, mine && { color: '#FFFFFF' }]}>{msg.text}</Text>
+              <Text style={[type.body, mine && { color: colors.onAccent }]}>{msg.text}</Text>
             )}
-            <Text style={[styles.time, mine && { color: '#E4DEFF' }]}>{msg.time}</Text>
+            <Text style={[styles.time, mine && { color: colors.onAccentSoft }]}>{msg.time}</Text>
           </Pressable>
           <ReactionPills list={list} meId={me.id} onPress={() => setPicked(msg)} />
         </View>
@@ -186,7 +186,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
                 style={styles.actionBtn}
                 accessibilityRole="button"
               >
-                <Text style={[type.bodyStrong, { color: '#B42318' }]}>Delete</Text>
+                <Text style={[type.bodyStrong, { color: colors.danger }]}>Delete</Text>
               </Pressable>
             )}
             {picked.memberId !== me.id && (
@@ -244,7 +244,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
 function Quote({ reply, mine }: { reply: ReplyRef; mine: boolean }) {
   const { members, me } = useStore();
   const who = reply.memberId === me.id ? 'You' : (members.find((m) => m.id === reply.memberId) ?? UNKNOWN_MEMBER).name;
-  const ink = mine ? '#FFFFFF' : colors.ink;
+  const ink = mine ? colors.onAccent : colors.ink;
   return (
     <View style={[styles.quote, { borderLeftColor: mine ? colors.sun : colors.violet }]}>
       {reply.kind === 'post' && reply.photo && <Image source={reply.photo} style={styles.quoteThumb} />}
@@ -253,7 +253,7 @@ function Quote({ reply, mine }: { reply: ReplyRef; mine: boolean }) {
           {reply.kind === 'post' ? `${who === 'You' ? 'Your' : `${who}’s`} photo` : who}
         </Text>
         {reply.kind === 'message' && (
-          <Text style={[type.small, { color: mine ? '#E4DEFF' : colors.inkSoft }]} numberOfLines={2}>
+          <Text style={[type.small, { color: mine ? colors.onAccentSoft : colors.inkSoft }]} numberOfLines={2}>
             {reply.text}
           </Text>
         )}

@@ -1,7 +1,9 @@
 // Orbit design tokens: one place for colours, type and shapes.
-import { Platform, ViewStyle } from 'react-native';
+import { Appearance, Platform, ViewStyle } from 'react-native';
 
-export const colors = {
+// Light and dark palettes. The app follows the phone's setting when it opens.
+// Tints are the soft card backgrounds; in dark mode they become deep versions of the same hue.
+const light = {
   ink: '#1A1446', // text and the chunky outlines
   inkSoft: '#5A5287', // secondary text
   paper: '#F3F0FF', // app background
@@ -14,7 +16,60 @@ export const colors = {
   orange: '#FF8A3D',
   sky: '#4CC3FF',
   line: '#D9D3F5', // quiet dividers
+  tintPeach: '#FFE7D6',
+  tintLilac: '#E4DEFF',
+  tintMint: '#D6F7E8',
+  tintPink: '#FFE0EE',
+  tintCream: '#FFF6D6',
+  tintSky: '#DDF3FF',
+  tintGold: '#FFF3C4',
+  tintRed: '#FFD6D6',
+  onAccent: '#FFFFFF', // text on violet and on dark photo overlays
+  onAccentSoft: '#E4DEFF',
+  danger: '#B42318',
+  success: '#178A5A',
+  shadow: '#1A1446',
 };
+
+const dark: typeof light = {
+  ink: '#F1EEFF',
+  inkSoft: '#B7B0DA',
+  paper: '#12102A',
+  card: '#1E1940',
+  violet: '#7B63FF',
+  violetSoft: '#2E2660',
+  sun: '#7A6100',
+  pink: '#8A2A5C',
+  mint: '#17684A',
+  orange: '#8A4318',
+  sky: '#175A7E',
+  line: '#3A3268',
+  tintPeach: '#33241D',
+  tintLilac: '#272052',
+  tintMint: '#14332A',
+  tintPink: '#35192C',
+  tintCream: '#312B17',
+  tintSky: '#142C40',
+  tintGold: '#3A3014',
+  tintRed: '#43191F',
+  onAccent: '#FFFFFF',
+  onAccentSoft: '#D9D3F5',
+  danger: '#FF8A80',
+  success: '#5BE3A6',
+  shadow: '#000000',
+};
+
+export const isDark = Appearance.getColorScheme() === 'dark';
+export const colors = isDark ? dark : light;
+
+/** Readable text colour on any background (dark text on bright colours, light text on deep ones). */
+export function textOn(bg: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(bg);
+  if (!m) return colors.ink;
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? light.ink : dark.ink;
+}
 
 // Each member gets a planet colour.
 export const planetColors = [colors.violet, colors.pink, colors.mint, colors.orange, colors.sky, colors.sun];
@@ -41,10 +96,10 @@ export const outline = 2.5;
 // Hard "sticker" shadow, used only on primary elements.
 export function sticker(offset = 4): ViewStyle {
   if (Platform.OS === 'web') {
-    return { boxShadow: `${offset}px ${offset}px 0 ${colors.ink}` } as ViewStyle;
+    return { boxShadow: `${offset}px ${offset}px 0 ${colors.shadow}` } as ViewStyle;
   }
   return {
-    shadowColor: colors.ink,
+    shadowColor: colors.shadow,
     shadowOffset: { width: offset, height: offset },
     shadowOpacity: 1,
     shadowRadius: 0,

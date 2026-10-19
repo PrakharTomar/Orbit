@@ -88,7 +88,7 @@ export function GroupSection() {
       )}
 
       {isAdmin && openReports.length > 0 && (
-        <Card tint="#FFE3E3" style={{ gap: 10 }}>
+        <Card tint={colors.tintRed} style={{ gap: 10 }}>
           <Text style={type.bodyStrong}>Reports to review ({openReports.length})</Text>
           {openReports.map((r) => (
             <View key={r.id} style={{ gap: 4 }}>
@@ -121,7 +121,7 @@ export function GroupSection() {
                 <Avatar member={m} size={32} />
                 <Text style={[type.bodyStrong, { flex: 1 }]}>{isMe ? 'You' : m.name}</Text>
                 {m.role === 'admin' && <Chip label="Admin" color={colors.violetSoft} />}
-                {isBlocked && <Chip label="Blocked" color="#FFD6D6" />}
+                {isBlocked && <Chip label="Blocked" color={colors.tintRed} />}
               </Pressable>
               {open === m.id && !isMe && (
                 <View style={{ gap: 8, paddingLeft: 42, paddingBottom: 8 }}>

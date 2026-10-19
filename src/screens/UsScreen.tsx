@@ -176,7 +176,7 @@ function AddReminder({ onDone }: { onDone: () => void }) {
   const ready = title.trim() && parsed;
 
   return (
-    <Card style={{ marginTop: 16 }} tint="#FFF6D6">
+    <Card style={{ marginTop: 16 }} tint={colors.tintCream}>
       <Text style={type.heading}>New group reminder</Text>
       <TextInput
         value={title}
@@ -194,7 +194,7 @@ function AddReminder({ onDone }: { onDone: () => void }) {
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
-      {date.length > 2 && !parsed && <Text style={[type.small, { color: '#C0392B', marginTop: 4 }]}>Write the date like 15 Nov.</Text>}
+      {date.length > 2 && !parsed && <Text style={[type.small, { color: colors.danger, marginTop: 4 }]}>Write the date like 15 Nov.</Text>}
 
       <Text style={[type.bodyStrong, { marginTop: 14, marginBottom: 6 }]}>Remind everyone</Text>
       <Options
@@ -249,7 +249,7 @@ function NotificationsCard() {
   const quiet = notifyPrefs.quietFrom && notifyPrefs.quietTo ? `${notifyPrefs.quietFrom}-${notifyPrefs.quietTo}` : 'off';
 
   return (
-    <Card style={{ gap: 12 }} tint={state === 'off' ? '#FFE3E3' : undefined}>
+    <Card style={{ gap: 12 }} tint={state === 'off' ? colors.tintRed : undefined}>
       {state === 'unsupported' ? (
         <Text style={type.small}>Notifications arrive in the Orbit app on your phone. Your choices here are saved for it.</Text>
       ) : (
@@ -288,7 +288,7 @@ function NotificationsCard() {
               value={notifyPrefs[key] as boolean}
               onValueChange={(v) => set({ [key]: v } as Partial<NotifyPrefs>)}
               trackColor={{ true: colors.violet, false: colors.line }}
-              thumbColor="#FFFFFF"
+              thumbColor={colors.onAccent}
               accessibilityLabel={label}
             />
           </View>
@@ -319,7 +319,7 @@ function NotificationsCard() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
               >
-                <Text style={[styles.optionText, on && { color: '#FFFFFF' }]}>{label}</Text>
+                <Text style={[styles.optionText, on && { color: colors.onAccent }]}>{label}</Text>
               </Pressable>
             );
           })}
@@ -349,7 +349,7 @@ function Settings() {
     <View style={{ marginTop: 36 }}>
       <SectionTitle title="Settings" />
       {confirm ? (
-        <Card tint="#FFE3E3" style={{ gap: 12 }}>
+        <Card tint={colors.tintRed} style={{ gap: 12 }}>
           <Text style={type.heading}>{confirm === 'leave' ? `Leave ${group?.name ?? 'this group'}?` : 'Delete your account?'}</Text>
           <Text style={type.body}>
             {confirm === 'leave'
@@ -385,7 +385,7 @@ function Settings() {
 function Row({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
   return (
     <Pressable onPress={onPress} style={styles.settingRow} accessibilityRole="button">
-      <Text style={[type.bodyStrong, danger && { color: '#B42318' }]}>{label}</Text>
+      <Text style={[type.bodyStrong, danger && { color: colors.danger }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -403,7 +403,7 @@ function Options<T extends string>({ value, onChange, options }: { value: T; onC
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
           >
-            <Text style={[styles.optionText, on && { color: '#FFFFFF' }]}>{label}</Text>
+            <Text style={[styles.optionText, on && { color: colors.onAccent }]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: colors.line,
   },
-  first: { backgroundColor: '#FFF3C4' },
+  first: { backgroundColor: colors.tintGold },
   rank: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, width: 22 },
   points: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
   title: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.violet },

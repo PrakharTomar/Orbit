@@ -122,7 +122,7 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
 
   if (!isStation(me.homeStation)) {
     return (
-      <Card tint="#DDF3FF" style={{ gap: 10 }}>
+      <Card tint={colors.tintSky} style={{ gap: 10 }}>
         <Text style={type.heading}>Meet in the middle</Text>
         <Text style={type.body}>Add the metro station nearest your home. Orbit then finds the fairest place for the group to meet.</Text>
         <StationPicker value={null} onChange={(s) => s && setStations(s, me.workStation ?? null)} placeholder="Your home station, e.g. Saket" />
@@ -132,7 +132,7 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
   }
 
   return (
-    <Card tint="#DDF3FF" style={{ gap: 12 }}>
+    <Card tint={colors.tintSky} style={{ gap: 12 }}>
       <Text style={type.heading}>Meet in the middle</Text>
       <View style={styles.segment}>
         {(['home', 'work'] as From[]).map((f, i) => (
@@ -287,7 +287,7 @@ export function IdeasCard({ onPlan }: { onPlan: (idea: Idea) => void }) {
   const ideas = weeklyIdeas(group?.id ?? 'group', today);
   const homes = members.map((m) => m.homeStation).filter((s): s is string => isStation(s));
   return (
-    <Card tint="#FFF6D6" style={{ gap: 12 }}>
+    <Card tint={colors.tintCream} style={{ gap: 12 }}>
       <Text style={type.heading}>Ideas for this week</Text>
       {ideas.map((idea) => {
         const far = longestTripTo(homes, idea.station);

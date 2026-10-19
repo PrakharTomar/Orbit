@@ -34,7 +34,7 @@ function formatLeft(ms: number) {
 
 type Shown = Rsvp | 'waiting';
 const RSVP_LABEL: Record<Shown, string> = { in: 'In', maybe: 'Maybe', out: 'Out', waiting: 'Waiting' };
-const RSVP_COLOR: Record<Shown, string> = { in: colors.mint, maybe: colors.sun, out: '#FFB3B3', waiting: colors.card };
+const RSVP_COLOR: Record<Shown, string> = { in: colors.mint, maybe: colors.sun, out: colors.tintRed, waiting: colors.card };
 
 export function PlansScreen() {
   const { plans, members, me, captainId, proposePlan, busy } = useStore();
@@ -68,7 +68,7 @@ export function PlansScreen() {
       <Text style={type.hero}>Plans</Text>
 
       {captain && (
-        <Card style={styles.captain} tint={iAmCaptain ? '#FFF3C4' : undefined}>
+        <Card style={styles.captain} tint={iAmCaptain ? colors.tintGold : undefined}>
           <Avatar member={captain} size={48} />
           <View style={{ flex: 1 }}>
             <Text style={type.heading}>{iAmCaptain ? 'You’re captain this week' : `${captain.name} is captain this week`}</Text>
@@ -278,7 +278,7 @@ function ProposeForm({
   };
   const ready = title.trim() && when.trim() && where.trim();
   return (
-    <Card style={{ marginTop: 20 }} tint="#FFF6D6">
+    <Card style={{ marginTop: 20 }} tint={colors.tintCream}>
       <Text style={type.heading}>New plan</Text>
       <Text style={[type.small, { marginTop: 2 }]}>The group gets 48 hours to lock it in.</Text>
       <TextInput
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32 },
   captain: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, marginBottom: 20 },
   plan: {
-    backgroundColor: '#FFE0EE',
+    backgroundColor: colors.tintPink,
     borderRadius: 26,
     borderWidth: outline,
     borderColor: colors.ink,

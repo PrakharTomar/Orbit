@@ -127,7 +127,7 @@ export function ToastBanner({ toast }: { toast: Toast }) {
     <Animated.View
       pointerEvents="none"
       accessibilityLiveRegion="polite"
-      style={[styles.toast, sticker(3), error && { backgroundColor: '#FFD6D6' }, { transform: [{ translateY: y }] }]}
+      style={[styles.toast, sticker(3), error && { backgroundColor: colors.tintRed }, { transform: [{ translateY: y }] }]}
     >
       <Text style={styles.toastText}>{toast.text}</Text>
     </Animated.View>

@@ -13,7 +13,7 @@ import { hasPlayed } from '../state/gameDerive';
 import { GAME_LIBRARY, GameId, isGridGame, WeeklyGameId } from '../lib/daily';
 import { colors, fonts, outline, sticker, type } from '../theme';
 
-const TILE_TINTS = ['#FFE7D6', '#E4DEFF', '#D6F7E8', '#FFE0EE', '#DDF3FF', '#FFF6D6'];
+const TILE_TINTS = [colors.tintPeach, colors.tintLilac, colors.tintMint, colors.tintPink, colors.tintSky, colors.tintCream];
 
 type PracticeGame = { id: GameId | WeeklyGameId; name: string; weekly: boolean };
 
@@ -122,7 +122,7 @@ function PracticeToast() {
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32 },
-  today: { marginTop: 16, backgroundColor: '#FFE7D6', borderRadius: 26, borderWidth: outline, borderColor: colors.ink, padding: 18 },
+  today: { marginTop: 16, backgroundColor: colors.tintPeach, borderRadius: 26, borderWidth: outline, borderColor: colors.ink, padding: 18 },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   track: { flex: 1, height: 14, borderRadius: 7, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card, overflow: 'hidden' },
   fill: { height: '100%' },

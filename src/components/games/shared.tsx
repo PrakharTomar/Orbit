@@ -96,8 +96,8 @@ export const gameStyles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
-  optionRight: { backgroundColor: '#D6F7E8' },
-  optionWrong: { backgroundColor: '#FFD6D6' },
+  optionRight: { backgroundColor: colors.tintMint },
+  optionWrong: { backgroundColor: colors.tintRed },
   input: {
     fontFamily: fonts.body,
     fontSize: 15,
