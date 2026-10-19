@@ -66,6 +66,18 @@ export type Throwback = { label: string; day: string; photos: { memberId: string
 /** "I'm at Hauz Khas, free till 7, come by." Hidden once `until` passes or it's ended. */
 export type DropIn = { id: string; memberId: string; place: string; note: string | null; until: number; coming: string[]; cant: string[] };
 
+/** "Need to talk?": a quiet signal only the sender and the chosen friends can see. */
+export type TalkKind = 'call' | 'vent' | 'company';
+export type TalkReply = 'calling' | 'free' | 'later';
+export type TalkSignal = {
+  id: string;
+  fromId: string;
+  kind: TalkKind;
+  note: string | null;
+  until: number;
+  to: { memberId: string; reply: TalkReply | null }[];
+};
+
 export type Message =
   | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean; replyTo?: ReplyRef }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
@@ -306,6 +318,12 @@ export type Store = {
   setStations: (home: string | null, work: string | null) => Promise<void>;
 
   throwback: Throwback | null;
+
+  // Need to talk
+  talkSignals: TalkSignal[];
+  sendTalk: (people: string[], kind: TalkKind, note: string) => Promise<boolean>;
+  replyTalk: (id: string, reply: TalkReply) => Promise<void>;
+  endTalk: (id: string) => Promise<void>;
 
   // Drop-ins
   dropIns: DropIn[];

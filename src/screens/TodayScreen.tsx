@@ -10,6 +10,7 @@ import { Confetti } from '../components/Confetti';
 import { BirthdayBanner } from '../components/Birthdays';
 import { ThrowbackCard } from '../components/Throwback';
 import { DropInsSection } from '../components/DropIns';
+import { TalkSection } from '../components/TalkSignals';
 import { PhotoSheet, ReactionPills } from '../components/Reactions';
 import { ChevronDown } from '../components/Icons';
 import { isGridGame } from '../lib/daily';
@@ -65,6 +66,7 @@ export function TodayScreen() {
         <Text style={[type.hero, { marginTop: 2 }]}>{posted ? 'You’re in orbit today' : 'Your tile is still empty'}</Text>
         <BirthdayBanner />
         <DropInsSection />
+        <TalkSection />
 
         <TodayChecklist onJump={jump} onAllDone={() => setBurst((b) => b + 1)} />
 

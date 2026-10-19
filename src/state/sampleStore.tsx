@@ -23,6 +23,7 @@ import { Platform } from 'react-native';
 import { birthdayIn } from '../lib/birthdays';
 import {
   DropIn,
+  TalkSignal,
   FreeTime,
   GameEntry,
   GiftPool,
@@ -63,6 +64,19 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     const bdays: Record<string, number> = { kabir: 0, riya: 5, zoya: 23, dev: 140 };
     return initialMembers.map((m) => (m.id in bdays ? { ...m, birthday: birthdayIn(bdays[m.id], todayIST()) } : m));
   });
+  const [talkSignals, setTalkSignals] = useState<TalkSignal[]>(() => [
+    {
+      id: 'talk-dev',
+      fromId: 'dev',
+      kind: 'company',
+      note: 'Exam stress. Chai later?',
+      until: Date.now() + 5 * 3600_000,
+      to: [
+        { memberId: ME, reply: null },
+        { memberId: 'riya', reply: 'free' },
+      ],
+    },
+  ]);
   const [dropIns, setDropIns] = useState<DropIn[]>(() => [
     {
       id: 'drop-zoya',
@@ -365,6 +379,26 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           { memberId: 'dev', image: photos.night },
         ],
       },
+      talkSignals: talkSignals.filter((t) => t.until > Date.now()),
+      sendTalk: async (people, kind, note) => {
+        setTalkSignals((ts) => [
+          ...ts.filter((t) => t.fromId !== ME),
+          {
+            id: `talk-${Date.now()}`,
+            fromId: ME,
+            kind,
+            note: note.trim() || null,
+            until: Date.now() + 6 * 3600_000,
+            to: people.map((p) => ({ memberId: p, reply: null })),
+          },
+        ]);
+        key.current += 1;
+        setToast({ key: key.current, text: 'Sent. Only they can see it 💜', kind: 'points' });
+        return true;
+      },
+      replyTalk: async (id, reply) =>
+        setTalkSignals((ts) => ts.map((t) => (t.id !== id ? t : { ...t, to: t.to.map((r) => (r.memberId === ME ? { ...r, reply } : r)) }))),
+      endTalk: async (id) => setTalkSignals((ts) => ts.filter((t) => t.id !== id)),
       dropIns: dropIns.filter((d) => d.until > Date.now()),
       startDropIn: async (place, note, minutes) => {
         setDropIns((ds) => [
@@ -430,6 +464,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       },
     };
   }, [
+    talkSignals,
     dropIns,
     giftPools,
     blocked,

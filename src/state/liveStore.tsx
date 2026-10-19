@@ -22,6 +22,7 @@ import {
   BillSplit,
   GiftPool,
   DropIn,
+  TalkSignal,
   Throwback,
   CheckIn,
   Emoji,
@@ -83,6 +84,7 @@ type GroupData = {
   giftPools: GiftPool[];
   throwback: Throwback | null;
   dropIns: DropIn[];
+  talkSignals: TalkSignal[];
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -187,6 +189,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     poolsRes,
     throwbackRes,
     dropRes,
+    talkRes,
   ] = await Promise.all([
     c
       .from('group_members')
@@ -272,7 +275,22 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .eq('ended', false)
       .gt('until', new Date().toISOString())
       .order('until'),
+    // Only signals you sent or were sent to come back (the database hides the rest).
+    c
+      .from('talk_signals')
+      .select('id, user_id, kind, note, until, talk_signal_to(user_id, reply)')
+      .eq('group_id', gid)
+      .eq('ended', false)
+      .gt('until', new Date().toISOString()),
   ]);
+  const talkSignals: TalkSignal[] = ((talkRes.error ? [] : (talkRes.data ?? [])) as any[]).map((t) => ({
+    id: t.id,
+    fromId: t.user_id,
+    kind: t.kind,
+    note: t.note ?? null,
+    until: Date.parse(t.until),
+    to: ((t.talk_signal_to ?? []) as any[]).map((r) => ({ memberId: r.user_id as string, reply: r.reply ?? null })),
+  }));
   const dropIns: DropIn[] = ((dropRes.error ? [] : (dropRes.data ?? [])) as any[]).map((d) => ({
     id: d.id,
     memberId: d.user_id,
@@ -507,6 +525,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     reports,
     giftPools,
     dropIns,
+    talkSignals,
     throwback: throwbackPick
       ? {
           ...throwbackPick,
@@ -666,6 +685,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       'reports',
       'gift_pools',
       'drop_ins',
+      'talk_signals',
     ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
@@ -680,7 +700,16 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       if (change.eventType !== 'DELETE' && row.group_id !== groupId) return;
       setReaction(`${row.target_kind}:${row.target_id}`, row.user_id, change.eventType === 'DELETE' ? null : row.emoji);
     });
-    for (const t of ['plan_rsvps', 'plan_checkins', 'plan_photos', 'plan_splits', 'split_shares', 'gift_chips', 'drop_in_replies']) {
+    for (const t of [
+      'plan_rsvps',
+      'plan_checkins',
+      'plan_photos',
+      'plan_splits',
+      'split_shares',
+      'gift_chips',
+      'drop_in_replies',
+      'talk_signal_to',
+    ]) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, reloadSoon);
     }
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, reloadSoon);
@@ -1199,6 +1228,27 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }),
       throwback: data?.throwback ?? null,
       dropIns: data?.dropIns ?? [],
+      talkSignals: data?.talkSignals ?? [],
+      sendTalk: async (people, kind, note) => {
+        let ok = false;
+        await act(async () => {
+          const { error } = await db().rpc('send_talk_signal', { gid, people, kind, note });
+          if (error) throw error;
+          show('Sent. Only they can see it 💜', 'points');
+          ok = true;
+        });
+        return ok;
+      },
+      replyTalk: (id, reply) =>
+        act(async () => {
+          const { error } = await db().rpc('reply_talk_signal', { sid: id, answer: reply });
+          if (error) throw error;
+        }),
+      endTalk: (id) =>
+        act(async () => {
+          const { error } = await db().rpc('end_talk_signal', { sid: id });
+          if (error) throw error;
+        }),
       startDropIn: async (place, note, minutes) => {
         let ok = false;
         await act(async () => {
