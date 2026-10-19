@@ -11,7 +11,9 @@ export const supabase: SupabaseClient | null = isLive
         storage: Platform.OS === 'web' ? undefined : AsyncStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        // On the web, Google sends you back to the page with a one-time code that this picks up.
+        detectSessionInUrl: Platform.OS === 'web',
+        flowType: Platform.OS === 'web' ? 'pkce' : 'implicit', // phones keep the sign-in that already works
       },
     })
   : null;

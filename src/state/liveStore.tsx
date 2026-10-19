@@ -1,7 +1,7 @@
 // Real data: Google sign-in, groups, photos, chat, plans and reminders, all from Supabase.
 // Whenever anyone in the group changes something, the app reloads the group's data within a moment.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, ImageSourcePropType } from 'react-native';
+import { AppState, ImageSourcePropType, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Session } from '@supabase/supabase-js';
 import { makeRedirectUri } from 'expo-auth-session';
@@ -15,7 +15,35 @@ import { pushToken, scheduleWeek } from '../lib/notifications';
 import { DEFAULT_PREFS, loadPrefs, NotifyPrefs, savePrefs, serverPrefs } from '../lib/notifyPrefs';
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
-import { planStatus, Report, BillSplit, CheckIn, Emoji, Shop, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
+import {
+  planStatus,
+  Report,
+  BillSplit,
+  CheckIn,
+  Emoji,
+  Shop,
+  FreeTime,
+  GameEntry,
+  Reaction,
+  ReplyRef,
+  GameState,
+  GroupInfo,
+  Member,
+  Message,
+  Mission,
+  MissionReveal,
+  PastPhoto,
+  Plan,
+  Pledge,
+  Quiz,
+  Reminder,
+  Rsvp,
+  Status,
+  Store,
+  Toast,
+  VoiceNote,
+  WeeklyState,
+} from './types';
 import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreContext } from './context';
 
@@ -26,7 +54,6 @@ const redirectTo = makeRedirectUri({ scheme: 'orbit', path: 'auth-callback' });
 
 // Runs an optional query: when the game doesn't need it, resolves to an empty result.
 const none = Promise.resolve({ data: null, error: null });
-
 
 type GroupData = {
   members: Member[];
@@ -104,8 +131,34 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   const picks: Shop['picks'] = {};
   for (const p of (picksRes.data ?? []) as any[]) picks[String(p.day)] = { memberId: p.user_id, gameId: p.game_id };
   const game = gameOfTheDay(gid, today, startDay, picks[today]?.gameId as GameId | undefined);
-  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes, reactRes, titlesRes, freezeRes, blocksRes, reportsRes] = await Promise.all([
-    c.from('group_members').select('user_id, color, role, joined_at, profiles(name, home_station, work_station, upi_id)').eq('group_id', gid).order('joined_at'),
+  const [
+    membersRes,
+    scoresRes,
+    postsRes,
+    msgRes,
+    plansRes,
+    remRes,
+    ansRes,
+    gameRes,
+    voiceRes,
+    pledgeRes,
+    freeRes,
+    weekRes,
+    pastRes,
+    quizRes,
+    missionRes,
+    revealRes,
+    reactRes,
+    titlesRes,
+    freezeRes,
+    blocksRes,
+    reportsRes,
+  ] = await Promise.all([
+    c
+      .from('group_members')
+      .select('user_id, color, role, joined_at, profiles(name, home_station, work_station, upi_id)')
+      .eq('group_id', gid)
+      .order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('id, user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
     c
@@ -126,8 +179,19 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .limit(20),
     c.from('reminders').select('id, created_by, title, due_date, repeat, remind_at').eq('group_id', gid).gte('due_date', today).order('due_date'),
     c.from('daily_answers').select('user_id, body').eq('group_id', gid).eq('day', today),
-    c.from('game_entries').select('user_id, game_id, cell, photo_path, value, day').eq('group_id', gid).eq('day', today).like('game_id', `${game.id}%`),
-    c.from('voice_notes').select('id, user_id, day, audio_path, duration_ms, created_at').eq('group_id', gid).gte('day', weekStart).order('day').order('created_at'),
+    c
+      .from('game_entries')
+      .select('user_id, game_id, cell, photo_path, value, day')
+      .eq('group_id', gid)
+      .eq('day', today)
+      .like('game_id', `${game.id}%`),
+    c
+      .from('voice_notes')
+      .select('id, user_id, day, audio_path, duration_ms, created_at')
+      .eq('group_id', gid)
+      .gte('day', weekStart)
+      .order('day')
+      .order('created_at'),
     c
       .from('pledges')
       .select('id, user_id, body, deadline, status, created_at, predictions(user_id, will_happen, stake)')
@@ -135,7 +199,12 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .order('created_at', { ascending: false })
       .limit(30),
     c.from('availability').select('user_id, day, slot').eq('group_id', gid).gte('day', today),
-    c.from('game_entries').select('user_id, game_id, cell, photo_path, value, day').eq('group_id', gid).gte('day', week.weekStart).like('game_id', `${week.id}%`),
+    c
+      .from('game_entries')
+      .select('user_id, game_id, cell, photo_path, value, day')
+      .eq('group_id', gid)
+      .gte('day', week.weekStart)
+      .like('game_id', `${week.id}%`),
     game.id === 'whose-photo'
       ? c.from('daily_posts').select('id, user_id, day, photo_path').eq('group_id', gid).gte('day', dayIST(-7)).lte('day', dayIST(-2))
       : none,
@@ -146,7 +215,12 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     c.from('member_titles').select('user_id, title, active').eq('group_id', gid),
     c.from('streak_freezes').select('id', { count: 'exact', head: true }).eq('group_id', gid).eq('user_id', uid).is('used_on', null),
     c.from('blocks').select('blocked_id').eq('user_id', uid),
-    c.from('reports').select('id, reporter, target_kind, target_id, reason, resolved, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(50),
+    c
+      .from('reports')
+      .select('id, reporter, target_kind, target_id, reason, resolved, created_at')
+      .eq('group_id', gid)
+      .order('created_at', { ascending: false })
+      .limit(50),
   ]);
   const blocked = ((blocksRes.error ? [] : (blocksRes.data ?? [])) as any[]).map((b) => b.blocked_id as string);
   const reports: Report[] = ((reportsRes.error ? [] : (reportsRes.data ?? [])) as any[]).map((r) => ({
@@ -196,7 +270,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     cell: e.cell,
     value: e.value,
     photo: e.photo_path && urls[e.photo_path] ? { uri: urls[e.photo_path] } : null,
-    audioUrl: e.game_id === 'hum-it' && e.value ? voiceUrls[e.value] ?? null : null,
+    audioUrl: e.game_id === 'hum-it' && e.value ? (voiceUrls[e.value] ?? null) : null,
     day: e.day,
   });
   const entries = entryRows.map(toEntry);
@@ -258,23 +332,25 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     };
   });
 
-  const yesterday = posts
-    .filter((p) => p.day === yesterdayDay && urls[p.photo_path])
-    .map((p) => ({ uri: urls[p.photo_path] }));
+  const yesterday = posts.filter((p) => p.day === yesterdayDay && urls[p.photo_path]).map((p) => ({ uri: urls[p.photo_path] }));
 
-  const messages: Message[] = ((msgRes.data ?? []) as any[])
-    .reverse()
-    .map((m): Message => {
-      const base = { id: String(m.id), memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at) };
-      if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
-      if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
-      if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
-      let replyTo: ReplyRef | undefined;
-      if (m.reply_to) replyTo = { kind: 'message', id: String(m.reply_to), memberId: m.rt?.user_id ?? 'unknown', text: m.rt?.body ?? 'Deleted message' };
-      else if (m.reply_post)
-        replyTo = { kind: 'post', id: m.reply_post, memberId: m.rp?.user_id ?? 'unknown', photo: m.rp && urls[m.rp.photo_path] ? { uri: urls[m.rp.photo_path] } : null };
-      return { ...base, type: 'text', text: m.body ?? '', replyTo };
-    });
+  const messages: Message[] = ((msgRes.data ?? []) as any[]).reverse().map((m): Message => {
+    const base = { id: String(m.id), memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at) };
+    if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
+    if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
+    if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
+    let replyTo: ReplyRef | undefined;
+    if (m.reply_to)
+      replyTo = { kind: 'message', id: String(m.reply_to), memberId: m.rt?.user_id ?? 'unknown', text: m.rt?.body ?? 'Deleted message' };
+    else if (m.reply_post)
+      replyTo = {
+        kind: 'post',
+        id: m.reply_post,
+        memberId: m.rp?.user_id ?? 'unknown',
+        photo: m.rp && urls[m.rp.photo_path] ? { uri: urls[m.rp.photo_path] } : null,
+      };
+    return { ...base, type: 'text', text: m.body ?? '', replyTo };
+  });
 
   const reactions: Record<string, Reaction[]> = {};
   for (const r of (reactRes.error ? [] : (reactRes.data ?? [])) as any[]) {
@@ -313,9 +389,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
 
   const answerRows = (ansRes.data ?? []) as any[];
   const myAnswer = answerRows.find((a) => a.user_id === uid);
-  const answers = myAnswer
-    ? [myAnswer, ...answerRows.filter((a) => a.user_id !== uid)].map((a) => ({ memberId: a.user_id, text: a.body }))
-    : [];
+  const answers = myAnswer ? [myAnswer, ...answerRows.filter((a) => a.user_id !== uid)].map((a) => ({ memberId: a.user_id, text: a.body })) : [];
 
   const { myCells, myValue, progress, results } = deriveGame(game, entries, uid);
   const captionSource = yesterday.length ? yesterday : members.filter((m) => m.photo).map((m) => m.photo!);
@@ -390,10 +464,16 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
 
   // Sign-in state
   useEffect(() => {
-    db().auth.getSession().then(({ data: d }) => {
-      setSession(d.session);
-      setAuthChecked(true);
-    });
+    db()
+      .auth.getSession()
+      .then(({ data: d }) => {
+        setSession(d.session);
+        setAuthChecked(true);
+        // On the web, Google's one-time code has been used by now: tidy it out of the address bar.
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && /[?&]code=/.test(window.location.search)) {
+          window.history.replaceState(null, '', '/');
+        }
+      });
     const { data: sub } = db().auth.onAuthStateChange((_event, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -453,7 +533,12 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       let replyTo = reply;
       if (!replyTo && row.reply_to) {
         const orig = d.messages.find((m) => m.id === String(row.reply_to));
-        replyTo = { kind: 'message', id: String(row.reply_to), memberId: orig?.memberId ?? 'unknown', text: orig?.type === 'text' ? orig.text : 'Earlier message' };
+        replyTo = {
+          kind: 'message',
+          id: String(row.reply_to),
+          memberId: orig?.memberId ?? 'unknown',
+          text: orig?.type === 'text' ? orig.text : 'Earlier message',
+        };
       } else if (!replyTo && row.reply_post) {
         const owner = d.members.find((m) => m.postId === row.reply_post);
         replyTo = { kind: 'post', id: row.reply_post, memberId: owner?.id ?? 'unknown', photo: owner?.photo ?? null };
@@ -482,7 +567,22 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     setData(null);
     reload();
     const channel = db().channel(`group-${groupId}`);
-    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes', 'pledges', 'availability', 'member_titles', 'game_picks', 'reports'];
+    const tables = [
+      'messages',
+      'daily_posts',
+      'plans',
+      'reminders',
+      'daily_answers',
+      'game_entries',
+      'group_members',
+      'points_ledger',
+      'voice_notes',
+      'pledges',
+      'availability',
+      'member_titles',
+      'game_picks',
+      'reports',
+    ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
         if (table === 'messages' && change.eventType === 'INSERT' && change.new?.kind === 'text') addTextMessage(change.new);
@@ -518,7 +618,19 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     const myPlans = data.plans
       .filter((p) => p.happensOn && p.rsvps[uid ?? ''] === 'in' && planStatus(p) === 'locked')
       .map((p) => ({ title: p.title, where: p.where, happensOn: p.happensOn!, startsAt: p.startsAt ?? null }));
-    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, playedToday, answeredToday, data.reminders, picks, myPlans, prefs]);
+    const sig = JSON.stringify([
+      group.id,
+      group.name,
+      group.startDay,
+      today,
+      data.postedToday,
+      playedToday,
+      answeredToday,
+      data.reminders,
+      picks,
+      myPlans,
+      prefs,
+    ]);
     if (sig === notifSignature.current) return;
     notifSignature.current = sig;
     scheduleWeek({
@@ -542,7 +654,9 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     pushToken().then((t) => {
       if (!t) return;
       pushRef.current = t;
-      db().rpc('register_push_token', { t }).then(() => {});
+      db()
+        .rpc('register_push_token', { t })
+        .then(() => {});
     });
   }, [uid]);
 
@@ -602,7 +716,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         if (input.secret) {
           const { error: e2 } = await db()
             .from('game_secrets')
-            .upsert({ group_id: gid, user_id: uid, day: today, game_id: input.gameId, secret: input.secret }, { onConflict: 'group_id,user_id,day,game_id' });
+            .upsert(
+              { group_id: gid, user_id: uid, day: today, game_id: input.gameId, secret: input.secret },
+              { onConflict: 'group_id,user_id,day,game_id' }
+            );
           if (e2) throw e2;
         }
         if (input.toast) show(input.toast, 'points');
@@ -619,6 +736,12 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
 
       signIn: () =>
         act(async () => {
+          if (Platform.OS === 'web') {
+            // The web version goes to Google and comes straight back to this page.
+            const { error } = await db().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/` } });
+            if (error) throw error;
+            return;
+          }
           const { data: d, error } = await db().auth.signInWithOAuth({
             provider: 'google',
             options: { redirectTo, skipBrowserRedirect: true },
@@ -733,7 +856,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           show('+5  Answer in. Here’s what everyone said.', 'points');
         }),
 
-      voiceSupported: true,
+      voiceSupported: Platform.OS !== 'web',
       voiceNotes: data?.voiceNotes ?? [],
       postVoice: (uri, durationMs) =>
         act(async () => {
@@ -829,7 +952,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       setNotifyPrefs: async (p) => {
         setPrefs(p);
         await savePrefs(p);
-        await db().from('profiles').update({ notify_prefs: serverPrefs(p) }).eq('id', uid);
+        await db()
+          .from('profiles')
+          .update({ notify_prefs: serverPrefs(p) })
+          .eq('id', uid);
       },
       shop: data?.shop ?? { freezes: 0, titles: [], picks: {} },
       buy: async (item, arg) => {
@@ -838,7 +964,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db().rpc('shop_buy', { gid, item, arg: arg ?? null });
           if (error) throw error;
           ok = true;
-          show(item === 'freeze' ? 'Streak freeze ready ❄️' : item === 'title' ? `You’re now “${arg}”` : 'Tomorrow’s game is yours to pick. Done!', 'points');
+          show(
+            item === 'freeze' ? 'Streak freeze ready ❄️' : item === 'title' ? `You’re now “${arg}”` : 'Tomorrow’s game is yours to pick. Done!',
+            'points'
+          );
         });
         return ok;
       },
@@ -853,7 +982,9 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         const before = data?.reactions[key]?.find((r) => r.memberId === uid)?.emoji ?? null;
         setReaction(key, uid!, emoji); // show it straight away
         const q = emoji
-          ? db().from('reactions').upsert({ group_id: gid, user_id: uid, target_kind: kind, target_id: id, emoji }, { onConflict: 'target_kind,target_id,user_id' })
+          ? db()
+              .from('reactions')
+              .upsert({ group_id: gid, user_id: uid, target_kind: kind, target_id: id, emoji }, { onConflict: 'target_kind,target_id,user_id' })
           : db().from('reactions').delete().match({ target_kind: kind, target_id: id, user_id: uid });
         const { error } = await q;
         if (error) {
@@ -873,22 +1004,26 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       proposePlan: (p) =>
         act(async () => {
           const needed = Math.max(2, Math.min(4, members.length));
-          const { error } = await db().from('plans').insert({
-            group_id: gid,
-            created_by: uid,
-            title: p.title,
-            when_text: p.when,
-            where_text: p.where,
-            needed,
-            happens_on: p.happensOn ?? null,
-            starts_at: p.startsAt ?? null,
-          });
+          const { error } = await db()
+            .from('plans')
+            .insert({
+              group_id: gid,
+              created_by: uid,
+              title: p.title,
+              when_text: p.when,
+              where_text: p.where,
+              needed,
+              happens_on: p.happensOn ?? null,
+              starts_at: p.startsAt ?? null,
+            });
           if (error) throw error;
         }),
       checkIn: (planId, status) =>
         act(async () => {
           const { error } = status
-            ? await db().from('plan_checkins').upsert({ plan_id: planId, user_id: uid, status, updated_at: new Date().toISOString() }, { onConflict: 'plan_id,user_id' })
+            ? await db()
+                .from('plan_checkins')
+                .upsert({ plan_id: planId, user_id: uid, status, updated_at: new Date().toISOString() }, { onConflict: 'plan_id,user_id' })
             : await db().from('plan_checkins').delete().match({ plan_id: planId, user_id: uid });
           if (error) throw error;
         }),

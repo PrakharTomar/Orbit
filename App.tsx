@@ -24,12 +24,25 @@ import { colors, isDark, type } from './src/theme';
 import { onNotificationTap } from './src/lib/notifications';
 import { installGlobalErrorReporting } from './src/lib/errors';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { JoinPrompt } from './src/components/InviteBits';
+import { usePendingInvite } from './src/lib/invite';
 
 installGlobalErrorReporting();
 
 function Main() {
   const { status, toast, switchGroup, groups } = useStore();
   const [tab, setTab] = useState<TabKey>('today');
+  const [invite, clearInvite] = usePendingInvite();
+  const invitedTo = invite ? groups.find((g) => g.inviteCode === invite) : undefined;
+
+  // An invite link for a group you're already in just opens that group.
+  useEffect(() => {
+    if (status === 'ready' && invitedTo) {
+      switchGroup(invitedTo.id);
+      clearInvite();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, invitedTo?.id]);
 
   // Tapping a notification opens the right group and tab.
   const nav = useRef({ switchGroup, groups });
@@ -52,9 +65,9 @@ function Main() {
       </View>
     );
   } else if (status === 'signedOut') {
-    body = <SignInScreen />;
+    body = <SignInScreen invited={!!invite} />;
   } else if (status === 'needsGroup') {
-    body = <GroupSetupScreen />;
+    body = <GroupSetupScreen initialCode={invite ?? undefined} onDone={clearInvite} />;
   } else {
     body = (
       <View style={{ flex: 1 }}>
@@ -67,6 +80,7 @@ function Main() {
           {tab === 'us' && <UsScreen />}
         </View>
         <TabBar active={tab} onChange={setTab} />
+        {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>
     );
   }

@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.orbitapp.friends",
+      "sha256_cert_fingerprints": [
+        "F2:A9:2D:3E:CD:31:08:B5:28:9F:16:4F:EE:43:13:64:EB:63:FE:3F:07:B3:F8:CB:80:D4:67:16:2D:AB:DB:13"
+      ]
+    }
+  }
+]

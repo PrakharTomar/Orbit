@@ -1,9 +1,10 @@
 // First screen: sign in once with Google, then you stay signed in.
-// In this preview the button is simulated; real Google sign-in arrives with the backend step.
+// In the sample preview the button is simulated.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G } from 'react-native-svg';
 import { Button } from '../components/ui';
+import { HomeScreenTip } from '../components/InviteBits';
 import { useStore } from '../state/store';
 import { colors, fonts, type } from '../theme';
 
@@ -24,7 +25,7 @@ function OrbitMark() {
   );
 }
 
-export function SignInScreen() {
+export function SignInScreen({ invited }: { invited?: boolean }) {
   const { signIn, mode, busy } = useStore();
   return (
     <View style={styles.page}>
@@ -35,11 +36,14 @@ export function SignInScreen() {
         <Text style={[type.body, styles.sub]}>One photo a day, one game a day, and plans that actually happen.</Text>
       </View>
       <View style={styles.actions}>
+        <HomeScreenTip />
         <Button label={busy ? 'Opening Google…' : 'Continue with Google'} onPress={signIn} disabled={busy} />
         <Text style={[type.small, { textAlign: 'center', marginTop: 4 }]}>
           {mode === 'sample'
             ? 'Preview: sign-in is simulated and opens a sample group.'
-            : 'Got an invite code? Sign in first, then enter it.'}
+            : invited
+              ? 'Sign in and you’ll join your friend’s group next.'
+              : 'Got an invite code? Sign in first, then enter it.'}
         </Text>
       </View>
     </View>

@@ -1,0 +1,46 @@
+# Publishes Orbit on the web (https://orbit-delhi.expo.app) for iPhones and laptops, on Expo's free
+# hosting. Runs when app code changes. The same code as the Android app, with the real backend.
+name: Deploy web app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - App.tsx
+      - src/**
+      - assets/**
+      - public/**
+      - app.json
+      - package.json
+      - package-lock.json
+      - scripts/web-pwa.mjs
+      - .github/workflows/deploy-web.yml
+  workflow_dispatch:
+
+concurrency:
+  group: web-deploy
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the web app
+        run: |
+          npx expo export --platform web --output-dir dist
+          node scripts/web-pwa.mjs dist
+        env:
+          EXPO_PUBLIC_WEB_LIVE: '1'
+          EXPO_NO_TELEMETRY: '1'
+      - name: Publish it
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        # --dev-domain only matters the very first time: it claims orbit-delhi.expo.app.
+        run: npx eas-cli@25 deploy --prod --non-interactive --export-dir dist --dev-domain orbit-delhi

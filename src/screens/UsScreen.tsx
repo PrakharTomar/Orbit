@@ -13,6 +13,8 @@ import { EpisodeCard } from '../components/Voice';
 import { BellIcon, FlameIcon, PlusIcon } from '../components/Icons';
 import { daysUntil, parseShortDate, shortDate } from '../lib/dates';
 import { useStore } from '../state/store';
+import { inviteLink } from '../lib/invite';
+import { HomeScreenTip } from '../components/InviteBits';
 import { Reminder, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, sticker, type } from '../theme';
 
@@ -33,6 +35,9 @@ export function UsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>Us</Text>
+      <View style={{ marginTop: 10 }}>
+        <HomeScreenTip />
+      </View>
 
       <View style={{ marginTop: 16 }}>
         <SectionTitle title="This week" action={<Chip label="Resets Monday" color={colors.card} />} />
@@ -139,23 +144,24 @@ export function UsScreen() {
 
 function Invite({ name, code, count }: { name: string; code: string; count: number }) {
   const [copied, setCopied] = useState(false);
-  const message = `Join our group "${name}" on Orbit! Sign in with Google, choose "Join a group" and enter the code ${code}`;
+  const link = inviteLink(code);
+  const message = `Join our group "${name}" on Orbit! Tap to join: ${link}\n\nAlready have the app? Choose "Join a group" and enter ${code}`;
   return (
     <View style={{ marginTop: 28 }}>
       <SectionTitle title="Invite friends" action={<Chip label={`${count}/15`} color={colors.card} />} />
       <Card tint={colors.violetSoft} style={{ gap: 12 }}>
-        <Text style={type.body}>Share this code. Friends enter it after signing in.</Text>
+        <Text style={type.body}>Send the link. It opens the Orbit app on Android, or Orbit on the web on iPhones.</Text>
         <Text style={styles.code} selectable accessibilityLabel={`Invite code ${code.split('').join(' ')}`}>
           {code}
         </Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button label="Share invite" small onPress={() => Share.share({ message })} disabled={count >= 15} />
           <Button
-            label={copied ? 'Copied' : 'Copy code'}
+            label={copied ? 'Copied' : 'Copy link'}
             small
             variant="secondary"
             onPress={async () => {
-              await Clipboard.setStringAsync(code);
+              await Clipboard.setStringAsync(link);
               setCopied(true);
             }}
           />

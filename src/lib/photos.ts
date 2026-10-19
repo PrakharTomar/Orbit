@@ -2,6 +2,7 @@
 // Photos are resized to 1080 px wide and compressed to roughly 150-250 KB,
 // which keeps a whole group inside Supabase's free 1 GB for about a year.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Crypto from 'expo-crypto';
@@ -17,7 +18,8 @@ export async function shrink(uri: string): Promise<string> {
 /** Uploads a photo and returns its storage path: <group>/<user>/<day>-<random>.jpg */
 export async function uploadPhoto(uri: string, groupId: string, userId: string, day: string): Promise<string> {
   const small = await shrink(uri);
-  const bytes = await new File(small).arrayBuffer();
+  // In a browser the shrunk photo is a blob link, which fetch reads; on phones it's a file.
+  const bytes = Platform.OS === 'web' ? await (await fetch(small)).arrayBuffer() : await new File(small).arrayBuffer();
   const path = `${groupId}/${userId}/${day}-${Crypto.randomUUID().slice(0, 8)}.jpg`;
   const { error } = await db().storage.from('photos').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
   if (error) throw new Error(`Photo upload failed: ${error.message}`);
@@ -68,7 +70,9 @@ export async function viewUrls(paths: string[], bucket: 'photos' | 'voice' = 'ph
     else missing.push(p);
   }
   if (missing.length) {
-    const { data, error } = await db().storage.from(bucket).createSignedUrls([...new Set(missing)], LINK_DAYS * 86400);
+    const { data, error } = await db()
+      .storage.from(bucket)
+      .createSignedUrls([...new Set(missing)], LINK_DAYS * 86400);
     if (error) throw new Error(`Could not load ${bucket === 'voice' ? 'voice notes' : 'photos'}: ${error.message}`);
     for (const item of data ?? []) {
       if (item.signedUrl && item.path) {

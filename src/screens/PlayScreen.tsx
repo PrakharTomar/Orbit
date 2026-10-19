@@ -32,9 +32,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
       <View style={[styles.today, sticker(5)]}>
         <Text style={type.small}>Game of the day, picked at 8 am</Text>
         <Text style={type.title}>{game.name}</Text>
-        <Text style={[type.body, { marginTop: 2 }]}>
-          {gameDescription(game)} Everyone plays before midnight.
-        </Text>
+        <Text style={[type.body, { marginTop: 2 }]}>{gameDescription(game)} Everyone plays before midnight.</Text>
         <View style={{ gap: 8, marginTop: 14 }}>
           {rows.map(({ m, n }) => (
             <View key={m.id} style={styles.progressRow}>
@@ -80,7 +78,13 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
               <Text style={styles.gameName}>{g.name}</Text>
               <Text style={styles.gameBlurb}>{g.blurb}</Text>
               {(g.weekly || g.history) && <Text style={styles.note}>{g.weekly ? 'Weekly' : 'Joins once the group is 2 weeks old'}</Text>}
-              <Button label="Try it" small variant="secondary" onPress={() => setPractice(g)} style={{ alignSelf: 'flex-start', marginTop: 'auto' }} />
+              <Button
+                label="Try it"
+                small
+                variant="secondary"
+                onPress={() => setPractice(g)}
+                style={{ alignSelf: 'flex-start', marginTop: 'auto' }}
+              />
             </View>
           ))}
         </View>

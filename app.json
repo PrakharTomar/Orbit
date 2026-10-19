@@ -20,13 +20,23 @@
       "predictiveBackGestureEnabled": false,
       "package": "in.orbitapp.friends",
       "versionCode": 4,
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "orbit-delhi.expo.app", "pathPrefix": "/join" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
       "name": "Orbit",
-      "backgroundColor": "#F3F0FF"
+      "backgroundColor": "#F3F0FF",
+      "shortName": "Orbit",
+      "themeColor": "#F3F0FF"
     },
     "backgroundColor": "#F3F0FF",
     "scheme": "orbit",

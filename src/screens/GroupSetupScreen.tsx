@@ -5,10 +5,10 @@ import { Button, Card } from '../components/ui';
 import { useStore } from '../state/store';
 import { colors, fonts, type } from '../theme';
 
-export function GroupSetupScreen({ onDone, onCancel }: { onDone?: () => void; onCancel?: () => void }) {
+export function GroupSetupScreen({ onDone, onCancel, initialCode }: { onDone?: () => void; onCancel?: () => void; initialCode?: string }) {
   const { createGroup, joinGroup, busy, signOut, mode } = useStore();
   const [name, setName] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialCode ?? '');
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -22,7 +22,14 @@ export function GroupSetupScreen({ onDone, onCancel }: { onDone?: () => void; on
           <Text style={type.heading}>Join a group</Text>
           <TextInput
             value={code}
-            onChangeText={(t) => setCode(t.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 6))}
+            onChangeText={(t) =>
+              setCode(
+                t
+                  .toUpperCase()
+                  .replace(/[^0-9A-Z]/g, '')
+                  .slice(0, 6)
+              )
+            }
             placeholder="6-letter invite code"
             placeholderTextColor={colors.inkSoft}
             autoCapitalize="characters"
