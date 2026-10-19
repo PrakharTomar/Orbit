@@ -7,3 +7,4 @@ export async function updateWidget(_d: WidgetData) {}
 export async function pinWidget(): Promise<boolean> {
   return false;
 }
+export async function refreshWidget() {}

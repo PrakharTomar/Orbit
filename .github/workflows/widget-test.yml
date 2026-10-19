@@ -1,0 +1,83 @@
+# Tests the home-screen widget on a real Android emulator, on demand. It builds an emulator copy of
+# the app (with a sample streak), adds the widget from the launcher like a person would, and saves
+# screenshots and logs as a downloadable artifact. Pass an earlier run's id to skip the build.
+name: Widget test
+
+on:
+  push:
+    branches: [widget-test]
+  workflow_dispatch:
+    inputs:
+      apk_run:
+        description: Reuse the emulator app from this earlier run (leave empty to build)
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    if: ${{ !inputs.apk_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+      - name: Build an emulator copy (x86_64, test key, sample streak)
+        working-directory: android
+        env:
+          EXPO_PUBLIC_WIDGET_DEMO: '1'
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
+
+  emulator:
+    needs: build
+    if: ${{ always() && (needs.build.result == 'success' || inputs.apk_run) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+          run-id: ${{ inputs.apk_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: mv app-release.apk app.apk
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: pip install uiautomator2==3.2.0
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/widget-test/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-test-results
+          path: widget-test-out

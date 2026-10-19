@@ -22,8 +22,17 @@ export async function saveWidgetData(d: WidgetData) {
 export async function loadWidgetData(): Promise<WidgetData | null> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as WidgetData) : null;
+    if (raw) return JSON.parse(raw) as WidgetData;
+    // Only in the emulator test build (never in the real app): a sample streak to draw.
+    if (process.env.EXPO_PUBLIC_WIDGET_DEMO === '1') return demoData();
+    return null;
   } catch {
     return null;
   }
+}
+
+function demoData(): WidgetData {
+  const yesterday = new Date(Date.now() + 5.5 * 3600e3 - 86400e3).toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  return { name: 'Prakhar', color: '#FF5FA2', streak: 4, postedDay: yesterday, day: today, groupName: 'The Gang', posted: 3, members: 6 };
 }
