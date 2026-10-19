@@ -55,6 +55,7 @@ export function SampleStoreProvider({
   const [reactions, setReactions] = useState<Record<string, Reaction[]>>(initialReactions);
   const [myUpi, setMyUpi] = useState<string | null>(null);
   const [notifyPrefs, setNotifyPrefs] = useState<NotifyPrefs>(DEFAULT_PREFS);
+  const [blocked, setBlocked] = useState<string[]>([]);
   const [shop, setShop] = useState<Shop>({ freezes: 1, titles: [], picks: {} });
   const [answer, setAnswer] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
@@ -184,7 +185,7 @@ export function SampleStoreProvider({
       voiceSupported: isPractice && Platform.OS !== 'web',
       voiceNotes: [],
       postVoice: async () => {},
-      messages,
+      messages: messages.filter((m) => !((m.type === 'text' || m.type === 'voice') && blocked.includes(m.memberId))),
       sendMessage: async (text, replyTo) => {
         setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow(), replyTo }]);
       },
@@ -266,6 +267,20 @@ export function SampleStoreProvider({
         );
       },
       myUpi,
+      isAdmin: true,
+      renameGroup: async () => {},
+      resetInvite: async () => {},
+      removeMember: async (id) => setMembers((ms) => ms.filter((m) => m.id !== id)),
+      makeAdmin: async (id) => setMembers((ms) => ms.map((m) => (m.id === id ? { ...m, role: 'admin' } : m))),
+      deleteMessage: async (id) => setMessages((ms) => ms.filter((m) => m.id !== id)),
+      blocked,
+      block: async (id, on) => setBlocked((b) => (on ? [...b, id] : b.filter((x) => x !== id))),
+      report: async () => {
+        key.current += 1;
+        setToast({ key: key.current, text: 'Thanks. The group admins have been told.', kind: 'points' });
+      },
+      reports: [],
+      resolveReport: async () => {},
       notifyPrefs,
       setNotifyPrefs: async (p) => setNotifyPrefs(p),
       reminders,
@@ -300,7 +315,7 @@ export function SampleStoreProvider({
         );
       },
     };
-  }, [notifyPrefs, myUpi, shop, reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
+  }, [blocked, notifyPrefs, myUpi, shop, reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

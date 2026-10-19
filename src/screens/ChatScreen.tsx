@@ -19,13 +19,16 @@ import { VoiceBubble } from '../components/Voice';
 import { byLabel } from '../components/Pledges';
 import { SendIcon } from '../components/Icons';
 import { ReactionBar, ReactionPills } from '../components/Reactions';
+import { ReportPanel } from '../components/Safety';
 import { tap } from '../lib/haptics';
 import { useStore } from '../state/store';
 import { Message, planStatus, ReplyRef, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, type } from '../theme';
 
 export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
-  const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react } = useStore();
+  const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
+    useStore();
+  const [reporting, setReporting] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [picked, setPicked] = useState<Message | null>(null); // long-pressed message: react or reply
   const [replyTo, setReplyTo] = useState<ReplyRef | null>(null);
@@ -174,10 +177,37 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             >
               <Text style={type.bodyStrong}>↩ Reply</Text>
             </Pressable>
+            {(picked.memberId === me.id || isAdmin) && !picked.id.startsWith('tmp-') && (
+              <Pressable
+                onPress={() => {
+                  deleteMessage(picked.id);
+                  setPicked(null);
+                }}
+                style={styles.actionBtn}
+                accessibilityRole="button"
+              >
+                <Text style={[type.bodyStrong, { color: '#B42318' }]}>Delete</Text>
+              </Pressable>
+            )}
+            {picked.memberId !== me.id && (
+              <Pressable onPress={() => setReporting(picked.id)} style={styles.actionBtn} accessibilityRole="button">
+                <Text style={type.bodyStrong}>Report</Text>
+              </Pressable>
+            )}
             <Pressable onPress={() => setPicked(null)} style={styles.actionBtn} accessibilityRole="button">
               <Text style={type.bodyStrong}>Cancel</Text>
             </Pressable>
           </View>
+          {reporting === picked.id && (
+            <ReportPanel
+              kind="message"
+              targetId={picked.id}
+              onDone={() => {
+                setReporting(null);
+                setPicked(null);
+              }}
+            />
+          )}
         </View>
       )}
       {replyTo && (

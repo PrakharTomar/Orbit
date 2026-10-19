@@ -153,7 +153,15 @@ function GameChip() {
 }
 
 function PhotoTile({ member, isMe, locked, onOpen }: { member: Member; isMe: boolean; locked: boolean; onOpen: () => void }) {
-  const { reactions, me } = useStore();
+  const { reactions, me, blocked } = useStore();
+  if (blocked.includes(member.id)) {
+    return (
+      <View style={[styles.tile, styles.tileEmpty]}>
+        <Text style={[type.small, { textAlign: 'center' }]}>Hidden (you blocked {member.name})</Text>
+        <Chip label={member.name} color={member.color} style={styles.tileChip} />
+      </View>
+    );
+  }
   if (!member.photo) {
     return (
       <View style={[styles.tile, styles.tileEmpty]}>

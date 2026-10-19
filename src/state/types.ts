@@ -36,6 +36,7 @@ export type Member = {
   homeStation?: string | null; // nearest metro station to home
   workStation?: string | null; // nearest metro station to work or college
   upiId?: string | null; // for paying back bill splits
+  role?: 'admin' | 'member';
 };
 
 export type Message =
@@ -108,7 +109,9 @@ export type Reminder = {
   setBy: string;
 };
 
-export type GroupInfo = { id: string; name: string; inviteCode: string; startDay?: string };
+export type GroupInfo = { id: string; name: string; inviteCode: string; startDay?: string; role?: 'admin' | 'member' };
+
+export type Report = { id: string; reporterId: string; kind: 'message' | 'post' | 'member'; targetId: string; reason: string; resolved: boolean; createdAt: number };
 
 /** One row of a game: a photo, a text answer, a voice note, a vote or a guess. */
 export type GameEntry = {
@@ -266,6 +269,19 @@ export type Store = {
   resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
 
   setStations: (home: string | null, work: string | null) => Promise<void>;
+
+  // Group admin and safety
+  isAdmin: boolean;
+  renameGroup: (name: string) => Promise<void>;
+  resetInvite: () => Promise<void>;
+  removeMember: (memberId: string) => Promise<void>;
+  makeAdmin: (memberId: string) => Promise<void>;
+  deleteMessage: (messageId: string) => Promise<void>;
+  blocked: string[]; // people you've blocked: their messages and photos are hidden
+  block: (memberId: string, on: boolean) => Promise<void>;
+  report: (kind: Report['kind'], targetId: string, reason: string) => Promise<void>;
+  reports: Report[]; // admins: reports in this group
+  resolveReport: (id: string) => Promise<void>;
 
   notifyPrefs: NotifyPrefs;
   setNotifyPrefs: (p: NotifyPrefs) => Promise<void>;

@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { MyStations } from '../components/Meet';
 import { ShopSection } from '../components/Shop';
+import { GroupSection } from '../components/Safety';
 import { WrappedSection } from '../components/Wrapped';
 import { notificationStatus, sendTest, turnOnNotifications } from '../lib/notifications';
 import { NotifyPrefs } from '../lib/notifyPrefs';
@@ -119,6 +120,11 @@ export function UsScreen() {
       <View style={{ marginTop: 28 }}>
         <SectionTitle title="Your metro stations" />
         <MyStations key={`${me.homeStation}|${me.workStation}`} />
+      </View>
+
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Group and safety" />
+        <GroupSection key={group?.name} />
       </View>
 
       <View style={{ marginTop: 28 }}>

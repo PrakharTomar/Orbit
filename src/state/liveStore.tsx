@@ -15,7 +15,7 @@ import { pushToken, scheduleWeek } from '../lib/notifications';
 import { DEFAULT_PREFS, loadPrefs, NotifyPrefs, savePrefs, serverPrefs } from '../lib/notifyPrefs';
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
-import { planStatus, BillSplit, CheckIn, Emoji, Shop, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
+import { planStatus, Report, BillSplit, CheckIn, Emoji, Shop, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
 import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreContext } from './context';
 
@@ -47,6 +47,8 @@ type GroupData = {
   freeTimes: FreeTime[];
   reactions: Record<string, Reaction[]>;
   shop: Shop;
+  blocked: string[];
+  reports: Report[];
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -70,14 +72,19 @@ function toSplit(s: any): BillSplit | null {
 async function loadGroups(uid: string): Promise<GroupInfo[]> {
   const { data, error } = await db()
     .from('group_members')
-    .select('joined_at, groups(id, name, invite_code, created_at)')
+    .select('joined_at, role, groups(id, name, invite_code, created_at)')
     .eq('user_id', uid)
     .order('joined_at');
   if (error) throw error;
   return (data ?? [])
-    .map((r: any) => r.groups)
-    .filter(Boolean)
-    .map((g: any) => ({ id: g.id, name: g.name, inviteCode: g.invite_code, startDay: g.created_at ? todayIST(Date.parse(g.created_at)) : undefined }));
+    .filter((r: any) => r.groups)
+    .map((r: any) => ({
+      id: r.groups.id,
+      name: r.groups.name,
+      inviteCode: r.groups.invite_code,
+      startDay: r.groups.created_at ? todayIST(Date.parse(r.groups.created_at)) : undefined,
+      role: r.role,
+    }));
 }
 
 async function loadGroupData(gid: string, uid: string, today: string, startDay?: string): Promise<GroupData> {
@@ -97,8 +104,8 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   const picks: Shop['picks'] = {};
   for (const p of (picksRes.data ?? []) as any[]) picks[String(p.day)] = { memberId: p.user_id, gameId: p.game_id };
   const game = gameOfTheDay(gid, today, startDay, picks[today]?.gameId as GameId | undefined);
-  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes, reactRes, titlesRes, freezeRes] = await Promise.all([
-    c.from('group_members').select('user_id, color, joined_at, profiles(name, home_station, work_station, upi_id)').eq('group_id', gid).order('joined_at'),
+  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes, reactRes, titlesRes, freezeRes, blocksRes, reportsRes] = await Promise.all([
+    c.from('group_members').select('user_id, color, role, joined_at, profiles(name, home_station, work_station, upi_id)').eq('group_id', gid).order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('id, user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
     c
@@ -138,7 +145,19 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     c.from('reactions').select('user_id, target_kind, target_id, emoji').eq('group_id', gid).order('created_at', { ascending: false }).limit(600),
     c.from('member_titles').select('user_id, title, active').eq('group_id', gid),
     c.from('streak_freezes').select('id', { count: 'exact', head: true }).eq('group_id', gid).eq('user_id', uid).is('used_on', null),
+    c.from('blocks').select('blocked_id').eq('user_id', uid),
+    c.from('reports').select('id, reporter, target_kind, target_id, reason, resolved, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(50),
   ]);
+  const blocked = ((blocksRes.error ? [] : (blocksRes.data ?? [])) as any[]).map((b) => b.blocked_id as string);
+  const reports: Report[] = ((reportsRes.error ? [] : (reportsRes.data ?? [])) as any[]).map((r) => ({
+    id: r.id,
+    reporterId: r.reporter,
+    kind: r.target_kind,
+    targetId: r.target_id,
+    reason: r.reason,
+    resolved: r.resolved,
+    createdAt: Date.parse(r.created_at),
+  }));
   const titleRows = (titlesRes.error ? [] : (titlesRes.data ?? [])) as any[];
   const activeTitle = new Map(titleRows.filter((t) => t.active).map((t) => [t.user_id, t.title as string]));
   const shop: Shop = {
@@ -225,6 +244,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       id: m.user_id,
       name: m.profiles?.name ?? 'Friend',
       color: m.color,
+      role: m.role,
       photo: post && urls[post.photo_path] ? { uri: urls[post.photo_path] } : undefined,
       postId: post?.id,
       title: activeTitle.get(m.user_id) ?? null,
@@ -337,6 +357,8 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     freeTimes,
     reactions,
     shop,
+    blocked,
+    reports,
   };
 }
 
@@ -460,7 +482,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     setData(null);
     reload();
     const channel = db().channel(`group-${groupId}`);
-    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes', 'pledges', 'availability', 'member_titles', 'game_picks'];
+    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes', 'pledges', 'availability', 'member_titles', 'game_picks', 'reports'];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
         if (table === 'messages' && change.eventType === 'INSERT' && change.new?.kind === 'text') addTextMessage(change.new);
@@ -703,7 +725,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
 
       question: questionOfTheDay(gid || 'none', today),
       answer: data?.answer ?? null,
-      answers: data?.answers ?? [],
+      answers: (data?.answers ?? []).filter((a) => !data?.blocked.includes(a.memberId)),
       answerQuestion: (text) =>
         act(async () => {
           const { error } = await db().from('daily_answers').insert({ group_id: gid, user_id: uid, day: today, body: text });
@@ -726,7 +748,8 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (first) show('+5  Voice note posted!', 'points');
         }),
 
-      messages: data?.messages ?? [],
+      // Messages from people you've blocked are hidden (plan and pledge cards stay).
+      messages: (data?.messages ?? []).filter((m) => !((m.type === 'text' || m.type === 'voice') && data?.blocked.includes(m.memberId))),
       // Shows the message at once as "Sending…", then swaps in the saved one. No full reload.
       sendMessage: async (text, replyTo) => {
         const tempId = `tmp-${Date.now()}`;
@@ -751,6 +774,57 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }
         addTextMessage(row, tempId, replyTo);
       },
+      isAdmin: group?.role === 'admin',
+      renameGroup: (name) =>
+        act(async () => {
+          const { error } = await db().rpc('rename_group', { gid, new_name: name });
+          if (error) throw error;
+        }, 'groups'),
+      resetInvite: () =>
+        act(async () => {
+          const { error } = await db().rpc('reset_invite', { gid });
+          if (error) throw error;
+          show('New invite code ready. The old one no longer works.', 'points');
+        }, 'groups'),
+      removeMember: (memberId) =>
+        act(async () => {
+          const { error } = await db().rpc('remove_member', { gid, who: memberId });
+          if (error) throw error;
+        }),
+      makeAdmin: (memberId) =>
+        act(async () => {
+          const { error } = await db().rpc('make_admin', { gid, who: memberId });
+          if (error) throw error;
+        }),
+      deleteMessage: async (messageId) => {
+        setData((d) => (d ? { ...d, messages: d.messages.filter((m) => m.id !== messageId) } : d));
+        const { error } = await db().from('messages').delete().eq('id', Number(messageId));
+        if (error) {
+          show(friendly(error), 'error');
+          reloadSoon();
+        }
+      },
+      blocked: data?.blocked ?? [],
+      block: (memberId, on) =>
+        act(async () => {
+          const { error } = on
+            ? await db().from('blocks').insert({ user_id: uid, blocked_id: memberId })
+            : await db().from('blocks').delete().match({ user_id: uid, blocked_id: memberId });
+          if (error) throw error;
+          show(on ? 'Blocked. You won’t see their messages or photos.' : 'Unblocked.', 'points');
+        }),
+      report: (kind, targetId, reason) =>
+        act(async () => {
+          const { error } = await db().from('reports').insert({ group_id: gid, target_kind: kind, target_id: targetId, reason });
+          if (error) throw error;
+          show('Thanks. The group admins have been told.', 'points');
+        }),
+      reports: data?.reports ?? [],
+      resolveReport: (id) =>
+        act(async () => {
+          const { error } = await db().from('reports').update({ resolved: true }).eq('id', id);
+          if (error) throw error;
+        }),
       notifyPrefs: prefs,
       setNotifyPrefs: async (p) => {
         setPrefs(p);

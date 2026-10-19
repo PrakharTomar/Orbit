@@ -18,7 +18,7 @@ export const ME = 'me';
 export const SAMPLE_GROUP = { id: 'sample-gang', name: 'The Gang', inviteCode: 'GANG42' };
 
 export const initialMembers: Member[] = [
-  { id: ME, name: 'You', color: colors.violet, points: 85, total: 340, streak: 6, homeStation: 'Rajouri Garden', workStation: 'Cyber City' },
+  { id: ME, name: 'You', color: colors.violet, role: 'admin', points: 85, total: 340, streak: 6, homeStation: 'Rajouri Garden', workStation: 'Cyber City' },
   { id: 'riya', name: 'Riya', color: colors.pink, photo: photos.chai, postId: 'post-riya', postedAt: '9:12 am', points: 120, total: 410, streak: 12, homeStation: 'Vishwavidyalaya', workStation: 'Nehru Place' },
   { id: 'kabir', name: 'Kabir', color: colors.mint, photo: photos.metro, postId: 'post-kabir', postedAt: '10:40 am', points: 105, total: 385, streak: 9, title: 'Metro Navigator', homeStation: 'Noida Sector 62', workStation: 'Noida Sector 18' },
   { id: 'zoya', name: 'Zoya', color: colors.orange, photo: photos.laptop, postId: 'post-zoya', postedAt: '1:05 pm', points: 70, total: 300, streak: 4, homeStation: 'Saket', workStation: 'Rajiv Chowk' },

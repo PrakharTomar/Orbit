@@ -8,6 +8,7 @@ import { Emoji, Member, Reaction, REACTIONS } from '../state/types';
 import { tap } from '../lib/haptics';
 import { colors, fonts, outline, type } from '../theme';
 import { Avatar, Button } from './ui';
+import { ReportPanel } from './Safety';
 
 /** The six emojis to pick from. Tapping your current one removes it. */
 export function ReactionBar({ mine, onPick }: { mine: Emoji | null; onPick: (e: Emoji | null) => void }) {
@@ -54,6 +55,7 @@ export function ReactionPills({ list, meId, onPress, light }: { list: Reaction[]
 /** Full-screen view of a friend's daily photo: react, see who reacted, or reply in the chat. */
 export function PhotoSheet({ member, onClose }: { member: Member | null; onClose: () => void }) {
   const { reactions, react, me, members, sendMessage } = useStore();
+  const [reporting, setReporting] = useState(false);
   const [draft, setDraft] = useState('');
   const [sent, setSent] = useState(false);
   if (!member?.photo || !member.postId) return null;
@@ -84,6 +86,16 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
               {list.map((r) => `${nameOf(r.memberId)} ${r.emoji}`).join('   ')}
             </Text>
           )}
+          {!isMe &&
+            (reporting ? (
+              <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 10 }}>
+                <ReportPanel kind="post" targetId={member.postId} onDone={() => setReporting(false)} />
+              </View>
+            ) : (
+              <Pressable onPress={() => setReporting(true)} accessibilityRole="button">
+                <Text style={[type.small, { color: '#D9D3F5', textAlign: 'center', textDecorationLine: 'underline' }]}>Report this photo</Text>
+              </Pressable>
+            ))}
           {!isMe &&
             (sent ? (
               <Text style={[type.bodyStrong, { color: '#FFFFFF', textAlign: 'center' }]}>Sent to the chat ✓</Text>
