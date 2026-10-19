@@ -1,6 +1,6 @@
 // Sample group for the web preview and for running the app before the backend is connected.
 import { colors } from '../theme';
-import { FreeTime, Member, Message, Plan, Pledge, Reminder } from '../state/types';
+import { FreeTime, Member, Message, Plan, Pledge, Reaction, Reminder } from '../state/types';
 import { dayIST } from '../lib/dates';
 
 export const photos = {
@@ -19,10 +19,10 @@ export const SAMPLE_GROUP = { id: 'sample-gang', name: 'The Gang', inviteCode: '
 
 export const initialMembers: Member[] = [
   { id: ME, name: 'You', color: colors.violet, points: 85, total: 340, streak: 6, homeStation: 'Rajouri Garden', workStation: 'Cyber City' },
-  { id: 'riya', name: 'Riya', color: colors.pink, photo: photos.chai, postedAt: '9:12 am', points: 120, total: 410, streak: 12, homeStation: 'Vishwavidyalaya', workStation: 'Nehru Place' },
-  { id: 'kabir', name: 'Kabir', color: colors.mint, photo: photos.metro, postedAt: '10:40 am', points: 105, total: 385, streak: 9, homeStation: 'Noida Sector 62', workStation: 'Noida Sector 18' },
-  { id: 'zoya', name: 'Zoya', color: colors.orange, photo: photos.laptop, postedAt: '1:05 pm', points: 70, total: 300, streak: 4, homeStation: 'Saket', workStation: 'Rajiv Chowk' },
-  { id: 'dev', name: 'Dev', color: colors.sky, photo: photos.plant, postedAt: '3:30 pm', points: 55, total: 255, streak: 2, homeStation: 'Dwarka Sector 10', workStation: 'Delhi Aerocity' },
+  { id: 'riya', name: 'Riya', color: colors.pink, photo: photos.chai, postId: 'post-riya', postedAt: '9:12 am', points: 120, total: 410, streak: 12, homeStation: 'Vishwavidyalaya', workStation: 'Nehru Place' },
+  { id: 'kabir', name: 'Kabir', color: colors.mint, photo: photos.metro, postId: 'post-kabir', postedAt: '10:40 am', points: 105, total: 385, streak: 9, homeStation: 'Noida Sector 62', workStation: 'Noida Sector 18' },
+  { id: 'zoya', name: 'Zoya', color: colors.orange, photo: photos.laptop, postId: 'post-zoya', postedAt: '1:05 pm', points: 70, total: 300, streak: 4, homeStation: 'Saket', workStation: 'Rajiv Chowk' },
+  { id: 'dev', name: 'Dev', color: colors.sky, photo: photos.plant, postId: 'post-dev', postedAt: '3:30 pm', points: 55, total: 255, streak: 2, homeStation: 'Dwarka Sector 10', workStation: 'Delhi Aerocity' },
   { id: 'ishaan', name: 'Ishaan', color: colors.sun, points: 20, total: 190, streak: 0 },
 ];
 
@@ -51,11 +51,30 @@ export const sampleProgress: Record<string, number> = { riya: 7, kabir: 5, zoya:
 export const initialMessages: Message[] = [
   { id: 'm1', type: 'pledge', pledgeId: 'pl1', memberId: 'kabir', time: 'Yesterday' },
   { id: 'm2', type: 'text', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭', time: '8:02 am' },
-  { id: 'm3', type: 'text', memberId: 'ishaan', text: 'Exam week bro. I will post today, promise.', time: '8:15 am' },
+  {
+    id: 'm3',
+    type: 'text',
+    memberId: 'ishaan',
+    text: 'Exam week bro. I will post today, promise.',
+    time: '8:15 am',
+    replyTo: { kind: 'message', id: 'm2', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭' },
+  },
   { id: 'm4', type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
   { id: 'm5', type: 'text', memberId: 'kabir', text: 'Captain duty done. Majnu ka Tilla, Saturday. No excuses.', time: '11:31 am' },
   { id: 'm6', type: 'text', memberId: 'zoya', text: 'In! Somebody book the table for 6.', time: '11:45 am' },
 ];
+
+export const initialReactions: Record<string, Reaction[]> = {
+  'message:m2': [
+    { memberId: 'kabir', emoji: '😂' },
+    { memberId: 'zoya', emoji: '😂' },
+  ],
+  'message:m6': [{ memberId: 'kabir', emoji: '🔥' }],
+  'post:post-riya': [
+    { memberId: 'kabir', emoji: '❤️' },
+    { memberId: 'zoya', emoji: '🔥' },
+  ],
+};
 
 const HOUR = 60 * 60 * 1000;
 

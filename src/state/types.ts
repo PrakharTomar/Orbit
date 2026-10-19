@@ -3,11 +3,20 @@
 import { ImageSourcePropType } from 'react-native';
 import { TodayGame, WeeklyGame } from '../lib/daily';
 
+export const REACTIONS = ['❤️', '😂', '🔥', '😮', '😢', '👏'] as const;
+export type Emoji = (typeof REACTIONS)[number];
+export type Reaction = { memberId: string; emoji: Emoji };
+/** What a chat message replies to: another message, or someone's daily photo. */
+export type ReplyRef =
+  | { kind: 'message'; id: string; memberId: string; text: string }
+  | { kind: 'post'; id: string; memberId: string; photo: ImageSourcePropType | null };
+
 export type Member = {
   id: string;
   name: string;
   color: string;
   photo?: ImageSourcePropType; // today's photo, if posted
+  postId?: string; // today's photo, for reactions and replies
   postedAt?: string;
   points: number; // this week
   total: number; // all time, which is what you can bet with
@@ -17,7 +26,7 @@ export type Member = {
 };
 
 export type Message =
-  | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean }
+  | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean; replyTo?: ReplyRef }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
   | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string }
   | { id: string; type: 'pledge'; time: string; pledgeId: string; memberId: string };
@@ -208,7 +217,9 @@ export type Store = {
   answerQuestion: (text: string) => Promise<void>;
 
   messages: Message[];
-  sendMessage: (text: string) => Promise<void>;
+  sendMessage: (text: string, replyTo?: ReplyRef) => Promise<void>;
+  reactions: Record<string, Reaction[]>; // "message:<id>" or "post:<id>" -> everyone's reactions
+  react: (kind: 'message' | 'post', id: string, emoji: Emoji | null) => Promise<void>; // null removes yours
 
   voiceSupported: boolean; // false in the web preview
   voiceNotes: VoiceNote[]; // the last 7 days, oldest first

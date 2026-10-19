@@ -14,7 +14,7 @@ import { uploadVoice } from '../lib/voice';
 import { pushToken, scheduleWeek } from '../lib/notifications';
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
-import { FreeTime, GameEntry, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
+import { Emoji, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
 import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreContext } from './context';
 
@@ -44,6 +44,7 @@ type GroupData = {
   myVoicePath: string | null;
   pledges: Pledge[];
   freeTimes: FreeTime[];
+  reactions: Record<string, Reaction[]>;
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -78,11 +79,18 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     () => undefined,
     () => undefined
   );
-  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes] = await Promise.all([
+  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes, reactRes] = await Promise.all([
     c.from('group_members').select('user_id, color, joined_at, profiles(name, home_station, work_station)').eq('group_id', gid).order('joined_at'),
     c.rpc('group_scores', { gid }),
-    c.from('daily_posts').select('user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
-    c.from('messages').select('id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(100),
+    c.from('daily_posts').select('id, user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
+    c
+      .from('messages')
+      .select(
+        'id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post, rt:messages!messages_reply_to_fkey(user_id, body), rp:daily_posts!messages_reply_post_fkey(user_id, photo_path)'
+      )
+      .eq('group_id', gid)
+      .order('created_at', { ascending: false })
+      .limit(100),
     c
       .from('plans')
       .select('id, created_by, title, when_text, where_text, needed, fuse_ends_at, created_at, plan_rsvps(user_id, value)')
@@ -107,6 +115,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     game.id === 'know-me' ? c.rpc('know_me_quiz', { gid, d: today }) : none,
     week.id === 'secret-mission' ? c.rpc('my_mission', { gid }) : none,
     week.id === 'secret-mission' ? c.rpc('mission_reveal', { gid }) : none,
+    c.from('reactions').select('user_id, target_kind, target_id, emoji').eq('group_id', gid).order('created_at', { ascending: false }).limit(600),
   ]);
   for (const r of [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes]) {
     if (r.error) throw r.error;
@@ -122,6 +131,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     ...entryRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
     ...weekRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
     ...pastRows.map((p) => p.photo_path as string),
+    ...((msgRes.data ?? []) as any[]).filter((m) => m.rp?.photo_path).map((m) => m.rp.photo_path as string),
   ];
   const voiceRows = (voiceRes.data ?? []) as any[];
   // Hum It stores each hum's voice-note path in the entry's value.
@@ -186,6 +196,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       name: m.profiles?.name ?? 'Friend',
       color: m.color,
       photo: post && urls[post.photo_path] ? { uri: urls[post.photo_path] } : undefined,
+      postId: post?.id,
       postedAt: post ? timeLabel(post.created_at) : undefined,
       points: s?.week_points ?? 0,
       total: s?.total_points ?? 0,
@@ -206,8 +217,18 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
       if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
       if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
-      return { ...base, type: 'text', text: m.body ?? '' };
+      let replyTo: ReplyRef | undefined;
+      if (m.reply_to) replyTo = { kind: 'message', id: String(m.reply_to), memberId: m.rt?.user_id ?? 'unknown', text: m.rt?.body ?? 'Deleted message' };
+      else if (m.reply_post)
+        replyTo = { kind: 'post', id: m.reply_post, memberId: m.rp?.user_id ?? 'unknown', photo: m.rp && urls[m.rp.photo_path] ? { uri: urls[m.rp.photo_path] } : null };
+      return { ...base, type: 'text', text: m.body ?? '', replyTo };
     });
+
+  const reactions: Record<string, Reaction[]> = {};
+  for (const r of (reactRes.error ? [] : (reactRes.data ?? [])) as any[]) {
+    const k = `${r.target_kind}:${r.target_id}`;
+    (reactions[k] ??= []).push({ memberId: r.user_id, emoji: r.emoji as Emoji });
+  }
 
   const plans: Plan[] = ((plansRes.data ?? []) as any[]).map((p) => ({
     id: p.id,
@@ -274,6 +295,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     myVoicePath: voiceRows.find((v) => v.user_id === uid && v.day === today)?.audio_path ?? null,
     pledges,
     freeTimes,
+    reactions,
   };
 }
 
@@ -356,17 +378,34 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
 
   // Chat's fast lane: a new text message goes straight into the list, without reloading the whole group.
   // tempId = the "Sending…" copy shown while your own message was on its way.
-  const addTextMessage = useCallback((row: any, tempId?: string) => {
+  const addTextMessage = useCallback((row: any, tempId?: string, reply?: ReplyRef) => {
     setData((d) => {
       if (!d) return d;
       const id = String(row.id);
-      const msg: Message = { id, type: 'text', memberId: row.user_id ?? 'unknown', text: row.body ?? '', time: timeLabel(row.created_at) };
+      // Work out what it replies to from what's already on screen.
+      let replyTo = reply;
+      if (!replyTo && row.reply_to) {
+        const orig = d.messages.find((m) => m.id === String(row.reply_to));
+        replyTo = { kind: 'message', id: String(row.reply_to), memberId: orig?.memberId ?? 'unknown', text: orig?.type === 'text' ? orig.text : 'Earlier message' };
+      } else if (!replyTo && row.reply_post) {
+        const owner = d.members.find((m) => m.postId === row.reply_post);
+        replyTo = { kind: 'post', id: row.reply_post, memberId: owner?.id ?? 'unknown', photo: owner?.photo ?? null };
+      }
+      const msg: Message = { id, type: 'text', memberId: row.user_id ?? 'unknown', text: row.body ?? '', time: timeLabel(row.created_at), replyTo };
       const isMyCopy = (m: Message) =>
         m.id === tempId || (!tempId && m.type === 'text' && m.pending && m.memberId === msg.memberId && m.text === msg.text);
       if (d.messages.some((m) => m.id === id)) return { ...d, messages: d.messages.filter((m) => m.id !== tempId) };
       const at = d.messages.findIndex(isMyCopy);
       const messages = at >= 0 ? d.messages.map((m, i) => (i === at ? msg : m)) : [...d.messages, msg];
       return { ...d, messages };
+    });
+  }, []);
+
+  const setReaction = useCallback((key: string, memberId: string, emoji: Emoji | null) => {
+    setData((d) => {
+      if (!d) return d;
+      const list = (d.reactions[key] ?? []).filter((r) => r.memberId !== memberId);
+      return { ...d, reactions: { ...d.reactions, [key]: emoji ? [...list, { memberId, emoji }] : list } };
     });
   }, []);
 
@@ -383,6 +422,13 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         else reloadSoon();
       });
     }
+    // Reactions also skip the full reload: they're applied straight to the list.
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, (change: any) => {
+      const row = change.eventType === 'DELETE' ? change.old : change.new;
+      if (!row?.target_kind || !row?.target_id || !row?.user_id) return;
+      if (change.eventType !== 'DELETE' && row.group_id !== groupId) return;
+      setReaction(`${row.target_kind}:${row.target_id}`, row.user_id, change.eventType === 'DELETE' ? null : row.emoji);
+    });
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'plan_rsvps' }, reloadSoon);
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, reloadSoon);
     channel.subscribe();
@@ -392,7 +438,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       resume.remove();
       db().removeChannel(channel);
     };
-  }, [groupId, reload, reloadSoon, addTextMessage]);
+  }, [groupId, reload, reloadSoon, addTextMessage, setReaction]);
 
   // Keep the next week of notifications in step with the group.
   useEffect(() => {
@@ -628,20 +674,42 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
 
       messages: data?.messages ?? [],
       // Shows the message at once as "Sending…", then swaps in the saved one. No full reload.
-      sendMessage: async (text) => {
+      sendMessage: async (text, replyTo) => {
         const tempId = `tmp-${Date.now()}`;
-        setData((d) => (d ? { ...d, messages: [...d.messages, { id: tempId, type: 'text', memberId: uid!, text, time: 'Sending…', pending: true }] } : d));
+        setData((d) =>
+          d ? { ...d, messages: [...d.messages, { id: tempId, type: 'text', memberId: uid!, text, time: 'Sending…', pending: true, replyTo }] } : d
+        );
         const { data: row, error } = await db()
           .from('messages')
-          .insert({ group_id: gid, user_id: uid, body: text })
-          .select('id, user_id, kind, body, created_at')
+          .insert({
+            group_id: gid,
+            user_id: uid,
+            body: text,
+            reply_to: replyTo?.kind === 'message' ? Number(replyTo.id) : null,
+            reply_post: replyTo?.kind === 'post' ? replyTo.id : null,
+          })
+          .select('id, user_id, kind, body, created_at, reply_to, reply_post')
           .single();
         if (error || !row) {
           setData((d) => (d ? { ...d, messages: d.messages.filter((m) => m.id !== tempId) } : d));
           show(friendly(error ?? new Error('Message not sent')), 'error');
           return;
         }
-        addTextMessage(row, tempId);
+        addTextMessage(row, tempId, replyTo);
+      },
+      reactions: data?.reactions ?? {},
+      react: async (kind, id, emoji) => {
+        const key = `${kind}:${id}`;
+        const before = data?.reactions[key]?.find((r) => r.memberId === uid)?.emoji ?? null;
+        setReaction(key, uid!, emoji); // show it straight away
+        const q = emoji
+          ? db().from('reactions').upsert({ group_id: gid, user_id: uid, target_kind: kind, target_id: id, emoji }, { onConflict: 'target_kind,target_id,user_id' })
+          : db().from('reactions').delete().match({ target_kind: kind, target_id: id, user_id: uid });
+        const { error } = await q;
+        if (error) {
+          setReaction(key, uid!, before);
+          show(friendly(error), 'error');
+        }
       },
 
       plans: data?.plans ?? [],
@@ -739,7 +807,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (error) throw error;
         }),
     };
-  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show, revealed, addTextMessage]);
+  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show, revealed, addTextMessage, setReaction]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

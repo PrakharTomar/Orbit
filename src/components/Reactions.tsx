@@ -1,0 +1,153 @@
+// Reactions: the emoji row you pick from, the little counts under a message or photo,
+// and the photo viewer where you react to or reply to someone's daily photo.
+import React, { useState } from 'react';
+import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useStore } from '../state/store';
+import { Emoji, Member, Reaction, REACTIONS } from '../state/types';
+import { tap } from '../lib/haptics';
+import { colors, fonts, outline, type } from '../theme';
+import { Avatar, Button } from './ui';
+
+/** The six emojis to pick from. Tapping your current one removes it. */
+export function ReactionBar({ mine, onPick }: { mine: Emoji | null; onPick: (e: Emoji | null) => void }) {
+  return (
+    <View style={styles.bar}>
+      {REACTIONS.map((e) => (
+        <Pressable
+          key={e}
+          onPress={() => {
+            tap();
+            onPick(mine === e ? null : e);
+          }}
+          style={[styles.barBtn, mine === e && styles.barBtnOn]}
+          accessibilityRole="button"
+          accessibilityLabel={mine === e ? `Remove ${e}` : `React ${e}`}
+        >
+          <Text style={styles.barEmoji}>{e}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Counts like "😂 2  🔥 1" under a message; yours is outlined. */
+export function ReactionPills({ list, meId, onPress, light }: { list: Reaction[] | undefined; meId: string; onPress?: () => void; light?: boolean }) {
+  if (!list?.length) return null;
+  const counts = new Map<Emoji, number>();
+  for (const r of list) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
+  const mine = list.find((r) => r.memberId === meId)?.emoji;
+  return (
+    <Pressable onPress={onPress} style={styles.pills} accessibilityRole="button" accessibilityLabel={`${list.length} reactions`}>
+      {[...counts.entries()].map(([e, n]) => (
+        <View key={e} style={[styles.pill, light && { backgroundColor: colors.card }, e === mine && styles.pillMine]}>
+          <Text style={styles.pillText}>
+            {e}
+            {n > 1 ? ` ${n}` : ''}
+          </Text>
+        </View>
+      ))}
+    </Pressable>
+  );
+}
+
+/** Full-screen view of a friend's daily photo: react, see who reacted, or reply in the chat. */
+export function PhotoSheet({ member, onClose }: { member: Member | null; onClose: () => void }) {
+  const { reactions, react, me, members, sendMessage } = useStore();
+  const [draft, setDraft] = useState('');
+  const [sent, setSent] = useState(false);
+  if (!member?.photo || !member.postId) return null;
+  const key = `post:${member.postId}`;
+  const list = reactions[key] ?? [];
+  const mine = list.find((r) => r.memberId === me.id)?.emoji ?? null;
+  const isMe = member.id === me.id;
+  const nameOf = (id: string) => (id === me.id ? 'You' : (members.find((m) => m.id === id)?.name ?? 'Someone'));
+
+  return (
+    <Modal visible animationType="fade" onRequestClose={onClose} transparent>
+      <SafeAreaView style={styles.sheet} edges={['top', 'bottom']}>
+        <View style={styles.sheetHead}>
+          <Avatar member={member} size={34} />
+          <View style={{ flex: 1 }}>
+            <Text style={[type.bodyStrong, { color: '#FFFFFF' }]}>{isMe ? 'Your photo' : `${member.name}’s photo`}</Text>
+            {member.postedAt && <Text style={[type.small, { color: '#D9D3F5' }]}>Posted at {member.postedAt}</Text>}
+          </View>
+          <Button label="Close" small variant="secondary" onPress={onClose} />
+        </View>
+        <View style={styles.photoWrap}>
+          <Image source={member.photo} style={styles.photo} resizeMode="contain" />
+        </View>
+        <View style={{ gap: 12, padding: 16 }}>
+          <ReactionBar mine={mine} onPick={(e) => react('post', member.postId!, e)} />
+          {list.length > 0 && (
+            <Text style={[type.small, { color: '#D9D3F5', textAlign: 'center' }]}>
+              {list.map((r) => `${nameOf(r.memberId)} ${r.emoji}`).join('   ')}
+            </Text>
+          )}
+          {!isMe &&
+            (sent ? (
+              <Text style={[type.bodyStrong, { color: '#FFFFFF', textAlign: 'center' }]}>Sent to the chat ✓</Text>
+            ) : (
+              <View style={styles.replyRow}>
+                <TextInput
+                  value={draft}
+                  onChangeText={setDraft}
+                  maxLength={2000}
+                  placeholder={`Reply to ${member.name}’s photo`}
+                  placeholderTextColor={colors.inkSoft}
+                  style={styles.replyInput}
+                />
+                <Button
+                  label="Send"
+                  small
+                  variant="sun"
+                  disabled={!draft.trim()}
+                  onPress={async () => {
+                    await sendMessage(draft.trim(), { kind: 'post', id: member.postId!, memberId: member.id, photo: member.photo ?? null });
+                    setDraft('');
+                    setSent(true);
+                  }}
+                />
+              </View>
+            ))}
+        </View>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    padding: 4,
+  },
+  barBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  barBtnOn: { backgroundColor: colors.violetSoft },
+  barEmoji: { fontSize: 24 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+  pill: { backgroundColor: colors.paper, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 7, paddingVertical: 1 },
+  pillMine: { borderColor: colors.violet },
+  pillText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
+  sheet: { flex: 1, backgroundColor: 'rgba(26,20,70,0.96)' },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8 },
+  photoWrap: { flex: 1, margin: 16, borderRadius: 20, overflow: 'hidden', borderWidth: outline, borderColor: colors.ink, backgroundColor: '#000' },
+  photo: { width: '100%', height: '100%' },
+  replyRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  replyInput: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 15,
+    color: colors.ink,
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+});

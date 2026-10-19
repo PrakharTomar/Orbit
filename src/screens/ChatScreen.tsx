@@ -1,18 +1,35 @@
 // Chat: the group conversation. Yesterday's collage and new plans appear as cards so everything stays in one place.
 import React, { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  ScrollViewInstance,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputInstance,
+  View,
+} from 'react-native';
 import { Avatar, Card, Chip } from '../components/ui';
 import { Collage } from '../components/Collage';
 import { VoiceBubble } from '../components/Voice';
 import { byLabel } from '../components/Pledges';
 import { SendIcon } from '../components/Icons';
+import { ReactionBar, ReactionPills } from '../components/Reactions';
+import { tap } from '../lib/haptics';
 import { useStore } from '../state/store';
-import { Message, planStatus, UNKNOWN_MEMBER } from '../state/types';
+import { Message, planStatus, ReplyRef, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, type } from '../theme';
 
 export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
-  const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges } = useStore();
+  const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react } = useStore();
   const [draft, setDraft] = useState('');
+  const [picked, setPicked] = useState<Message | null>(null); // long-pressed message: react or reply
+  const [replyTo, setReplyTo] = useState<ReplyRef | null>(null);
+  const input = useRef<TextInputInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
 
@@ -20,7 +37,9 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
     const text = draft.trim();
     if (!text || busy) return;
     setDraft('');
-    await sendMessage(text);
+    const reply = replyTo ?? undefined;
+    setReplyTo(null);
+    await sendMessage(text, reply);
   }
 
   function render(msg: Message, prev?: Message) {
@@ -71,17 +90,32 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
     const mine = msg.memberId === me.id;
     const sender = byId(msg.memberId);
     const sameAsPrev = (prev?.type === 'text' || prev?.type === 'voice') && prev.memberId === msg.memberId;
+    const pending = msg.type === 'text' && msg.pending;
+    const list = reactions[`message:${msg.id}`];
     return (
-      <View key={msg.id} style={[styles.row, mine && { justifyContent: 'flex-end' }, sameAsPrev && { marginTop: -6 }]}>
+      <View key={msg.id} style={[styles.row, mine && { justifyContent: 'flex-end' }, sameAsPrev && !list?.length && { marginTop: -6 }]}>
         {!mine && (sameAsPrev ? <View style={{ width: 32 }} /> : <Avatar member={sender} size={32} />)}
-        <View style={[styles.bubble, mine ? styles.mine : styles.theirs, msg.type === 'text' && msg.pending && { opacity: 0.6 }]}>
-          {!mine && !sameAsPrev && <Text style={styles.sender}>{sender.name}</Text>}
-          {msg.type === 'voice' ? (
-            <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
-          ) : (
-            <Text style={[type.body, mine && { color: '#FFFFFF' }]}>{msg.text}</Text>
-          )}
-          <Text style={[styles.time, mine && { color: '#E4DEFF' }]}>{msg.time}</Text>
+        <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+          <Pressable
+            disabled={pending}
+            onLongPress={() => {
+              tap();
+              setPicked(msg);
+            }}
+            delayLongPress={300}
+            style={[styles.bubble, mine ? styles.mine : styles.theirs, pending && { opacity: 0.6 }, picked?.id === msg.id && styles.picked]}
+            accessibilityHint="Press and hold to react or reply"
+          >
+            {!mine && !sameAsPrev && <Text style={styles.sender}>{sender.name}</Text>}
+            {msg.type === 'text' && msg.replyTo && <Quote reply={msg.replyTo} mine={mine} />}
+            {msg.type === 'voice' ? (
+              <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
+            ) : (
+              <Text style={[type.body, mine && { color: '#FFFFFF' }]}>{msg.text}</Text>
+            )}
+            <Text style={[styles.time, mine && { color: '#E4DEFF' }]}>{msg.time}</Text>
+          </Pressable>
+          <ReactionPills list={list} meId={me.id} onPress={() => setPicked(msg)} />
         </View>
       </View>
     );
@@ -106,11 +140,54 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             </Text>
           </Card>
         )}
-        {messages.length === 0 && <Text style={[type.small, { textAlign: 'center', marginTop: 24 }]}>No messages yet. Say hi to {group?.name ?? 'the group'}.</Text>}
+        {messages.length === 0 && (
+          <Text style={[type.small, { textAlign: 'center', marginTop: 24 }]}>No messages yet. Say hi to {group?.name ?? 'the group'}.</Text>
+        )}
         {messages.map((m, i) => render(m, messages[i - 1]))}
       </ScrollView>
+      {picked && (picked.type === 'text' || picked.type === 'voice') && (
+        <View style={styles.actions}>
+          <Text style={type.small} numberOfLines={1}>
+            {picked.memberId === me.id ? 'You' : byId(picked.memberId).name}: {picked.type === 'text' ? picked.text : 'Voice note'}
+          </Text>
+          <ReactionBar
+            mine={reactions[`message:${picked.id}`]?.find((r) => r.memberId === me.id)?.emoji ?? null}
+            onPick={(e) => {
+              react('message', picked.id, e);
+              setPicked(null);
+            }}
+          />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Pressable
+              onPress={() => {
+                setReplyTo({ kind: 'message', id: picked.id, memberId: picked.memberId, text: picked.type === 'text' ? picked.text : 'Voice note' });
+                setPicked(null);
+                setTimeout(() => input.current?.focus(), 50);
+              }}
+              style={styles.actionBtn}
+              accessibilityRole="button"
+            >
+              <Text style={type.bodyStrong}>↩ Reply</Text>
+            </Pressable>
+            <Pressable onPress={() => setPicked(null)} style={styles.actionBtn} accessibilityRole="button">
+              <Text style={type.bodyStrong}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+      {replyTo && (
+        <View style={styles.replyBar}>
+          <View style={{ flex: 1 }}>
+            <Quote reply={replyTo} mine={false} />
+          </View>
+          <Pressable onPress={() => setReplyTo(null)} accessibilityRole="button" accessibilityLabel="Cancel reply" style={{ padding: 6 }}>
+            <Text style={type.bodyStrong}>✕</Text>
+          </Pressable>
+        </View>
+      )}
       <View style={styles.composer}>
         <TextInput
+          ref={input}
           value={draft}
           onChangeText={setDraft}
           maxLength={2000}
@@ -128,12 +205,60 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   );
 }
 
+/** The bit of the original shown above a reply: a line of their message, or a thumbnail of their photo. */
+function Quote({ reply, mine }: { reply: ReplyRef; mine: boolean }) {
+  const { members, me } = useStore();
+  const who = reply.memberId === me.id ? 'You' : (members.find((m) => m.id === reply.memberId) ?? UNKNOWN_MEMBER).name;
+  const ink = mine ? '#FFFFFF' : colors.ink;
+  return (
+    <View style={[styles.quote, { borderLeftColor: mine ? colors.sun : colors.violet }]}>
+      {reply.kind === 'post' && reply.photo && <Image source={reply.photo} style={styles.quoteThumb} />}
+      <View style={{ flexShrink: 1 }}>
+        <Text style={[styles.sender, { color: ink, marginBottom: 0 }]}>
+          {reply.kind === 'post' ? `${who === 'You' ? 'Your' : `${who}’s`} photo` : who}
+        </Text>
+        {reply.kind === 'message' && (
+          <Text style={[type.small, { color: mine ? '#E4DEFF' : colors.inkSoft }]} numberOfLines={2}>
+            {reply.text}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   list: { padding: 16, gap: 14 },
   systemCard: { gap: 4 },
   link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  bubble: { maxWidth: '78%', borderRadius: 20, borderWidth: 2, borderColor: colors.ink, paddingHorizontal: 14, paddingVertical: 9 },
+  picked: { borderColor: colors.sun, borderWidth: 3 },
+  actions: {
+    marginHorizontal: 12,
+    marginBottom: 6,
+    padding: 12,
+    gap: 10,
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    borderWidth: outline,
+    borderColor: colors.ink,
+  },
+  actionBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 999, borderWidth: 2, borderColor: colors.ink },
+  replyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: 12,
+    marginBottom: 4,
+    padding: 8,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.ink,
+  },
+  quote: { flexDirection: 'row', alignItems: 'center', gap: 8, borderLeftWidth: 3, paddingLeft: 8, marginBottom: 4 },
+  quoteThumb: { width: 36, height: 36, borderRadius: 8 },
+  bubble: { borderRadius: 20, borderWidth: 2, borderColor: colors.ink, paddingHorizontal: 14, paddingVertical: 9 },
   mine: { backgroundColor: colors.violet, borderBottomRightRadius: 6 },
   theirs: { backgroundColor: colors.card, borderBottomLeftRadius: 6 },
   sender: { fontFamily: fonts.bodyBold, fontSize: 13, marginBottom: 2, color: colors.ink },

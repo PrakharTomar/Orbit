@@ -7,6 +7,7 @@ import {
   initialMessages,
   initialPlans,
   initialPledges,
+  initialReactions,
   initialReminders,
   ME,
   SAMPLE_GROUP,
@@ -18,7 +19,7 @@ import { sampleEntries, sampleMission, samplePastPhotos, sampleQuiz, sampleRevea
 import { dayNumber, todayIST, weekdayIndex } from '../lib/dates';
 import { addDays, gameOfTheDay, GameId, questionOfTheDay, weeklyGame, WeeklyGameId } from '../lib/daily';
 import { Platform } from 'react-native';
-import { FreeTime, GameEntry, Member, Message, Plan, Pledge, PlayInput, Reminder, Rsvp, Status, Store, Toast } from './types';
+import { FreeTime, GameEntry, Reaction, Member, Message, Plan, Pledge, PlayInput, Reminder, Rsvp, Status, Store, Toast } from './types';
 import { StoreContext } from './context';
 import { deriveGame } from './gameDerive';
 
@@ -50,6 +51,7 @@ export function SampleStoreProvider({
   const [weekEntries, setWeekEntries] = useState<GameEntry[]>(seeds.week);
   const [secrets, setSecrets] = useState<Record<string, string>>(sampleSecrets);
   const [revealed, setRevealed] = useState<Record<string, string | null>>({});
+  const [reactions, setReactions] = useState<Record<string, Reaction[]>>(initialReactions);
   const [answer, setAnswer] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [plans, setPlans] = useState<Plan[]>(() => initialPlans(Date.now()));
@@ -179,8 +181,16 @@ export function SampleStoreProvider({
       voiceNotes: [],
       postVoice: async () => {},
       messages,
-      sendMessage: async (text) => {
-        setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow() }]);
+      sendMessage: async (text, replyTo) => {
+        setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow(), replyTo }]);
+      },
+      reactions,
+      react: async (kind, id, emoji) => {
+        const key = `${kind}:${id}`;
+        setReactions((all) => {
+          const list = (all[key] ?? []).filter((r) => r.memberId !== ME);
+          return { ...all, [key]: emoji ? [...list, { memberId: ME, emoji }] : list };
+        });
       },
       plans,
       rsvp: async (planId: string, value: Rsvp) => {
@@ -227,7 +237,7 @@ export function SampleStoreProvider({
         );
       },
     };
-  }, [status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
+  }, [reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

@@ -7,6 +7,7 @@ import { GameCard } from '../components/GameCard';
 import { Grid } from '../components/Grid';
 import { TodayChecklist, TodaySection } from '../components/TodayChecklist';
 import { Confetti } from '../components/Confetti';
+import { PhotoSheet, ReactionPills } from '../components/Reactions';
 import { ChevronDown } from '../components/Icons';
 import { isGridGame } from '../lib/daily';
 import { hasPlayed } from '../state/gameDerive';
@@ -32,6 +33,7 @@ export function TodayScreen() {
   const offset = useRef(0);
   const [burst, setBurst] = useState(0);
   const [more, setMore] = useState(false);
+  const [viewing, setViewing] = useState<Member | null>(null);
   const jump = (s: TodaySection) => {
     const target = spots[s].current;
     const list = scroll.current as unknown as ViewInstance | null;
@@ -85,7 +87,7 @@ export function TodayScreen() {
           {!posted && members.length > 1 && <Text style={[type.body, { marginBottom: 12 }]}>Post yours to unblur everyone else’s.</Text>}
           <Grid columns={2} gap={10} aspect={5 / 4}>
             {members.map((m) => (
-              <PhotoTile key={m.id} member={m} isMe={m.id === me.id} locked={!posted && m.id !== me.id} />
+              <PhotoTile key={m.id} member={m} isMe={m.id === me.id} locked={!posted && m.id !== me.id} onOpen={() => setViewing(m)} />
             ))}
           </Grid>
           {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>Invite friends from the Us tab to fill this grid.</Text>}
@@ -138,6 +140,7 @@ export function TodayScreen() {
         )}
       </ScrollView>
       <Confetti burst={burst} />
+      {viewing && <PhotoSheet member={members.find((m) => m.id === viewing.id) ?? viewing} onClose={() => setViewing(null)} />}
     </View>
   );
 }
@@ -149,7 +152,8 @@ function GameChip() {
   return <Chip label={played ? 'Played' : 'Not played'} color={played ? colors.mint : colors.card} />;
 }
 
-function PhotoTile({ member, isMe, locked }: { member: Member; isMe: boolean; locked: boolean }) {
+function PhotoTile({ member, isMe, locked, onOpen }: { member: Member; isMe: boolean; locked: boolean; onOpen: () => void }) {
+  const { reactions, me } = useStore();
   if (!member.photo) {
     return (
       <View style={[styles.tile, styles.tileEmpty]}>
@@ -159,11 +163,22 @@ function PhotoTile({ member, isMe, locked }: { member: Member; isMe: boolean; lo
     );
   }
   return (
-    <View style={styles.tile}>
+    <Pressable
+      style={styles.tile}
+      disabled={locked}
+      onPress={onOpen}
+      accessibilityRole="button"
+      accessibilityLabel={locked ? `${member.name}'s photo, blurred until you post` : `Open ${isMe ? 'your' : `${member.name}'s`} photo`}
+    >
       <Image source={member.photo} style={styles.tileImg} blurRadius={locked ? 22 : 0} />
       <Chip label={isMe ? 'You' : member.name} color={member.color} style={styles.tileChip} />
       {!locked && <Text style={styles.tileTime}>{member.postedAt}</Text>}
-    </View>
+      {!locked && member.postId && (
+        <View style={styles.tileReacts}>
+          <ReactionPills list={reactions[`post:${member.postId}`]} meId={me.id} light />
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -268,6 +283,7 @@ const styles = StyleSheet.create({
   tileEmpty: { borderStyle: 'dashed', backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', padding: 14, paddingBottom: 48 },
   tileImg: { width: '100%', height: '100%' },
   tileChip: { position: 'absolute', left: 8, bottom: 8 },
+  tileReacts: { position: 'absolute', right: 6, bottom: 8, maxWidth: '55%' },
   tileTime: {
     position: 'absolute',
     right: 8,
