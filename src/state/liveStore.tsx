@@ -15,11 +15,13 @@ import { pushToken, scheduleWeek } from '../lib/notifications';
 import { DEFAULT_PREFS, loadPrefs, NotifyPrefs, savePrefs, serverPrefs } from '../lib/notifyPrefs';
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
+import { throwbackDays } from '../lib/throwback';
 import {
   planStatus,
   Report,
   BillSplit,
   GiftPool,
+  Throwback,
   CheckIn,
   Emoji,
   Shop,
@@ -78,6 +80,7 @@ type GroupData = {
   blocked: string[];
   reports: Report[];
   giftPools: GiftPool[];
+  throwback: Throwback | null;
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -180,6 +183,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     blocksRes,
     reportsRes,
     poolsRes,
+    throwbackRes,
   ] = await Promise.all([
     c
       .from('group_members')
@@ -248,7 +252,19 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .eq('group_id', gid)
       .gte('created_at', new Date(Date.now() - 60 * 86400_000).toISOString())
       .order('created_at', { ascending: false }),
+    // Daily photos from "1 month ago today" and the like.
+    c
+      .from('daily_posts')
+      .select('user_id, day, photo_path')
+      .eq('group_id', gid)
+      .in(
+        'day',
+        throwbackDays(today).map((t) => t.day)
+      )
+      .neq('photo_path', 'expired'),
   ]);
+  const throwbackRows = (throwbackRes.error ? [] : (throwbackRes.data ?? [])) as any[];
+  const throwbackPick = throwbackDays(today).find((t) => throwbackRows.some((r) => r.day === t.day));
   const giftPools: GiftPool[] = ((poolsRes.error ? [] : (poolsRes.data ?? [])) as any[]).map((p) => ({
     id: p.id,
     forId: p.for_user,
@@ -290,6 +306,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     ...pastRows.map((p) => p.photo_path as string),
     ...((msgRes.data ?? []) as any[]).filter((m) => m.rp?.photo_path).map((m) => m.rp.photo_path as string),
     ...((plansRes.data ?? []) as any[]).flatMap((p) => (p.plan_photos ?? []).map((ph: any) => ph.photo_path as string)),
+    ...throwbackRows.filter((r) => r.day === throwbackPick?.day).map((r) => r.photo_path as string),
   ];
   const voiceRows = (voiceRes.data ?? []) as any[];
   // Hum It stores each hum's voice-note path in the entry's value.
@@ -470,6 +487,14 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     blocked,
     reports,
     giftPools,
+    throwback: throwbackPick
+      ? {
+          ...throwbackPick,
+          photos: throwbackRows
+            .filter((r) => r.day === throwbackPick.day && urls[r.photo_path])
+            .map((r) => ({ memberId: r.user_id as string, image: { uri: urls[r.photo_path] } })),
+        }
+      : null,
   };
 }
 
@@ -1151,6 +1176,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (error) throw error;
           show(b ? 'Birthday saved 🎂' : 'Birthday removed', 'points');
         }),
+      throwback: data?.throwback ?? null,
       giftPools: data?.giftPools ?? [],
       startGiftPool: async (forId, idea, upiId) => {
         let ok = false;

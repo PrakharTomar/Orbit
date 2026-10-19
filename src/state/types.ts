@@ -60,6 +60,9 @@ export type GiftPool = {
   chips: { memberId: string; amount: number; paid: boolean }[];
 };
 
+/** Today's look back: the group's daily photos from a day like "1 month ago today". */
+export type Throwback = { label: string; day: string; photos: { memberId: string; image: ImageSourcePropType }[] };
+
 export type Message =
   | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean; replyTo?: ReplyRef }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
@@ -298,6 +301,8 @@ export type Store = {
   resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
 
   setStations: (home: string | null, work: string | null) => Promise<void>;
+
+  throwback: Throwback | null;
 
   // Birthdays
   setBirthday: (b: Birthday | null) => Promise<void>;

@@ -8,6 +8,7 @@ import { Grid } from '../components/Grid';
 import { TodayChecklist, TodaySection } from '../components/TodayChecklist';
 import { Confetti } from '../components/Confetti';
 import { BirthdayBanner } from '../components/Birthdays';
+import { ThrowbackCard } from '../components/Throwback';
 import { PhotoSheet, ReactionPills } from '../components/Reactions';
 import { ChevronDown } from '../components/Icons';
 import { isGridGame } from '../lib/daily';
@@ -94,6 +95,8 @@ export function TodayScreen() {
           </Grid>
           {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>Invite friends from the Us tab to fill this grid.</Text>}
         </View>
+
+        <ThrowbackCard />
 
         <View style={styles.section} ref={spots.game} collapsable={false}>
           <SectionTitle title="Game of the day" action={<GameChip />} />

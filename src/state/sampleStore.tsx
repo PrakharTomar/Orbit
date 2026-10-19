@@ -10,6 +10,7 @@ import {
   initialReactions,
   initialReminders,
   ME,
+  photos,
   SAMPLE_GROUP,
   sampleAnswers,
   yesterdayCollage,
@@ -340,6 +341,17 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, birthday: b } : m)));
         key.current += 1;
         setToast({ key: key.current, text: b ? 'Birthday saved 🎂' : 'Birthday removed', kind: 'points' });
+      },
+      // The preview always shows a throwback, so the card can be seen before a group is a month old.
+      throwback: {
+        label: '1 month ago today',
+        day: addDays(today, -30),
+        photos: [
+          { memberId: 'riya', image: photos.momos },
+          { memberId: 'kabir', image: photos.cricket },
+          { memberId: 'zoya', image: photos.sunset },
+          { memberId: 'dev', image: photos.night },
+        ],
       },
       giftPools: giftPools.filter((p) => p.forId !== ME),
       startGiftPool: async (forId, idea, upiId) => {
