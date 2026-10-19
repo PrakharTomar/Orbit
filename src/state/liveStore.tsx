@@ -21,6 +21,7 @@ import {
   Report,
   BillSplit,
   GiftPool,
+  DropIn,
   Throwback,
   CheckIn,
   Emoji,
@@ -81,6 +82,7 @@ type GroupData = {
   reports: Report[];
   giftPools: GiftPool[];
   throwback: Throwback | null;
+  dropIns: DropIn[];
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -184,6 +186,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     reportsRes,
     poolsRes,
     throwbackRes,
+    dropRes,
   ] = await Promise.all([
     c
       .from('group_members')
@@ -262,7 +265,23 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
         throwbackDays(today).map((t) => t.day)
       )
       .neq('photo_path', 'expired'),
+    c
+      .from('drop_ins')
+      .select('id, user_id, place, note, until, drop_in_replies(user_id, coming)')
+      .eq('group_id', gid)
+      .eq('ended', false)
+      .gt('until', new Date().toISOString())
+      .order('until'),
   ]);
+  const dropIns: DropIn[] = ((dropRes.error ? [] : (dropRes.data ?? [])) as any[]).map((d) => ({
+    id: d.id,
+    memberId: d.user_id,
+    place: d.place,
+    note: d.note ?? null,
+    until: Date.parse(d.until),
+    coming: ((d.drop_in_replies ?? []) as any[]).filter((r) => r.coming).map((r) => r.user_id as string),
+    cant: ((d.drop_in_replies ?? []) as any[]).filter((r) => !r.coming).map((r) => r.user_id as string),
+  }));
   const throwbackRows = (throwbackRes.error ? [] : (throwbackRes.data ?? [])) as any[];
   const throwbackPick = throwbackDays(today).find((t) => throwbackRows.some((r) => r.day === t.day));
   const giftPools: GiftPool[] = ((poolsRes.error ? [] : (poolsRes.data ?? [])) as any[]).map((p) => ({
@@ -487,6 +506,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     blocked,
     reports,
     giftPools,
+    dropIns,
     throwback: throwbackPick
       ? {
           ...throwbackPick,
@@ -645,6 +665,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       'game_picks',
       'reports',
       'gift_pools',
+      'drop_ins',
     ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
@@ -659,7 +680,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       if (change.eventType !== 'DELETE' && row.group_id !== groupId) return;
       setReaction(`${row.target_kind}:${row.target_id}`, row.user_id, change.eventType === 'DELETE' ? null : row.emoji);
     });
-    for (const t of ['plan_rsvps', 'plan_checkins', 'plan_photos', 'plan_splits', 'split_shares', 'gift_chips']) {
+    for (const t of ['plan_rsvps', 'plan_checkins', 'plan_photos', 'plan_splits', 'split_shares', 'gift_chips', 'drop_in_replies']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, reloadSoon);
     }
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, reloadSoon);
@@ -1177,6 +1198,27 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           show(b ? 'Birthday saved 🎂' : 'Birthday removed', 'points');
         }),
       throwback: data?.throwback ?? null,
+      dropIns: data?.dropIns ?? [],
+      startDropIn: async (place, note, minutes) => {
+        let ok = false;
+        await act(async () => {
+          const { error } = await db().rpc('start_drop_in', { gid, place, note, minutes });
+          if (error) throw error;
+          show('Dropped in. The group knows 📍', 'points');
+          ok = true;
+        });
+        return ok;
+      },
+      endDropIn: (id) =>
+        act(async () => {
+          const { error } = await db().rpc('end_drop_in', { did: id });
+          if (error) throw error;
+        }),
+      replyDropIn: (id, coming) =>
+        act(async () => {
+          const { error } = await db().rpc('reply_drop_in', { did: id, is_coming: coming });
+          if (error) throw error;
+        }),
       giftPools: data?.giftPools ?? [],
       startGiftPool: async (forId, idea, upiId) => {
         let ok = false;

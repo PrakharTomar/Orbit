@@ -63,6 +63,9 @@ export type GiftPool = {
 /** Today's look back: the group's daily photos from a day like "1 month ago today". */
 export type Throwback = { label: string; day: string; photos: { memberId: string; image: ImageSourcePropType }[] };
 
+/** "I'm at Hauz Khas, free till 7, come by." Hidden once `until` passes or it's ended. */
+export type DropIn = { id: string; memberId: string; place: string; note: string | null; until: number; coming: string[]; cant: string[] };
+
 export type Message =
   | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean; replyTo?: ReplyRef }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
@@ -303,6 +306,12 @@ export type Store = {
   setStations: (home: string | null, work: string | null) => Promise<void>;
 
   throwback: Throwback | null;
+
+  // Drop-ins
+  dropIns: DropIn[];
+  startDropIn: (place: string, note: string, minutes: number) => Promise<boolean>;
+  endDropIn: (id: string) => Promise<void>;
+  replyDropIn: (id: string, coming: boolean) => Promise<void>;
 
   // Birthdays
   setBirthday: (b: Birthday | null) => Promise<void>;

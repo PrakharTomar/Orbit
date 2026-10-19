@@ -22,6 +22,7 @@ import { addDays, gameOfTheDay, GameId, questionOfTheDay, weeklyGame, WeeklyGame
 import { Platform } from 'react-native';
 import { birthdayIn } from '../lib/birthdays';
 import {
+  DropIn,
   FreeTime,
   GameEntry,
   GiftPool,
@@ -62,6 +63,17 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     const bdays: Record<string, number> = { kabir: 0, riya: 5, zoya: 23, dev: 140 };
     return initialMembers.map((m) => (m.id in bdays ? { ...m, birthday: birthdayIn(bdays[m.id], todayIST()) } : m));
   });
+  const [dropIns, setDropIns] = useState<DropIn[]>(() => [
+    {
+      id: 'drop-zoya',
+      memberId: 'zoya',
+      place: 'Hauz Khas Village',
+      note: 'Got a table at the lake café',
+      until: Date.now() + 100 * 60_000,
+      coming: ['kabir'],
+      cant: [],
+    },
+  ]);
   const [giftPools, setGiftPools] = useState<GiftPool[]>([
     {
       id: 'pool-riya',
@@ -353,6 +365,29 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           { memberId: 'dev', image: photos.night },
         ],
       },
+      dropIns: dropIns.filter((d) => d.until > Date.now()),
+      startDropIn: async (place, note, minutes) => {
+        setDropIns((ds) => [
+          ...ds.filter((d) => d.memberId !== ME),
+          { id: `drop-${Date.now()}`, memberId: ME, place, note: note.trim() || null, until: Date.now() + minutes * 60_000, coming: [], cant: [] },
+        ]);
+        key.current += 1;
+        setToast({ key: key.current, text: 'Dropped in. The group knows 📍', kind: 'points' });
+        return true;
+      },
+      endDropIn: async (id) => setDropIns((ds) => ds.filter((d) => d.id !== id)),
+      replyDropIn: async (id, coming) =>
+        setDropIns((ds) =>
+          ds.map((d) =>
+            d.id !== id
+              ? d
+              : {
+                  ...d,
+                  coming: coming ? [...d.coming.filter((x) => x !== ME), ME] : d.coming.filter((x) => x !== ME),
+                  cant: coming ? d.cant.filter((x) => x !== ME) : [...d.cant.filter((x) => x !== ME), ME],
+                }
+          )
+        ),
       giftPools: giftPools.filter((p) => p.forId !== ME),
       startGiftPool: async (forId, idea, upiId) => {
         if (giftPools.some((p) => p.forId === forId)) return false;
@@ -395,6 +430,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       },
     };
   }, [
+    dropIns,
     giftPools,
     blocked,
     notifyPrefs,
