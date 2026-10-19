@@ -44,7 +44,7 @@ function Main() {
         <Header />
         <View style={{ flex: 1 }}>
           {tab === 'today' && <TodayScreen />}
-          {tab === 'chat' && <ChatScreen onOpenPlans={() => setTab('plans')} />}
+          {tab === 'chat' && <ChatScreen onOpenPlans={() => setTab('plans')} onOpenPlay={() => setTab('play')} />}
           {tab === 'plans' && <PlansScreen />}
           {tab === 'play' && <PlayScreen onPlay={() => setTab('today')} />}
           {tab === 'us' && <UsScreen />}

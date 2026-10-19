@@ -2,9 +2,11 @@
 // Everything happens on this device only.
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  initialFreeTimes,
   initialMembers,
   initialMessages,
   initialPlans,
+  initialPledges,
   initialReminders,
   ME,
   SAMPLE_GROUP,
@@ -16,7 +18,7 @@ import {
 } from '../data/sample';
 import { dayNumber, todayIST } from '../lib/dates';
 import { gameOfTheDay, questionOfTheDay } from '../lib/daily';
-import { Member, Message, Plan, Reminder, Rsvp, Status, Store, Toast } from './types';
+import { FreeTime, Member, Message, Plan, Pledge, Reminder, Rsvp, Status, Store, Toast } from './types';
 import { StoreContext } from './context';
 
 function timeNow() {
@@ -35,13 +37,15 @@ export function SampleStoreProvider({ children }: { children: React.ReactNode })
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [plans, setPlans] = useState<Plan[]>(() => initialPlans(Date.now()));
   const [reminders, setReminders] = useState<Reminder[]>(initialReminders);
+  const [pledges, setPledges] = useState<Pledge[]>(() => initialPledges(Date.now()));
+  const [freeTimes, setFreeTimes] = useState<FreeTime[]>(initialFreeTimes);
   const [toast, setToast] = useState<Toast>(null);
   const key = useRef(0);
 
   const game = useMemo(() => gameOfTheDay(SAMPLE_GROUP.id, today), [today]);
 
   const celebrate = useCallback((points: number, text: string) => {
-    setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, points: m.points + points } : m)));
+    setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, points: m.points + points, total: m.total + points } : m)));
     key.current += 1;
     setToast({ key: key.current, text: `+${points}  ${text}`, kind: 'points' });
   }, []);
@@ -145,8 +149,31 @@ export function SampleStoreProvider({ children }: { children: React.ReactNode })
       addReminder: async (r) => {
         setReminders((rs) => [...rs, { ...r, id: `r${Date.now()}`, setBy: ME }].sort((a, b) => a.dueDate.localeCompare(b.dueDate)));
       },
+      pledges,
+      makePledge: async (body, deadline) => {
+        const now = Date.now();
+        const id = `pl${now}`;
+        setPledges((ps) => [{ id, memberId: ME, body, deadline, status: 'open', createdAt: now, predictions: [] }, ...ps]);
+        setMessages((ms) => [...ms, { id: `m${now}`, type: 'pledge', pledgeId: id, memberId: ME, time: timeNow() }]);
+      },
+      predict: async (pledgeId, willHappen, stake) => {
+        setPledges((ps) => ps.map((p) => (p.id === pledgeId ? { ...p, predictions: [...p.predictions, { memberId: ME, willHappen, stake }] } : p)));
+        setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, points: m.points - stake, total: m.total - stake } : m)));
+      },
+      resolvePledge: async (pledgeId, done) => {
+        setPledges((ps) => ps.map((p) => (p.id === pledgeId ? { ...p, status: done ? 'done' : 'failed' } : p)));
+        if (done) celebrate(25, 'Pledge kept!');
+      },
+      freeTimes,
+      toggleFree: async (day, slot) => {
+        setFreeTimes((fs) =>
+          fs.some((f) => f.memberId === ME && f.day === day && f.slot === slot)
+            ? fs.filter((f) => !(f.memberId === ME && f.day === day && f.slot === slot))
+            : [...fs, { memberId: ME, day, slot }]
+        );
+      },
     };
-  }, [status, toast, today, members, postPhoto, game, cells, myValue, fillCell, playValue, answer, messages, plans, reminders, celebrate]);
+  }, [status, toast, today, members, postPhoto, game, cells, myValue, fillCell, playValue, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

@@ -1,8 +1,9 @@
 // Plans: the weekly captain proposes, everyone votes, and the fuse burns the plan if it doesn't lock in time.
-import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { FlameIcon, PlusIcon } from '../components/Icons';
+import { FreeTimeRadar } from '../components/FreeTimeRadar';
 import { useStore } from '../state/store';
 import { Plan, planStatus, Rsvp, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, sticker, type } from '../theme';
@@ -33,7 +34,14 @@ const RSVP_COLOR: Record<Shown, string> = { in: colors.mint, maybe: colors.sun, 
 
 export function PlansScreen() {
   const { plans, members, me, captainId, proposePlan, busy } = useStore();
-  const [proposing, setProposing] = useState(false);
+  // null = form closed; a string = form open, prefilled with that "when" (empty for a blank form).
+  const [proposing, setProposing] = useState<string | null>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const formY = useRef(0);
+  const openForm = (when: string) => {
+    setProposing(when);
+    setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, formY.current - 16), animated: true }), 80);
+  };
   const now = useNow();
   const active = plans.filter((p) => {
     const s = planStatus(p, now);
@@ -44,7 +52,7 @@ export function PlansScreen() {
   const iAmCaptain = captainId === me.id;
 
   return (
-    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>Plans</Text>
 
       {captain && (
@@ -57,25 +65,33 @@ export function PlansScreen() {
         </Card>
       )}
 
+      <View style={{ marginBottom: 20 }}>
+        <FreeTimeRadar onPlan={openForm} />
+      </View>
+
       {active.map((p) => (
         <ActivePlan key={p.id} plan={p} now={now} />
       ))}
-      {active.length === 0 && !proposing && (
+      {active.length === 0 && proposing === null && (
         <Text style={[type.body, { color: colors.inkSoft, marginBottom: 4 }]}>No plan on the table. Plans that don’t happen burn after 48 hours, so start one.</Text>
       )}
 
-      {proposing ? (
-        <ProposeForm
-          busy={busy}
-          onCancel={() => setProposing(false)}
-          onSubmit={async (p) => {
-            await proposePlan(p);
-            setProposing(false);
-          }}
-        />
-      ) : (
-        <Button label="Propose a plan" variant="sun" icon={<PlusIcon />} onPress={() => setProposing(true)} style={{ marginTop: 20 }} />
-      )}
+      <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>
+        {proposing !== null ? (
+          <ProposeForm
+            key={proposing}
+            busy={busy}
+            initialWhen={proposing}
+            onCancel={() => setProposing(null)}
+            onSubmit={async (p) => {
+              await proposePlan(p);
+              setProposing(null);
+            }}
+          />
+        ) : (
+          <Button label="Propose a plan" variant="sun" icon={<PlusIcon />} onPress={() => openForm('')} style={{ marginTop: 20 }} />
+        )}
+      </View>
 
       {past.length > 0 && (
         <View style={{ marginTop: 32 }}>
@@ -182,13 +198,15 @@ function ProposeForm({
   onSubmit,
   onCancel,
   busy,
+  initialWhen = '',
 }: {
   onSubmit: (p: { title: string; when: string; where: string }) => void;
   onCancel: () => void;
   busy: boolean;
+  initialWhen?: string;
 }) {
   const [title, setTitle] = useState('');
-  const [when, setWhen] = useState('');
+  const [when, setWhen] = useState(initialWhen);
   const [where, setWhere] = useState('');
   const ready = title.trim() && when.trim() && where.trim();
   return (

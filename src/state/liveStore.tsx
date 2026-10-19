@@ -13,7 +13,7 @@ import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
 import { scheduleWeek } from '../lib/notifications';
 import { authParams } from '../lib/authParams';
-import { GameState, GroupInfo, Member, Message, Plan, Reminder, Rsvp, Status, Store, Toast, VoiceNote } from './types';
+import { FreeTime, GameState, GroupInfo, Member, Message, Plan, Pledge, Reminder, Rsvp, Status, Store, Toast, VoiceNote } from './types';
 import { StoreContext } from './context';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -37,9 +37,11 @@ type GroupData = {
   myPhotoPath: string | null;
   voiceNotes: VoiceNote[];
   myVoicePath: string | null;
+  pledges: Pledge[];
+  freeTimes: FreeTime[];
 };
 
-const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, streak: 0 };
+const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
 
 function friendly(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
@@ -65,11 +67,16 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
   const game = gameOfTheDay(gid, today);
   const c = db();
   const weekStart = dayIST(-6);
-  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes] = await Promise.all([
+  // Fail any pledges nobody marked in time, so payouts show up before the group loads.
+  await c.rpc('settle_pledges', { gid }).then(
+    () => undefined,
+    () => undefined
+  );
+  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes] = await Promise.all([
     c.from('group_members').select('user_id, color, joined_at, profiles(name)').eq('group_id', gid).order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
-    c.from('messages').select('id, user_id, kind, body, plan_id, voice_id, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(100),
+    c.from('messages').select('id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(100),
     c
       .from('plans')
       .select('id, created_by, title, when_text, where_text, needed, fuse_ends_at, created_at, plan_rsvps(user_id, value)')
@@ -80,8 +87,15 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
     c.from('daily_answers').select('user_id, body').eq('group_id', gid).eq('day', today),
     c.from('game_entries').select('user_id, game_id, cell, photo_path, value').eq('group_id', gid).eq('day', today).eq('game_id', game.id),
     c.from('voice_notes').select('id, user_id, day, audio_path, duration_ms, created_at').eq('group_id', gid).gte('day', weekStart).order('day').order('created_at'),
+    c
+      .from('pledges')
+      .select('id, user_id, body, deadline, status, created_at, predictions(user_id, will_happen, stake)')
+      .eq('group_id', gid)
+      .order('created_at', { ascending: false })
+      .limit(30),
+    c.from('availability').select('user_id, day, slot').eq('group_id', gid).gte('day', today),
   ]);
-  for (const r of [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes]) {
+  for (const r of [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes]) {
     if (r.error) throw r.error;
   }
 
@@ -119,6 +133,7 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
       photo: post && urls[post.photo_path] ? { uri: urls[post.photo_path] } : undefined,
       postedAt: post ? timeLabel(post.created_at) : undefined,
       points: s?.week_points ?? 0,
+      total: s?.total_points ?? 0,
       streak: s?.streak ?? 0,
     };
   });
@@ -133,6 +148,7 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
       const base = { id: String(m.id), memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at) };
       if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
       if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
+      if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
       return { ...base, type: 'text', text: m.body ?? '' };
     });
 
@@ -173,6 +189,20 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
   const captionSource = yesterday.length ? yesterday : members.filter((m) => m.photo).map((m) => m.photo!);
   const captionPhoto = captionSource.length ? captionSource[dayNumber(today) % captionSource.length] : undefined;
 
+  const pledges: Pledge[] = ((pledgeRes.data ?? []) as any[])
+    // Keep open pledges and anything settled in the last two weeks.
+    .filter((p) => p.status === 'open' || p.deadline >= dayIST(-14))
+    .map((p) => ({
+      id: p.id,
+      memberId: p.user_id,
+      body: p.body,
+      deadline: p.deadline,
+      status: p.status,
+      createdAt: Date.parse(p.created_at),
+      predictions: (p.predictions ?? []).map((x: any) => ({ memberId: x.user_id, willHappen: x.will_happen, stake: x.stake })),
+    }));
+  const freeTimes: FreeTime[] = ((freeRes.data ?? []) as any[]).map((f) => ({ memberId: f.user_id, day: f.day, slot: f.slot }));
+
   const order = memberRows.map((m) => m.user_id as string);
   const captainId = order.length ? order[weekNumber(today) % order.length] : null;
 
@@ -190,6 +220,8 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
     myPhotoPath: todayPosts.get(uid)?.photo_path ?? null,
     voiceNotes,
     myVoicePath: voiceRows.find((v) => v.user_id === uid && v.day === today)?.audio_path ?? null,
+    pledges,
+    freeTimes,
   };
 }
 
@@ -274,11 +306,12 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     setData(null);
     reload();
     const channel = db().channel(`group-${groupId}`);
-    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes'];
+    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes', 'pledges', 'availability'];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, reloadSoon);
     }
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'plan_rsvps' }, reloadSoon);
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, reloadSoon);
     channel.subscribe();
     return () => {
       db().removeChannel(channel);
@@ -475,6 +508,37 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db()
             .from('plans')
             .insert({ group_id: gid, created_by: uid, title: p.title, when_text: p.when, where_text: p.where, needed });
+          if (error) throw error;
+        }),
+
+      pledges: data?.pledges ?? [],
+      makePledge: (body, deadline) =>
+        act(async () => {
+          const { error } = await db().from('pledges').insert({ group_id: gid, user_id: uid, body, deadline });
+          if (error) throw error;
+          show('Pledge posted. Friends can bet on you now.', 'points');
+        }),
+      predict: (pledgeId, willHappen, stake) =>
+        act(async () => {
+          const { error } = await db().rpc('predict', { p_pledge: pledgeId, p_yes: willHappen, p_stake: stake });
+          if (error) throw error;
+          show(`Bet placed: ${stake} points on “${willHappen ? 'it’ll happen' : 'no chance'}”.`, 'points');
+        }),
+      resolvePledge: (pledgeId, done) =>
+        act(async () => {
+          const { error } = await db().rpc('resolve_pledge', { p_pledge: pledgeId, p_done: done });
+          if (error) throw error;
+          show(done ? '+25  Pledge kept!' : 'Pledge closed. The doubters win this one.', 'points');
+        }),
+
+      freeTimes: data?.freeTimes ?? [],
+      toggleFree: (day, slot) =>
+        act(async () => {
+          const mineNow = data?.freeTimes.some((f) => f.memberId === uid && f.day === day && f.slot === slot);
+          const q = mineNow
+            ? db().from('availability').delete().eq('group_id', gid).eq('user_id', uid!).eq('day', day).eq('slot', slot)
+            : db().from('availability').insert({ group_id: gid, user_id: uid, day, slot });
+          const { error } = await q;
           if (error) throw error;
         }),
 

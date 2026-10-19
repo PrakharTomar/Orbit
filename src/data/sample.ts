@@ -1,6 +1,6 @@
 // Sample group for the web preview and for running the app before the backend is connected.
 import { colors } from '../theme';
-import { Member, Message, Plan, Reminder } from '../state/types';
+import { FreeTime, Member, Message, Plan, Pledge, Reminder } from '../state/types';
 import { dayIST } from '../lib/dates';
 
 export const photos = {
@@ -18,12 +18,12 @@ export const ME = 'me';
 export const SAMPLE_GROUP = { id: 'sample-gang', name: 'The Gang', inviteCode: 'GANG42' };
 
 export const initialMembers: Member[] = [
-  { id: ME, name: 'You', color: colors.violet, points: 85, streak: 6 },
-  { id: 'riya', name: 'Riya', color: colors.pink, photo: photos.chai, postedAt: '9:12 am', points: 120, streak: 12 },
-  { id: 'kabir', name: 'Kabir', color: colors.mint, photo: photos.metro, postedAt: '10:40 am', points: 105, streak: 9 },
-  { id: 'zoya', name: 'Zoya', color: colors.orange, photo: photos.laptop, postedAt: '1:05 pm', points: 70, streak: 4 },
-  { id: 'dev', name: 'Dev', color: colors.sky, photo: photos.plant, postedAt: '3:30 pm', points: 55, streak: 2 },
-  { id: 'ishaan', name: 'Ishaan', color: colors.sun, points: 20, streak: 0 },
+  { id: ME, name: 'You', color: colors.violet, points: 85, total: 340, streak: 6 },
+  { id: 'riya', name: 'Riya', color: colors.pink, photo: photos.chai, postedAt: '9:12 am', points: 120, total: 410, streak: 12 },
+  { id: 'kabir', name: 'Kabir', color: colors.mint, photo: photos.metro, postedAt: '10:40 am', points: 105, total: 385, streak: 9 },
+  { id: 'zoya', name: 'Zoya', color: colors.orange, photo: photos.laptop, postedAt: '1:05 pm', points: 70, total: 300, streak: 4 },
+  { id: 'dev', name: 'Dev', color: colors.sky, photo: photos.plant, postedAt: '3:30 pm', points: 55, total: 255, streak: 2 },
+  { id: 'ishaan', name: 'Ishaan', color: colors.sun, points: 20, total: 190, streak: 0 },
 ];
 
 export const yesterdayCollage = [photos.sunset, photos.momos, photos.night, photos.cricket, photos.chai, photos.metro];
@@ -49,6 +49,7 @@ export const sampleCaptions = [
 export const sampleProgress: Record<string, number> = { riya: 7, kabir: 5, zoya: 2, dev: 0, ishaan: 0 };
 
 export const initialMessages: Message[] = [
+  { id: 'm1', type: 'pledge', pledgeId: 'pl1', memberId: 'kabir', time: 'Yesterday' },
   { id: 'm2', type: 'text', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭', time: '8:02 am' },
   { id: 'm3', type: 'text', memberId: 'ishaan', text: 'Exam week bro. I will post today, promise.', time: '8:15 am' },
   { id: 'm4', type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
@@ -101,3 +102,54 @@ export const initialReminders: Reminder[] = [
   { id: 'r3', title: 'Rent due', dueDate: dayIST(14), repeat: 'weekly', time: '10:00', setBy: 'dev' },
   { id: 'r1', title: 'DBMS exam', dueDate: dayIST(25), repeat: 'daily', time: '21:00', setBy: 'zoya' },
 ];
+
+export function initialPledges(now: number): Pledge[] {
+  return [
+    {
+      id: 'pl1',
+      memberId: 'kabir',
+      body: 'Gym 4 times this week',
+      deadline: dayIST(4, now),
+      status: 'open',
+      createdAt: now - 20 * HOUR,
+      predictions: [
+        { memberId: 'riya', willHappen: false, stake: 25 },
+        { memberId: 'zoya', willHappen: true, stake: 10 },
+        { memberId: 'dev', willHappen: false, stake: 50 },
+      ],
+    },
+    {
+      id: 'pl2',
+      memberId: 'ishaan',
+      body: 'Finish the DBMS notes before the exam',
+      deadline: dayIST(2, now),
+      status: 'open',
+      createdAt: now - 6 * HOUR,
+      predictions: [{ memberId: 'riya', willHappen: true, stake: 10 }],
+    },
+    {
+      id: 'pl0',
+      memberId: 'riya',
+      body: 'Wake up at 6 every day for a week',
+      deadline: dayIST(-2, now),
+      status: 'done',
+      createdAt: now - 200 * HOUR,
+      predictions: [
+        { memberId: 'kabir', willHappen: false, stake: 25 },
+        { memberId: ME, willHappen: true, stake: 25 },
+      ],
+    },
+  ];
+}
+
+export function initialFreeTimes(): FreeTime[] {
+  const sat = (6 - new Date(`${dayIST(0)}T00:00:00Z`).getUTCDay() + 7) % 7 || 7;
+  return [
+    { memberId: 'riya', day: dayIST(sat), slot: 'evening' },
+    { memberId: 'kabir', day: dayIST(sat), slot: 'evening' },
+    { memberId: 'zoya', day: dayIST(sat), slot: 'evening' },
+    { memberId: 'dev', day: dayIST(1), slot: 'lunch' },
+    { memberId: 'zoya', day: dayIST(1), slot: 'lunch' },
+    { memberId: 'ishaan', day: dayIST(2), slot: 'evening' },
+  ];
+}

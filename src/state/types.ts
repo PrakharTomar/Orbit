@@ -10,13 +10,30 @@ export type Member = {
   photo?: ImageSourcePropType; // today's photo, if posted
   postedAt?: string;
   points: number; // this week
+  total: number; // all time, which is what you can bet with
   streak: number;
 };
 
 export type Message =
   | { id: string; type: 'text'; memberId: string; text: string; time: string }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
-  | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string };
+  | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string }
+  | { id: string; type: 'pledge'; time: string; pledgeId: string; memberId: string };
+
+export type Prediction = { memberId: string; willHappen: boolean; stake: number };
+
+export type Pledge = {
+  id: string;
+  memberId: string; // who pledged
+  body: string;
+  deadline: string; // YYYY-MM-DD, last day to do it
+  status: 'open' | 'done' | 'failed';
+  createdAt: number;
+  predictions: Prediction[];
+};
+
+export type FreeSlot = 'lunch' | 'evening';
+export type FreeTime = { memberId: string; day: string; slot: FreeSlot };
 
 export type VoiceNote = {
   id: string;
@@ -120,6 +137,14 @@ export type Store = {
 
   reminders: Reminder[];
   addReminder: (r: Omit<Reminder, 'id' | 'setBy'>) => Promise<void>;
+
+  pledges: Pledge[]; // newest first: open ones plus recently settled
+  makePledge: (body: string, deadline: string) => Promise<void>;
+  predict: (pledgeId: string, willHappen: boolean, stake: number) => Promise<void>;
+  resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
+
+  freeTimes: FreeTime[]; // this week, everyone
+  toggleFree: (day: string, slot: FreeSlot) => Promise<void>;
 };
 
-export const UNKNOWN_MEMBER: Member = { id: 'unknown', name: 'Former member', color: '#D9D3F5', points: 0, streak: 0 };
+export const UNKNOWN_MEMBER: Member = { id: 'unknown', name: 'Former member', color: '#D9D3F5', points: 0, total: 0, streak: 0 };

@@ -42,6 +42,26 @@ export function timeLabel(iso: string): string {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** 0 = Sunday … 6 = Saturday, for a YYYY-MM-DD date. */
+export function weekdayIndex(day: string): number {
+  return new Date(`${day}T00:00:00Z`).getUTCDay();
+}
+
+/** "Sat" for a YYYY-MM-DD date. */
+export function weekdayShort(day: string): string {
+  return WEEKDAYS[weekdayIndex(day)];
+}
+
+/** "Today", "Tomorrow" or "Saturday", relative to today in India. */
+export function dayName(day: string, now = Date.now()): string {
+  const d = daysUntil(day, now);
+  if (d === 0) return 'Today';
+  if (d === 1) return 'Tomorrow';
+  return WEEKDAYS_LONG[weekdayIndex(day)];
+}
 
 /** "12 Nov" for a YYYY-MM-DD date. */
 export function shortDate(day: string): string {

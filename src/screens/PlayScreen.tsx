@@ -3,6 +3,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Avatar, Button, Chip, SectionTitle } from '../components/ui';
 import { LockIcon } from '../components/Icons';
+import { PledgesSection } from '../components/Pledges';
 import { useStore } from '../state/store';
 import { colors, fonts, outline, sticker, type } from '../theme';
 
@@ -38,7 +39,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
           : 'Write the best caption for one photo from the group.';
 
   return (
-    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>Play</Text>
 
       <View style={[styles.today, sticker(5)]}>
@@ -66,6 +67,11 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
           ))}
         </View>
         <Button label={myDone ? 'You’ve played today' : 'Play now'} onPress={onPlay} style={{ marginTop: 16 }} disabled={myDone} />
+      </View>
+
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Pledges" />
+        <PledgesSection />
       </View>
 
       <View style={{ marginTop: 28 }}>

@@ -4,13 +4,14 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, ScrollViewInstan
 import { Avatar, Card, Chip } from '../components/ui';
 import { Collage } from '../components/Collage';
 import { VoiceBubble } from '../components/Voice';
+import { byLabel } from '../components/Pledges';
 import { SendIcon } from '../components/Icons';
 import { useStore } from '../state/store';
 import { Message, planStatus, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, type } from '../theme';
 
-export function ChatScreen({ onOpenPlans }: { onOpenPlans: () => void }) {
-  const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes } = useStore();
+export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
+  const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges } = useStore();
   const [draft, setDraft] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
   const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
@@ -42,6 +43,26 @@ export function ChatScreen({ onOpenPlans }: { onOpenPlans: () => void }) {
             />
             <Pressable onPress={onOpenPlans} accessibilityRole="button">
               <Text style={styles.link}>Open plan</Text>
+            </Pressable>
+          </View>
+        </Card>
+      );
+    }
+    if (msg.type === 'pledge') {
+      const pledge = pledges.find((p) => p.id === msg.pledgeId);
+      if (!pledge) return null;
+      const bets = pledge.predictions.length;
+      const status = pledge.status === 'done' ? 'Kept' : pledge.status === 'failed' ? 'Broken' : `${bets} bet${bets === 1 ? '' : 's'}`;
+      return (
+        <Card key={msg.id} tint="#FFF6D6" style={styles.systemCard}>
+          <Text style={type.small}>
+            {msg.memberId === me.id ? 'You' : byId(msg.memberId).name} pledged, {byLabel(pledge.deadline)}
+          </Text>
+          <Text style={type.heading}>{pledge.body}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
+            <Chip label={status} color={pledge.status === 'done' ? colors.mint : pledge.status === 'failed' ? '#FFB3B3' : colors.card} />
+            <Pressable onPress={onOpenPlay} accessibilityRole="button">
+              <Text style={styles.link}>{pledge.status === 'open' && msg.memberId !== me.id ? 'Place a bet' : 'Open'}</Text>
             </Pressable>
           </View>
         </Card>
