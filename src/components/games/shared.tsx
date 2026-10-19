@@ -111,8 +111,7 @@ export const gameStyles = StyleSheet.create({
   },
   photo: { width: '100%', height: '100%' },
   tile: {
-    width: '48%',
-    aspectRatio: 1,
+    flex: 1,
     borderRadius: 16,
     borderWidth: outline,
     borderColor: colors.ink,

@@ -13,6 +13,7 @@ import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
 import { pushToken, scheduleWeek } from '../lib/notifications';
 import { authParams } from '../lib/authParams';
+import { reportError } from '../lib/errors';
 import { FreeTime, GameEntry, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
 import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreContext } from './context';
@@ -343,6 +344,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     try {
       setData(await loadGroupData(groupId, uid, today, groups?.find((g) => g.id === groupId)?.startDay));
     } catch (e) {
+      reportError(e, 'load group');
       show(friendly(e), 'error');
     }
   }, [uid, groupId, today, show, groups]);
@@ -431,6 +433,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         if (refresh === 'data') await reload();
         if (refresh === 'groups') await refreshGroups();
       } catch (e) {
+        reportError(e, 'action');
         show(friendly(e), 'error');
       } finally {
         setBusy(false);

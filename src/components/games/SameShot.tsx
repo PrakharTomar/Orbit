@@ -6,6 +6,7 @@ import { istMoment } from '../../lib/dates';
 import { pickPhoto } from '../../lib/pickPhoto';
 import { colors, type } from '../../theme';
 import { Button, Chip } from '../ui';
+import { Grid } from '../Grid';
 import { gameStyles, useMembers } from './shared';
 
 export function SameShot() {
@@ -59,7 +60,7 @@ export function SameShot() {
     <View style={{ marginTop: 6, gap: 10 }}>
       <Text style={gameStyles.big}>{game.prompt}</Text>
       <Text style={type.body}>{myVote ? `You voted for ${nameOf(myVote)}’s shot.` : 'Tap the best shot to vote. You can’t vote for your own.'}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <Grid columns={2} gap={8}>
         {shots.map((s) => {
           const own = s.memberId === me.id;
           const n = count(s.memberId);
@@ -80,7 +81,7 @@ export function SameShot() {
             </Pressable>
           );
         })}
-      </View>
+      </Grid>
       {myVote && leader && count(leader.memberId) > 0 && (
         <Text style={type.bodyStrong}>Leading: {nameOf(leader.memberId)}</Text>
       )}

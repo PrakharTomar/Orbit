@@ -22,6 +22,10 @@ import { PlayScreen } from './src/screens/PlayScreen';
 import { UsScreen } from './src/screens/UsScreen';
 import { colors, type } from './src/theme';
 import { onNotificationTap } from './src/lib/notifications';
+import { installGlobalErrorReporting } from './src/lib/errors';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
+
+installGlobalErrorReporting();
 
 function Main() {
   const { status, toast, switchGroup, groups } = useStore();
@@ -92,7 +96,9 @@ export default function App() {
         <View style={styles.root}>
           {/* On a wide screen the app sits in a phone-width column. */}
           <SafeAreaView style={styles.column} edges={['top', 'bottom']}>
-            <Main />
+            <ErrorBoundary>
+              <Main />
+            </ErrorBoundary>
           </SafeAreaView>
         </View>
         <StatusBar style="dark" />

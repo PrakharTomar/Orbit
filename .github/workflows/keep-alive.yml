@@ -1,0 +1,19 @@
+# Free Supabase projects pause after 7 days without activity. This pings the database once a day
+# so Orbit never falls asleep, even if the group goes quiet for a while. Uses the public app key,
+# which can only see what Row Level Security allows (nothing, for a signed-out visitor).
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '30 3 * * *' # 09:00 IST every day
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping the database
+        run: |
+          curl -fsS "https://fgnkucmkghyedenorczs.supabase.co/rest/v1/groups?select=id&limit=1" \
+            -H "apikey: sb_publishable_hxXSee9vUcK3TUiQei_kTQ_342cVrzi" -o /dev/null -w "Supabase answered with %{http_code}\n"

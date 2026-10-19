@@ -8,6 +8,7 @@ import { Member, UNKNOWN_MEMBER } from '../state/types';
 import { pickPhoto } from '../lib/pickPhoto';
 import { colors, fonts, outline, type } from '../theme';
 import { PlusIcon } from './Icons';
+import { Grid } from './Grid';
 import { Avatar, Button, Card, Chip } from './ui';
 import { SameShot } from './games/SameShot';
 import { WhosePhoto } from './games/WhosePhoto';
@@ -116,7 +117,7 @@ function PhotoGrid() {
           'Snap a photo for every square before midnight. Tap a square to add one.'
         )}
       </Text>
-      <View style={styles.grid}>
+      <Grid columns={3} gap={8}>
         {myCells.map((uri, i) => (
           <Pressable
             key={i}
@@ -134,7 +135,7 @@ function PhotoGrid() {
             )}
           </Pressable>
         ))}
-      </View>
+      </Grid>
     </>
   );
 }
@@ -243,11 +244,8 @@ function Caption() {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: {
-    width: '31%',
-    flexGrow: 1,
-    aspectRatio: 1,
+    flex: 1,
     borderRadius: 14,
     borderWidth: outline,
     borderStyle: 'dashed',

@@ -4,6 +4,7 @@ import { Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import { OrbitRing } from '../components/OrbitRing';
 import { Collage } from '../components/Collage';
 import { GameCard } from '../components/GameCard';
+import { Grid } from '../components/Grid';
 import { isGridGame } from '../lib/daily';
 import { hasPlayed } from '../state/gameDerive';
 import { EpisodeCard, isSunday, VoiceDiaryCard } from '../components/Voice';
@@ -55,11 +56,11 @@ export function TodayScreen() {
       <View style={styles.section}>
         <SectionTitle title="Today’s photos" />
         {!posted && members.length > 1 && <Text style={[type.body, { marginBottom: 12 }]}>Post yours to unblur everyone else’s.</Text>}
-        <View style={styles.grid}>
+        <Grid columns={2} gap={10} aspect={5 / 4}>
           {members.map((m) => (
             <PhotoTile key={m.id} member={m} isMe={m.id === me.id} locked={!posted && m.id !== me.id} />
           ))}
-        </View>
+        </Grid>
         {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>Invite friends from the Us tab to fill this grid.</Text>}
       </View>
 
@@ -187,16 +188,15 @@ const styles = StyleSheet.create({
   section: { marginTop: 28 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
-    width: '48%',
-    flexGrow: 1,
-    aspectRatio: 4 / 5,
+    flex: 1,
     borderRadius: 18,
     borderWidth: outline,
     borderColor: colors.ink,
     overflow: 'hidden',
     backgroundColor: colors.card,
   },
-  tileEmpty: { borderStyle: 'dashed', backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', padding: 14 },
+  // The name chip sits at the bottom, so the words keep clear of it.
+  tileEmpty: { borderStyle: 'dashed', backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', padding: 14, paddingBottom: 48 },
   tileImg: { width: '100%', height: '100%' },
   tileChip: { position: 'absolute', left: 8, bottom: 8 },
   tileTime: {

@@ -6,6 +6,7 @@ import { latestCells } from '../../state/gameDerive';
 import { pickPhoto } from '../../lib/pickPhoto';
 import { colors, fonts, type } from '../../theme';
 import { Avatar } from '../ui';
+import { Grid } from '../Grid';
 import { gameStyles, useMembers } from './shared';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -33,7 +34,7 @@ export function AlphabetHunt() {
       <Text style={type.body}>
         One photo for every letter, by Sunday midnight. Tap a letter to add something that starts with it. You have {mine.size}/26.
       </Text>
-      <View style={styles.grid}>
+      <Grid columns={6} gap={6}>
         {LETTERS.map((L, i) => {
           const e = mine.get(i);
           return (
@@ -43,7 +44,7 @@ export function AlphabetHunt() {
             </Pressable>
           );
         })}
-      </View>
+      </Grid>
       {board.length > 0 && (
         <View style={{ gap: 6 }}>
           <Text style={type.small}>Who’s ahead</Text>
@@ -61,10 +62,8 @@ export function AlphabetHunt() {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tile: {
-    width: '15%',
-    aspectRatio: 1,
+    flex: 1,
     borderRadius: 10,
     borderWidth: 2,
     borderStyle: 'dashed',
