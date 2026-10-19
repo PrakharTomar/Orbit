@@ -52,6 +52,7 @@ export function SampleStoreProvider({
   const [secrets, setSecrets] = useState<Record<string, string>>(sampleSecrets);
   const [revealed, setRevealed] = useState<Record<string, string | null>>({});
   const [reactions, setReactions] = useState<Record<string, Reaction[]>>(initialReactions);
+  const [myUpi, setMyUpi] = useState<string | null>(null);
   const [shop, setShop] = useState<Shop>({ freezes: 1, titles: [], picks: {} });
   const [answer, setAnswer] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
@@ -228,6 +229,41 @@ export function SampleStoreProvider({
         ]);
         setMessages((ms) => [...ms, { id: `m${now}`, type: 'plan', planId: id, memberId: ME, time: timeNow() }]);
       },
+      checkIn: async (planId, status) => {
+        setPlans((ps) =>
+          ps.map((p) => {
+            if (p.id !== planId) return p;
+            const checkins = { ...(p.checkins ?? {}) };
+            if (status) checkins[ME] = status;
+            else delete checkins[ME];
+            return { ...p, checkins };
+          })
+        );
+      },
+      addPlanPhoto: async (planId, uri) => {
+        setPlans((ps) => ps.map((p) => (p.id === planId ? { ...p, photos: [...(p.photos ?? []), { id: `ph${Date.now()}`, memberId: ME, photo: { uri } }] } : p)));
+      },
+      splitBill: async (planId, total, people, upiId) => {
+        const everyone = [...new Set([ME, ...people])];
+        const each = Math.round((total / everyone.length) * 100) / 100;
+        setPlans((ps) =>
+          ps.map((p) =>
+            p.id === planId
+              ? { ...p, split: { payerId: ME, total, upiId: upiId || null, shares: everyone.map((m) => ({ memberId: m, amount: each, paid: m === ME })) } }
+              : p
+          )
+        );
+        if (upiId) setMyUpi(upiId);
+        return true;
+      },
+      markPaid: async (planId, memberId, paid) => {
+        setPlans((ps) =>
+          ps.map((p) =>
+            p.id === planId && p.split ? { ...p, split: { ...p.split, shares: p.split.shares.map((s) => (s.memberId === memberId ? { ...s, paid } : s)) } } : p
+          )
+        );
+      },
+      myUpi,
       reminders,
       addReminder: async (r) => {
         setReminders((rs) => [...rs, { ...r, id: `r${Date.now()}`, setBy: ME }].sort((a, b) => a.dueDate.localeCompare(b.dueDate)));
@@ -260,7 +296,7 @@ export function SampleStoreProvider({
         );
       },
     };
-  }, [shop, reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
+  }, [myUpi, shop, reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

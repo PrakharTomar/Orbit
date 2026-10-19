@@ -32,7 +32,7 @@ function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-export function FreeTimeRadar({ onPlan }: { onPlan: (when: string) => void }) {
+export function FreeTimeRadar({ onPlan }: { onPlan: (when: string, day: string, slot: FreeSlot) => void }) {
   const { freeTimes, toggleFree, members, me } = useStore();
   const days = Array.from({ length: 7 }, (_, i) => dayIST(i));
   const who = (day: string, slot: FreeSlot) => freeTimes.filter((f) => f.day === day && f.slot === slot).map((f) => f.memberId);
@@ -99,7 +99,7 @@ export function FreeTimeRadar({ onPlan }: { onPlan: (when: string) => void }) {
             {joinNames(bestNames.map((n, i) => (i === 0 ? n[0].toUpperCase() + n.slice(1) : n)))} {bestNames.length > 1 ? 'are' : 'is'} free{' '}
             {slotInSentence(best.day, best.slot)}.
           </Text>
-          <Button label="Plan it" small onPress={() => onPlan(slotPhrase(best!.day, best!.slot))} style={{ alignSelf: 'flex-start' }} />
+          <Button label="Plan it" small onPress={() => onPlan(slotPhrase(best!.day, best!.slot), best!.day, best!.slot)} style={{ alignSelf: 'flex-start' }} />
         </View>
       ) : (
         <Text style={type.small}>When two or more of you are free at the same time, Orbit suggests a plan here.</Text>

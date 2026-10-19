@@ -34,6 +34,7 @@ export type Member = {
   title?: string | null; // a title bought in the points shop
   homeStation?: string | null; // nearest metro station to home
   workStation?: string | null; // nearest metro station to work or college
+  upiId?: string | null; // for paying back bill splits
 };
 
 export type Message =
@@ -78,7 +79,16 @@ export type Plan = {
   createdAt: number;
   needed: number;
   rsvps: Record<string, Rsvp>;
+  happensOn?: string | null; // YYYY-MM-DD, when picked from the day chips
+  startsAt?: string | null; // HH:MM
+  checkins?: Record<string, CheckIn>; // on the day: who's on the way or there
+  photos?: { id: string; memberId: string; photo: ImageSourcePropType }[]; // the photo dump
+  split?: BillSplit | null;
 };
+
+export type CheckIn = 'on_way' | 'arrived';
+export type BillSplit = { payerId: string; total: number; upiId: string | null; shares: { memberId: string; amount: number; paid: boolean }[] };
+export type NewPlan = { title: string; when: string; where: string; happensOn?: string | null; startsAt?: string | null };
 
 export type PlanStatus = 'open' | 'locked' | 'burned';
 
@@ -239,7 +249,12 @@ export type Store = {
 
   plans: Plan[];
   rsvp: (planId: string, value: Rsvp) => Promise<void>;
-  proposePlan: (p: { title: string; when: string; where: string }) => Promise<void>;
+  proposePlan: (p: NewPlan) => Promise<void>;
+  checkIn: (planId: string, status: CheckIn | null) => Promise<void>;
+  addPlanPhoto: (planId: string, uri: string) => Promise<void>;
+  splitBill: (planId: string, total: number, people: string[], upiId: string) => Promise<boolean>;
+  markPaid: (planId: string, memberId: string, paid: boolean) => Promise<void>;
+  myUpi: string | null;
 
   reminders: Reminder[];
   addReminder: (r: Omit<Reminder, 'id' | 'setBy'>) => Promise<void>;

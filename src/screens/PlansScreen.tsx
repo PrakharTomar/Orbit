@@ -5,8 +5,11 @@ import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { FlameIcon, PlusIcon } from '../components/Icons';
 import { FreeTimeRadar } from '../components/FreeTimeRadar';
 import { IdeasCard, MeetCard } from '../components/Meet';
+import { PlanFollowThrough } from '../components/PlanFollowThrough';
+import { dayIST, dayName, weekdayShort } from '../lib/dates';
+import { timeWords } from '../lib/notifications';
 import { useStore } from '../state/store';
-import { Plan, planStatus, Rsvp, UNKNOWN_MEMBER } from '../state/types';
+import { NewPlan, Plan, planStatus, Rsvp, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, sticker, type } from '../theme';
 
 const FUSE = 48 * 60 * 60 * 1000;
@@ -36,21 +39,25 @@ const RSVP_COLOR: Record<Shown, string> = { in: colors.mint, maybe: colors.sun, 
 export function PlansScreen() {
   const { plans, members, me, captainId, proposePlan, busy } = useStore();
   // null = form closed; otherwise the form is open, prefilled with these (empty for a blank form).
-  const [proposing, setProposing] = useState<{ title: string; when: string; where: string } | null>(null);
+  const [proposing, setProposing] = useState<NewPlan | null>(null);
+  const [openPast, setOpenPast] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const formY = useRef(0);
-  const openForm = (prefill: { title?: string; when?: string; where?: string }) => {
+  const openForm = (prefill: Partial<NewPlan>) => {
     setProposing({
       title: prefill.title ?? proposing?.title ?? '',
       when: prefill.when ?? proposing?.when ?? '',
       where: prefill.where ?? proposing?.where ?? '',
+      happensOn: prefill.happensOn !== undefined ? prefill.happensOn : (proposing?.happensOn ?? null),
+      startsAt: prefill.startsAt !== undefined ? prefill.startsAt : (proposing?.startsAt ?? null),
     });
     setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, formY.current - 16), animated: true }), 80);
   };
   const now = useNow();
   const active = plans.filter((p) => {
     const s = planStatus(p, now);
-    return s === 'open' || (s === 'locked' && now - p.createdAt < WEEK);
+    // A locked plan stays up top until the day after it happens (or a week, if it has no date).
+    return s === 'open' || (s === 'locked' && (p.happensOn ? p.happensOn >= dayIST(-1) : now - p.createdAt < WEEK));
   });
   const past = plans.filter((p) => !active.includes(p));
   const captain = members.find((m) => m.id === captainId);
@@ -65,13 +72,15 @@ export function PlansScreen() {
           <Avatar member={captain} size={48} />
           <View style={{ flex: 1 }}>
             <Text style={type.heading}>{iAmCaptain ? 'You’re captain this week' : `${captain.name} is captain this week`}</Text>
-            <Text style={type.small}>{iAmCaptain ? 'Your job: propose one plan for the group.' : 'They propose this week’s plan. Anyone can add more.'}</Text>
+            <Text style={type.small}>
+              {iAmCaptain ? 'Your job: propose one plan for the group.' : 'They propose this week’s plan. Anyone can add more.'}
+            </Text>
           </View>
         </Card>
       )}
 
       <View style={{ marginBottom: 20 }}>
-        <FreeTimeRadar onPlan={(when) => openForm({ when })} />
+        <FreeTimeRadar onPlan={(when, day, slot) => openForm({ when, happensOn: day, startsAt: slot === 'lunch' ? '13:00' : '19:00' })} />
       </View>
 
       <View style={{ marginBottom: 20 }}>
@@ -86,17 +95,17 @@ export function PlansScreen() {
         <ActivePlan key={p.id} plan={p} now={now} />
       ))}
       {active.length === 0 && proposing === null && (
-        <Text style={[type.body, { color: colors.inkSoft, marginBottom: 4 }]}>No plan on the table. Plans that don’t happen burn after 48 hours, so start one.</Text>
+        <Text style={[type.body, { color: colors.inkSoft, marginBottom: 4 }]}>
+          No plan on the table. Plans that don’t happen burn after 48 hours, so start one.
+        </Text>
       )}
 
       <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>
         {proposing !== null ? (
           <ProposeForm
-            key={`${proposing.title}|${proposing.when}|${proposing.where}`}
+            key={`${proposing.title}|${proposing.when}|${proposing.where}|${proposing.happensOn}|${proposing.startsAt}`}
             busy={busy}
-            initialWhen={proposing.when}
-            initialWhere={proposing.where}
-            initialTitle={proposing.title}
+            initial={proposing}
             onCancel={() => setProposing(null)}
             onSubmit={async (p) => {
               await proposePlan(p);
@@ -104,7 +113,13 @@ export function PlansScreen() {
             }}
           />
         ) : (
-          <Button label="Propose a plan" variant="sun" icon={<PlusIcon />} onPress={() => openForm({ title: '', when: '', where: '' })} style={{ marginTop: 20 }} />
+          <Button
+            label="Propose a plan"
+            variant="sun"
+            icon={<PlusIcon />}
+            onPress={() => openForm({ title: '', when: '', where: '' })}
+            style={{ marginTop: 20 }}
+          />
         )}
       </View>
 
@@ -115,20 +130,33 @@ export function PlansScreen() {
             {past.map((p) => {
               const locked = planStatus(p, now) === 'locked';
               const ins = Object.values(p.rsvps).filter((v) => v === 'in').length;
+              const extras = [p.photos?.length ? `${p.photos.length} photos` : '', p.split ? 'bill split' : ''].filter(Boolean).join(' · ');
               return (
-                <Card key={p.id} style={styles.pastRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={type.bodyStrong}>{p.title}</Text>
-                    <Text style={type.small}>{p.when}</Text>
-                  </View>
-                  {locked ? (
-                    <Chip label={`Locked in, ${ins} going`} color={colors.mint} />
-                  ) : (
-                    <View style={styles.burned}>
-                      <FlameIcon size={15} />
-                      <Text style={styles.burnedText}>Burned</Text>
+                <Card key={p.id}>
+                  <Pressable
+                    disabled={!locked}
+                    onPress={() => setOpenPast(openPast === p.id ? null : p.id)}
+                    style={styles.pastRow}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: openPast === p.id }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={type.bodyStrong}>{p.title}</Text>
+                      <Text style={type.small}>
+                        {p.when}
+                        {extras ? ` · ${extras}` : ''}
+                      </Text>
                     </View>
-                  )}
+                    {locked ? (
+                      <Chip label={`Locked in, ${ins} going`} color={colors.mint} />
+                    ) : (
+                      <View style={styles.burned}>
+                        <FlameIcon size={15} />
+                        <Text style={styles.burnedText}>Burned</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                  {locked && openPast === p.id && <PlanFollowThrough plan={p} past />}
                 </Card>
               );
             })}
@@ -157,9 +185,12 @@ function ActivePlan({ plan, now }: { plan: Plan; now: number }) {
       </Text>
 
       {locked ? (
-        <View style={styles.lockedBanner}>
-          <Text style={styles.lockedText}>Locked in. {ins} of you are going!</Text>
-        </View>
+        <>
+          <View style={styles.lockedBanner}>
+            <Text style={styles.lockedText}>Locked in. {ins} of you are going!</Text>
+          </View>
+          <PlanFollowThrough plan={plan} />
+        </>
       ) : (
         <View style={{ marginTop: 16 }}>
           <View style={styles.fuseRow}>
@@ -181,7 +212,12 @@ function ActivePlan({ plan, now }: { plan: Plan; now: number }) {
           return (
             <View key={m.id} style={styles.person}>
               <Avatar member={m} size={36} />
-              <Chip label={RSVP_LABEL[v]} color={RSVP_COLOR[v]} textStyle={{ fontSize: 11 }} style={{ paddingVertical: 2, paddingHorizontal: 7, alignSelf: 'center' }} />
+              <Chip
+                label={RSVP_LABEL[v]}
+                color={RSVP_COLOR[v]}
+                textStyle={{ fontSize: 11 }}
+                style={{ paddingVertical: 2, paddingHorizontal: 7, alignSelf: 'center' }}
+              />
             </View>
           );
         })}
@@ -209,34 +245,100 @@ function ActivePlan({ plan, now }: { plan: Plan; now: number }) {
   );
 }
 
+const TIMES: [string, string][] = [
+  ['13:00', '1 pm'],
+  ['16:00', '4 pm'],
+  ['18:00', '6 pm'],
+  ['19:00', '7 pm'],
+  ['20:30', '8:30 pm'],
+];
+
 function ProposeForm({
   onSubmit,
   onCancel,
   busy,
-  initialWhen = '',
-  initialWhere = '',
-  initialTitle = '',
+  initial,
 }: {
-  onSubmit: (p: { title: string; when: string; where: string }) => void;
+  onSubmit: (p: NewPlan) => void;
   onCancel: () => void;
   busy: boolean;
-  initialWhen?: string;
-  initialWhere?: string;
-  initialTitle?: string;
+  initial: NewPlan;
 }) {
-  const [title, setTitle] = useState(initialTitle);
-  const [when, setWhen] = useState(initialWhen);
-  const [where, setWhere] = useState(initialWhere);
+  const [title, setTitle] = useState(initial.title);
+  const [when, setWhen] = useState(initial.when);
+  const [where, setWhere] = useState(initial.where);
+  const [day, setDay] = useState<string | null>(initial.happensOn ?? null);
+  const [time, setTime] = useState<string | null>(initial.startsAt ?? null);
+  const days = Array.from({ length: 7 }, (_, i) => dayIST(i));
+  // Picking a day or time writes the "when" for you (you can still edit it).
+  const pick = (d: string | null, t: string | null) => {
+    setDay(d);
+    setTime(t);
+    if (d) setWhen(`${dayName(d)}${t ? `, ${timeWords(t)}` : ''}`);
+  };
   const ready = title.trim() && when.trim() && where.trim();
   return (
     <Card style={{ marginTop: 20 }} tint="#FFF6D6">
       <Text style={type.heading}>New plan</Text>
       <Text style={[type.small, { marginTop: 2 }]}>The group gets 48 hours to lock it in.</Text>
-      <TextInput value={title} onChangeText={setTitle} maxLength={80} placeholder="What? e.g. Chole bhature in Kamla Nagar" placeholderTextColor={colors.inkSoft} style={styles.input} />
-      <TextInput value={when} onChangeText={setWhen} maxLength={60} placeholder="When? e.g. Sunday, 1 pm" placeholderTextColor={colors.inkSoft} style={styles.input} />
-      <TextInput value={where} onChangeText={setWhere} maxLength={60} placeholder="Meet at which metro station?" placeholderTextColor={colors.inkSoft} style={styles.input} />
+      <TextInput
+        value={title}
+        onChangeText={setTitle}
+        maxLength={80}
+        placeholder="What? e.g. Chole bhature in Kamla Nagar"
+        placeholderTextColor={colors.inkSoft}
+        style={styles.input}
+      />
+      <Text style={[type.small, { marginTop: 12 }]}>When? Pick a day so everyone gets a reminder on the day.</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 6 }}>
+        {days.map((d) => (
+          <Pressable
+            key={d}
+            onPress={() => pick(day === d ? null : d, time)}
+            style={[styles.pick, day === d && styles.pickOn]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: day === d }}
+          >
+            <Text style={styles.pickText}>{dayName(d) === 'Today' || dayName(d) === 'Tomorrow' ? dayName(d) : weekdayShort(d)}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 6 }}>
+        {TIMES.map(([t, label]) => (
+          <Pressable
+            key={t}
+            onPress={() => pick(day, time === t ? null : t)}
+            style={[styles.pick, time === t && styles.pickOn]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: time === t }}
+          >
+            <Text style={styles.pickText}>{label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <TextInput
+        value={when}
+        onChangeText={setWhen}
+        maxLength={60}
+        placeholder="When? e.g. Sunday, 1 pm"
+        placeholderTextColor={colors.inkSoft}
+        style={styles.input}
+      />
+      <TextInput
+        value={where}
+        onChangeText={setWhere}
+        maxLength={60}
+        placeholder="Meet at which metro station?"
+        placeholderTextColor={colors.inkSoft}
+        style={styles.input}
+      />
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-        <Button label={busy ? 'Sending…' : 'Send to group'} small disabled={!ready || busy} onPress={() => onSubmit({ title: title.trim(), when: when.trim(), where: where.trim() })} />
+        <Button
+          label={busy ? 'Sending…' : 'Send to group'}
+          small
+          disabled={!ready || busy}
+          onPress={() => onSubmit({ title: title.trim(), when: when.trim(), where: where.trim(), happensOn: day, startsAt: day ? time : null })}
+        />
         <Button label="Cancel" small variant="secondary" onPress={onCancel} />
       </View>
     </Card>
@@ -262,12 +364,32 @@ const styles = StyleSheet.create({
   lockedText: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
   person: { alignItems: 'center', gap: 4 },
-  segment: { flexDirection: 'row', borderWidth: outline, borderColor: colors.ink, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.card },
+  segment: {
+    flexDirection: 'row',
+    borderWidth: outline,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+  },
   segBtn: { flex: 1, paddingVertical: 11, alignItems: 'center' },
   segDivider: { borderRightWidth: 2, borderRightColor: colors.ink },
   segText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
+  pick: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.card },
+  pickOn: { backgroundColor: colors.sun },
+  pickText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
   pastRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  burned: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: colors.paper },
+  burned: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: colors.paper,
+  },
   burnedText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
   input: {
     fontFamily: fonts.body,

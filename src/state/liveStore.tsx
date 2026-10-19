@@ -14,7 +14,7 @@ import { uploadVoice } from '../lib/voice';
 import { pushToken, scheduleWeek } from '../lib/notifications';
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
-import { Emoji, Shop, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
+import { planStatus, BillSplit, CheckIn, Emoji, Shop, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
 import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreContext } from './context';
 
@@ -56,6 +56,16 @@ function friendly(e: unknown): string {
   return msg;
 }
 
+function toSplit(s: any): BillSplit | null {
+  if (!s) return null;
+  return {
+    payerId: s.payer,
+    total: Number(s.total),
+    upiId: s.upi_id ?? null,
+    shares: (s.split_shares ?? []).map((x: any) => ({ memberId: x.user_id, amount: Number(x.amount), paid: x.paid })),
+  };
+}
+
 async function loadGroups(uid: string): Promise<GroupInfo[]> {
   const { data, error } = await db()
     .from('group_members')
@@ -87,7 +97,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   for (const p of (picksRes.data ?? []) as any[]) picks[String(p.day)] = { memberId: p.user_id, gameId: p.game_id };
   const game = gameOfTheDay(gid, today, startDay, picks[today]?.gameId as GameId | undefined);
   const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes, reactRes, titlesRes, freezeRes] = await Promise.all([
-    c.from('group_members').select('user_id, color, joined_at, profiles(name, home_station, work_station)').eq('group_id', gid).order('joined_at'),
+    c.from('group_members').select('user_id, color, joined_at, profiles(name, home_station, work_station, upi_id)').eq('group_id', gid).order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('id, user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
     c
@@ -100,7 +110,9 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .limit(100),
     c
       .from('plans')
-      .select('id, created_by, title, when_text, where_text, needed, fuse_ends_at, created_at, plan_rsvps(user_id, value)')
+      .select(
+        'id, created_by, title, when_text, where_text, needed, fuse_ends_at, created_at, happens_on, starts_at, plan_rsvps(user_id, value), plan_checkins(user_id, status), plan_photos(id, user_id, photo_path, created_at), plan_splits(payer, total, upi_id, split_shares(user_id, amount, paid))'
+      )
       .eq('group_id', gid)
       .order('created_at', { ascending: false })
       .limit(20),
@@ -148,6 +160,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     ...weekRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
     ...pastRows.map((p) => p.photo_path as string),
     ...((msgRes.data ?? []) as any[]).filter((m) => m.rp?.photo_path).map((m) => m.rp.photo_path as string),
+    ...((plansRes.data ?? []) as any[]).flatMap((p) => (p.plan_photos ?? []).map((ph: any) => ph.photo_path as string)),
   ];
   const voiceRows = (voiceRes.data ?? []) as any[];
   // Hum It stores each hum's voice-note path in the entry's value.
@@ -219,6 +232,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       total: s?.total_points ?? 0,
       streak: s?.streak ?? 0,
       homeStation: m.profiles?.home_station ?? null,
+      upiId: m.profiles?.upi_id ?? null,
       workStation: m.profiles?.work_station ?? null,
     };
   });
@@ -257,6 +271,14 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     createdAt: Date.parse(p.created_at),
     needed: p.needed,
     rsvps: Object.fromEntries((p.plan_rsvps ?? []).map((r: any) => [r.user_id, r.value as Rsvp])),
+    happensOn: p.happens_on ?? null,
+    startsAt: p.starts_at ? String(p.starts_at).slice(0, 5) : null,
+    checkins: Object.fromEntries((p.plan_checkins ?? []).map((c: any) => [c.user_id, c.status as CheckIn])),
+    photos: [...(p.plan_photos ?? [])]
+      .sort((a: any, b: any) => a.created_at.localeCompare(b.created_at))
+      .filter((ph: any) => urls[ph.photo_path])
+      .map((ph: any) => ({ id: ph.id, memberId: ph.user_id, photo: { uri: urls[ph.photo_path] } })),
+    split: toSplit(Array.isArray(p.plan_splits) ? p.plan_splits[0] : p.plan_splits),
   }));
 
   const reminders: Reminder[] = ((remRes.data ?? []) as any[]).map((r) => ({
@@ -447,7 +469,9 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       if (change.eventType !== 'DELETE' && row.group_id !== groupId) return;
       setReaction(`${row.target_kind}:${row.target_id}`, row.user_id, change.eventType === 'DELETE' ? null : row.emoji);
     });
-    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'plan_rsvps' }, reloadSoon);
+    for (const t of ['plan_rsvps', 'plan_checkins', 'plan_photos', 'plan_splits', 'split_shares']) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, reloadSoon);
+    }
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, reloadSoon);
     channel.subscribe();
     // Live updates pause while the app is in the background, so catch up when it comes back.
@@ -464,7 +488,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     const playedToday = hasPlayed(data.gameState.game, data.gameState.progress, uid ?? '');
     const answeredToday = data.answer !== null;
     const picks = Object.fromEntries(Object.entries(data.shop.picks).map(([d, p]) => [d, p.gameId as GameId]));
-    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, playedToday, answeredToday, data.reminders, picks]);
+    const myPlans = data.plans
+      .filter((p) => p.happensOn && p.rsvps[uid ?? ''] === 'in' && planStatus(p) === 'locked')
+      .map((p) => ({ title: p.title, where: p.where, happensOn: p.happensOn!, startsAt: p.startsAt ?? null }));
+    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, playedToday, answeredToday, data.reminders, picks, myPlans]);
     if (sig === notifSignature.current) return;
     notifSignature.current = sig;
     scheduleWeek({
@@ -476,6 +503,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       answeredToday,
       reminders: data.reminders,
       picks,
+      plans: myPlans,
     }).catch(() => {});
   }, [data, group, today, uid]);
 
@@ -759,11 +787,49 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       proposePlan: (p) =>
         act(async () => {
           const needed = Math.max(2, Math.min(4, members.length));
-          const { error } = await db()
-            .from('plans')
-            .insert({ group_id: gid, created_by: uid, title: p.title, when_text: p.when, where_text: p.where, needed });
+          const { error } = await db().from('plans').insert({
+            group_id: gid,
+            created_by: uid,
+            title: p.title,
+            when_text: p.when,
+            where_text: p.where,
+            needed,
+            happens_on: p.happensOn ?? null,
+            starts_at: p.startsAt ?? null,
+          });
           if (error) throw error;
         }),
+      checkIn: (planId, status) =>
+        act(async () => {
+          const { error } = status
+            ? await db().from('plan_checkins').upsert({ plan_id: planId, user_id: uid, status, updated_at: new Date().toISOString() }, { onConflict: 'plan_id,user_id' })
+            : await db().from('plan_checkins').delete().match({ plan_id: planId, user_id: uid });
+          if (error) throw error;
+        }),
+      addPlanPhoto: (planId, uri) =>
+        act(async () => {
+          const first = !data?.plans.find((p) => p.id === planId)?.photos?.some((ph) => ph.memberId === uid);
+          const path = await uploadPhoto(uri, gid, uid!, today);
+          const { error } = await db().from('plan_photos').insert({ plan_id: planId, user_id: uid, photo_path: path });
+          if (error) throw error;
+          if (first) show('+5  Added to the photo dump!', 'points');
+        }),
+      splitBill: async (planId, total, people, upiId) => {
+        let ok = false;
+        await act(async () => {
+          const { error } = await db().rpc('split_bill', { pid: planId, amount: total, people, upi: upiId.trim() || null });
+          if (error) throw error;
+          ok = true;
+          show('Bill split. Everyone’s been told their share.', 'points');
+        });
+        return ok;
+      },
+      markPaid: (planId, memberId, paid) =>
+        act(async () => {
+          const { error } = await db().rpc('mark_paid', { pid: planId, who: memberId, is_paid: paid });
+          if (error) throw error;
+        }),
+      myUpi: data?.members.find((m) => m.id === uid)?.upiId ?? null,
 
       pledges: data?.pledges ?? [],
       makePledge: (body, deadline) =>

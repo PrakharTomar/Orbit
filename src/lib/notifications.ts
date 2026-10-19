@@ -107,6 +107,12 @@ const PHOTO_LINES = [
 ];
 const LAST_CALL = ['⏰ Last call, {group}', '⏰ Midnight is coming', '⏰ 2½ hours to go'];
 
+/** "18:30" -> "6:30 pm" */
+export function timeWords(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
+}
+
 type Planned = { at: Date; title: string; body: string; tab: TapData['tab'] };
 
 export async function scheduleWeek(opts: {
@@ -118,6 +124,7 @@ export async function scheduleWeek(opts: {
   answeredToday: boolean;
   reminders: ReminderLike[];
   picks?: Record<string, GameId>; // games bought in the points shop, by day
+  plans?: { title: string; where: string; happensOn: string; startsAt: string | null }[]; // locked plans you're in
 }) {
   if (!(await prepareNotifications())) return;
   const now = Date.now();
@@ -161,6 +168,24 @@ export async function scheduleWeek(opts: {
     }
     if (weekday === 0) {
       planned.push({ at: istMoment(day, '19:00'), title: '🎧 The Sunday episode is ready', body: 'Hear everyone’s week in their own voice.', tab: 'us' });
+    }
+
+    for (const p of opts.plans ?? []) {
+      if (p.happensOn !== day) continue;
+      const time = p.startsAt ? ` at ${timeWords(p.startsAt)}` : '';
+      planned.push({ at: istMoment(day, '09:00'), title: `📍 Today: ${p.title}`, body: `${p.where}${time}. Tap “On my way” when you leave.`, tab: 'plans' });
+      if (p.startsAt) {
+        const [h, m] = p.startsAt.split(':').map(Number);
+        const before = h * 60 + m - 60;
+        if (before > 9 * 60) {
+          planned.push({
+            at: istMoment(day, `${String(Math.floor(before / 60)).padStart(2, '0')}:${String(before % 60).padStart(2, '0')}`),
+            title: `⏰ ${p.title} in an hour`,
+            body: `Meet at ${p.where}. Leaving soon?`,
+            tab: 'plans',
+          });
+        }
+      }
     }
 
     for (const r of opts.reminders) {

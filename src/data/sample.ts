@@ -81,6 +81,22 @@ const HOUR = 60 * 60 * 1000;
 export function initialPlans(now: number): Plan[] {
   return [
     {
+      id: 'p2',
+      title: 'Chai and Maggi at Kamla Nagar',
+      when: 'Today, 7 pm',
+      where: 'Vishwavidyalaya metro',
+      captainId: 'riya',
+      fuseEndsAt: now + 20 * HOUR,
+      createdAt: now - 28 * HOUR,
+      needed: 4,
+      rsvps: { riya: 'in', me: 'in', kabir: 'in', zoya: 'in', dev: 'maybe' },
+      happensOn: dayIST(0),
+      startsAt: '19:00',
+      checkins: { kabir: 'on_way', riya: 'arrived' },
+      photos: [],
+      split: null,
+    },
+    {
       id: 'p1',
       title: 'Momos at Majnu ka Tilla',
       when: 'Saturday, 6 pm',
@@ -101,6 +117,23 @@ export function initialPlans(now: number): Plan[] {
       createdAt: now - 248 * HOUR,
       needed: 4,
       rsvps: { riya: 'in', me: 'in', kabir: 'in', zoya: 'in', dev: 'out', ishaan: 'in' },
+      photos: [
+        { id: 'pp1', memberId: 'riya', photo: photos.sunset },
+        { id: 'pp2', memberId: 'kabir', photo: photos.momos },
+        { id: 'pp3', memberId: 'zoya', photo: photos.night },
+      ],
+      split: {
+        payerId: 'riya',
+        total: 2000,
+        upiId: 'riya@okaxis',
+        shares: [
+          { memberId: 'riya', amount: 400, paid: true },
+          { memberId: 'me', amount: 400, paid: false },
+          { memberId: 'kabir', amount: 400, paid: true },
+          { memberId: 'zoya', amount: 400, paid: false },
+          { memberId: 'ishaan', amount: 400, paid: false },
+        ],
+      },
     },
     {
       id: 'pb',
