@@ -18,11 +18,11 @@ export const ME = 'me';
 export const SAMPLE_GROUP = { id: 'sample-gang', name: 'The Gang', inviteCode: 'GANG42' };
 
 export const initialMembers: Member[] = [
-  { id: ME, name: 'You', color: colors.violet, points: 85, total: 340, streak: 6 },
-  { id: 'riya', name: 'Riya', color: colors.pink, photo: photos.chai, postedAt: '9:12 am', points: 120, total: 410, streak: 12 },
-  { id: 'kabir', name: 'Kabir', color: colors.mint, photo: photos.metro, postedAt: '10:40 am', points: 105, total: 385, streak: 9 },
-  { id: 'zoya', name: 'Zoya', color: colors.orange, photo: photos.laptop, postedAt: '1:05 pm', points: 70, total: 300, streak: 4 },
-  { id: 'dev', name: 'Dev', color: colors.sky, photo: photos.plant, postedAt: '3:30 pm', points: 55, total: 255, streak: 2 },
+  { id: ME, name: 'You', color: colors.violet, points: 85, total: 340, streak: 6, homeStation: 'Rajouri Garden', workStation: 'Cyber City' },
+  { id: 'riya', name: 'Riya', color: colors.pink, photo: photos.chai, postedAt: '9:12 am', points: 120, total: 410, streak: 12, homeStation: 'Vishwavidyalaya', workStation: 'Nehru Place' },
+  { id: 'kabir', name: 'Kabir', color: colors.mint, photo: photos.metro, postedAt: '10:40 am', points: 105, total: 385, streak: 9, homeStation: 'Noida Sector 62', workStation: 'Noida Sector 18' },
+  { id: 'zoya', name: 'Zoya', color: colors.orange, photo: photos.laptop, postedAt: '1:05 pm', points: 70, total: 300, streak: 4, homeStation: 'Saket', workStation: 'Rajiv Chowk' },
+  { id: 'dev', name: 'Dev', color: colors.sky, photo: photos.plant, postedAt: '3:30 pm', points: 55, total: 255, streak: 2, homeStation: 'Dwarka Sector 10', workStation: 'Delhi Aerocity' },
   { id: 'ishaan', name: 'Ishaan', color: colors.sun, points: 20, total: 190, streak: 0 },
 ];
 

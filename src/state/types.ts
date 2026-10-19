@@ -12,6 +12,8 @@ export type Member = {
   points: number; // this week
   total: number; // all time, which is what you can bet with
   streak: number;
+  homeStation?: string | null; // nearest metro station to home
+  workStation?: string | null; // nearest metro station to work or college
 };
 
 export type Message =
@@ -191,6 +193,8 @@ export type Store = {
   makePledge: (body: string, deadline: string) => Promise<void>;
   predict: (pledgeId: string, willHappen: boolean, stake: number) => Promise<void>;
   resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
+
+  setStations: (home: string | null, work: string | null) => Promise<void>;
 
   freeTimes: FreeTime[]; // this week, everyone
   toggleFree: (day: string, slot: FreeSlot) => Promise<void>;

@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
+import { MyStations } from '../components/Meet';
 import { EpisodeCard } from '../components/Voice';
 import { BellIcon, FlameIcon, PlusIcon } from '../components/Icons';
 import { daysUntil, parseShortDate, shortDate } from '../lib/dates';
@@ -94,6 +95,11 @@ export function UsScreen() {
         ) : (
           <Button label="Add a reminder" variant="sun" icon={<PlusIcon />} onPress={() => setAdding(true)} style={{ marginTop: 16 }} />
         )}
+      </View>
+
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Your metro stations" />
+        <MyStations key={`${me.homeStation}|${me.workStation}`} />
       </View>
 
       <Settings />

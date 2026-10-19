@@ -4,6 +4,7 @@ import { Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput,
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { FlameIcon, PlusIcon } from '../components/Icons';
 import { FreeTimeRadar } from '../components/FreeTimeRadar';
+import { IdeasCard, MeetCard } from '../components/Meet';
 import { useStore } from '../state/store';
 import { Plan, planStatus, Rsvp, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, sticker, type } from '../theme';
@@ -34,12 +35,16 @@ const RSVP_COLOR: Record<Shown, string> = { in: colors.mint, maybe: colors.sun, 
 
 export function PlansScreen() {
   const { plans, members, me, captainId, proposePlan, busy } = useStore();
-  // null = form closed; a string = form open, prefilled with that "when" (empty for a blank form).
-  const [proposing, setProposing] = useState<string | null>(null);
+  // null = form closed; otherwise the form is open, prefilled with these (empty for a blank form).
+  const [proposing, setProposing] = useState<{ title: string; when: string; where: string } | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const formY = useRef(0);
-  const openForm = (when: string) => {
-    setProposing(when);
+  const openForm = (prefill: { title?: string; when?: string; where?: string }) => {
+    setProposing({
+      title: prefill.title ?? proposing?.title ?? '',
+      when: prefill.when ?? proposing?.when ?? '',
+      where: prefill.where ?? proposing?.where ?? '',
+    });
     setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, formY.current - 16), animated: true }), 80);
   };
   const now = useNow();
@@ -66,7 +71,15 @@ export function PlansScreen() {
       )}
 
       <View style={{ marginBottom: 20 }}>
-        <FreeTimeRadar onPlan={openForm} />
+        <FreeTimeRadar onPlan={(when) => openForm({ when })} />
+      </View>
+
+      <View style={{ marginBottom: 20 }}>
+        <MeetCard onPlan={(station) => openForm({ where: `${station} metro` })} />
+      </View>
+
+      <View style={{ marginBottom: 20 }}>
+        <IdeasCard onPlan={(idea) => openForm({ title: idea.title, where: `${idea.station} metro` })} />
       </View>
 
       {active.map((p) => (
@@ -79,9 +92,11 @@ export function PlansScreen() {
       <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>
         {proposing !== null ? (
           <ProposeForm
-            key={proposing}
+            key={`${proposing.title}|${proposing.when}|${proposing.where}`}
             busy={busy}
-            initialWhen={proposing}
+            initialWhen={proposing.when}
+            initialWhere={proposing.where}
+            initialTitle={proposing.title}
             onCancel={() => setProposing(null)}
             onSubmit={async (p) => {
               await proposePlan(p);
@@ -89,7 +104,7 @@ export function PlansScreen() {
             }}
           />
         ) : (
-          <Button label="Propose a plan" variant="sun" icon={<PlusIcon />} onPress={() => openForm('')} style={{ marginTop: 20 }} />
+          <Button label="Propose a plan" variant="sun" icon={<PlusIcon />} onPress={() => openForm({ title: '', when: '', where: '' })} style={{ marginTop: 20 }} />
         )}
       </View>
 
@@ -199,15 +214,19 @@ function ProposeForm({
   onCancel,
   busy,
   initialWhen = '',
+  initialWhere = '',
+  initialTitle = '',
 }: {
   onSubmit: (p: { title: string; when: string; where: string }) => void;
   onCancel: () => void;
   busy: boolean;
   initialWhen?: string;
+  initialWhere?: string;
+  initialTitle?: string;
 }) {
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(initialTitle);
   const [when, setWhen] = useState(initialWhen);
-  const [where, setWhere] = useState('');
+  const [where, setWhere] = useState(initialWhere);
   const ready = title.trim() && when.trim() && where.trim();
   return (
     <Card style={{ marginTop: 20 }} tint="#FFF6D6">

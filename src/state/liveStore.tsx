@@ -78,7 +78,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     () => undefined
   );
   const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes] = await Promise.all([
-    c.from('group_members').select('user_id, color, joined_at, profiles(name)').eq('group_id', gid).order('joined_at'),
+    c.from('group_members').select('user_id, color, joined_at, profiles(name, home_station, work_station)').eq('group_id', gid).order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
     c.from('messages').select('id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(100),
@@ -189,6 +189,8 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       points: s?.week_points ?? 0,
       total: s?.total_points ?? 0,
       streak: s?.streak ?? 0,
+      homeStation: m.profiles?.home_station ?? null,
+      workStation: m.profiles?.work_station ?? null,
     };
   });
 
@@ -623,6 +625,12 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           show(done ? '+25  Pledge kept!' : 'Pledge closed. The doubters win this one.', 'points');
         }),
 
+      setStations: (home, work) =>
+        act(async () => {
+          const { error } = await db().from('profiles').update({ home_station: home, work_station: work }).eq('id', uid);
+          if (error) throw error;
+          show('Stations saved', 'points');
+        }),
       freeTimes: data?.freeTimes ?? [],
       toggleFree: (day, slot) =>
         act(async () => {

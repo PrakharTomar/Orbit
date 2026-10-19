@@ -213,6 +213,9 @@ export function SampleStoreProvider({
         setPledges((ps) => ps.map((p) => (p.id === pledgeId ? { ...p, status: done ? 'done' : 'failed' } : p)));
         if (done) celebrate(25, 'Pledge kept!');
       },
+      setStations: async (home, work) => {
+        setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, homeStation: home, workStation: work } : m)));
+      },
       freeTimes,
       toggleFree: async (day, slot) => {
         setFreeTimes((fs) =>
