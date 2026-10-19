@@ -12,6 +12,7 @@ import { GameId, gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily
 import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
 import { pushToken, scheduleWeek } from '../lib/notifications';
+import { DEFAULT_PREFS, loadPrefs, NotifyPrefs, savePrefs, serverPrefs } from '../lib/notifyPrefs';
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
 import { planStatus, BillSplit, CheckIn, Emoji, Shop, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
@@ -349,6 +350,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<Toast>(null);
   const [revealed, setRevealed] = useState<Record<string, string | null>>({});
+  const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_PREFS);
+  useEffect(() => {
+    loadPrefs().then(setPrefs);
+  }, []);
   const toastKey = useRef(0);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notifSignature = useRef('');
@@ -491,7 +496,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     const myPlans = data.plans
       .filter((p) => p.happensOn && p.rsvps[uid ?? ''] === 'in' && planStatus(p) === 'locked')
       .map((p) => ({ title: p.title, where: p.where, happensOn: p.happensOn!, startsAt: p.startsAt ?? null }));
-    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, playedToday, answeredToday, data.reminders, picks, myPlans]);
+    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, playedToday, answeredToday, data.reminders, picks, myPlans, prefs]);
     if (sig === notifSignature.current) return;
     notifSignature.current = sig;
     scheduleWeek({
@@ -504,8 +509,9 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       reminders: data.reminders,
       picks,
       plans: myPlans,
+      prefs,
     }).catch(() => {});
-  }, [data, group, today, uid]);
+  }, [data, group, today, uid, prefs]);
 
   // Tell the server where to send chat pushes for this phone (only on app builds that support it).
   const pushRef = useRef<string | null>(null);
@@ -745,6 +751,12 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }
         addTextMessage(row, tempId, replyTo);
       },
+      notifyPrefs: prefs,
+      setNotifyPrefs: async (p) => {
+        setPrefs(p);
+        await savePrefs(p);
+        await db().from('profiles').update({ notify_prefs: serverPrefs(p) }).eq('id', uid);
+      },
       shop: data?.shop ?? { freezes: 0, titles: [], picks: {} },
       buy: async (item, arg) => {
         let ok = false;
@@ -909,7 +921,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (error) throw error;
         }),
     };
-  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show, revealed, addTextMessage, setReaction]);
+  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show, revealed, addTextMessage, setReaction, prefs]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

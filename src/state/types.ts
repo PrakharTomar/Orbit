@@ -2,6 +2,7 @@
 // sampleStore (the demo group, used in the web preview) and liveStore (real data from Supabase).
 import { ImageSourcePropType } from 'react-native';
 import { TodayGame, WeeklyGame } from '../lib/daily';
+import { NotifyPrefs } from '../lib/notifyPrefs';
 
 export const REACTIONS = ['❤️', '😂', '🔥', '😮', '😢', '👏'] as const;
 export type Emoji = (typeof REACTIONS)[number];
@@ -265,6 +266,9 @@ export type Store = {
   resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
 
   setStations: (home: string | null, work: string | null) => Promise<void>;
+
+  notifyPrefs: NotifyPrefs;
+  setNotifyPrefs: (p: NotifyPrefs) => Promise<void>;
 
   shop: Shop;
   buy: (item: ShopItem, arg?: string) => Promise<boolean>; // true when bought

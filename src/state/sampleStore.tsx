@@ -22,6 +22,7 @@ import { Platform } from 'react-native';
 import { FreeTime, GameEntry, PRICES, Reaction, Shop, Member, Message, Plan, Pledge, PlayInput, Reminder, Rsvp, Status, Store, Toast } from './types';
 import { StoreContext } from './context';
 import { deriveGame } from './gameDerive';
+import { DEFAULT_PREFS, NotifyPrefs } from '../lib/notifyPrefs';
 
 function timeNow() {
   const d = new Date();
@@ -53,6 +54,7 @@ export function SampleStoreProvider({
   const [revealed, setRevealed] = useState<Record<string, string | null>>({});
   const [reactions, setReactions] = useState<Record<string, Reaction[]>>(initialReactions);
   const [myUpi, setMyUpi] = useState<string | null>(null);
+  const [notifyPrefs, setNotifyPrefs] = useState<NotifyPrefs>(DEFAULT_PREFS);
   const [shop, setShop] = useState<Shop>({ freezes: 1, titles: [], picks: {} });
   const [answer, setAnswer] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
@@ -264,6 +266,8 @@ export function SampleStoreProvider({
         );
       },
       myUpi,
+      notifyPrefs,
+      setNotifyPrefs: async (p) => setNotifyPrefs(p),
       reminders,
       addReminder: async (r) => {
         setReminders((rs) => [...rs, { ...r, id: `r${Date.now()}`, setBy: ME }].sort((a, b) => a.dueDate.localeCompare(b.dueDate)));
@@ -296,7 +300,7 @@ export function SampleStoreProvider({
         );
       },
     };
-  }, [myUpi, shop, reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
+  }, [notifyPrefs, myUpi, shop, reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

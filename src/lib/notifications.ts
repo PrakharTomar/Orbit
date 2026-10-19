@@ -7,6 +7,7 @@ import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { Linking, Platform } from 'react-native';
 import { dayIST, dayNumber, istMoment, weekdayIndex } from './dates';
+import { DEFAULT_PREFS, inQuietHours, NotifyPrefs } from './notifyPrefs';
 import { GameId, gameOfTheDay, questionOfTheDay, SAME_SHOT_OPENS, weeklyGame } from './daily';
 
 export type ReminderLike = { title: string; dueDate: string; repeat: 'once' | 'daily' | 'weekly'; time: string };
@@ -91,7 +92,7 @@ export async function pushToken(): Promise<string | null> {
 }
 
 // A little variety: the same day always picks the same line, so the group hears the same thing.
-const pick = <T,>(list: T[], day: string, salt: number) => list[(dayNumber(day) + salt) % list.length];
+const pick = <T>(list: T[], day: string, salt: number) => list[(dayNumber(day) + salt) % list.length];
 
 const GAME_LINES = [
   'Five minutes, tops. Beat {group} to it.',
@@ -107,13 +108,15 @@ const PHOTO_LINES = [
 ];
 const LAST_CALL = ['⏰ Last call, {group}', '⏰ Midnight is coming', '⏰ 2½ hours to go'];
 
+const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+
 /** "18:30" -> "6:30 pm" */
 export function timeWords(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
 }
 
-type Planned = { at: Date; title: string; body: string; tab: TapData['tab'] };
+type Planned = { at: Date; title: string; body: string; tab: TapData['tab']; kind: keyof NotifyPrefs };
 
 export async function scheduleWeek(opts: {
   groupId: string;
@@ -125,6 +128,7 @@ export async function scheduleWeek(opts: {
   reminders: ReminderLike[];
   picks?: Record<string, GameId>; // games bought in the points shop, by day
   plans?: { title: string; where: string; happensOn: string; startsAt: string | null }[]; // locked plans you're in
+  prefs?: NotifyPrefs;
 }) {
   if (!(await prepareNotifications())) return;
   const now = Date.now();
@@ -139,12 +143,32 @@ export async function scheduleWeek(opts: {
     const answered = isToday && opts.answeredToday;
     const game = gameOfTheDay(opts.groupId, day, opts.groupStart, opts.picks?.[day]);
 
-    planned.push({ at: istMoment(day, '08:00'), title: `🎲 Today’s game: ${game.name}`, body: g(pick(GAME_LINES, day, 0)), tab: 'today' });
-    if (!posted) planned.push({ at: istMoment(day, '13:00'), title: pick(PHOTO_TITLES, day, 1), body: pick(PHOTO_LINES, day, 2), tab: 'today' });
+    planned.push({
+      at: istMoment(day, '08:00'),
+      title: `🎲 Today’s game: ${game.name}`,
+      body: g(pick(GAME_LINES, day, 0)),
+      tab: 'today',
+      kind: 'game',
+    });
+    if (!posted)
+      planned.push({ at: istMoment(day, '13:00'), title: pick(PHOTO_TITLES, day, 1), body: pick(PHOTO_LINES, day, 2), tab: 'today', kind: 'photo' });
     if (game.id === 'same-shot' && !played) {
-      planned.push({ at: istMoment(day, SAME_SHOT_OPENS), title: `📷 Same Shot: ${game.prompt}`, body: 'Everyone shoots it now. Best shot wins the vote.', tab: 'today' });
+      planned.push({
+        at: istMoment(day, SAME_SHOT_OPENS),
+        title: `📷 Same Shot: ${game.prompt}`,
+        body: 'Everyone shoots it now. Best shot wins the vote.',
+        tab: 'today',
+        kind: 'game',
+      });
     }
-    if (!answered) planned.push({ at: istMoment(day, '20:00'), title: '🤔 Tonight’s question is up', body: questionOfTheDay(opts.groupId, day), tab: 'today' });
+    if (!answered)
+      planned.push({
+        at: istMoment(day, '20:00'),
+        title: '🤔 Tonight’s question is up',
+        body: questionOfTheDay(opts.groupId, day),
+        tab: 'today',
+        kind: 'question',
+      });
 
     const left = [!posted && 'your photo', !played && 'today’s game'].filter(Boolean) as string[];
     if (left.length) {
@@ -153,6 +177,7 @@ export async function scheduleWeek(opts: {
         title: g(pick(LAST_CALL, day, 3)),
         body: `${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still waiting. Don’t break the streak.`.replace(/^./, (c) => c.toUpperCase()),
         tab: 'today',
+        kind: 'lastCall',
       });
     }
 
@@ -164,16 +189,29 @@ export async function scheduleWeek(opts: {
         title: `🗓️ This week: ${wk.name}`,
         body: wk.id === 'secret-mission' ? 'Your secret target is waiting on the Play tab. Shh.' : '26 letters, 7 days. A to Z, go.',
         tab: 'play',
+        kind: 'weekly',
       });
     }
     if (weekday === 0) {
-      planned.push({ at: istMoment(day, '19:00'), title: '🎧 The Sunday episode is ready', body: 'Hear everyone’s week in their own voice.', tab: 'us' });
+      planned.push({
+        at: istMoment(day, '19:00'),
+        title: '🎧 The Sunday episode is ready',
+        body: 'Hear everyone’s week in their own voice.',
+        tab: 'us',
+        kind: 'weekly',
+      });
     }
 
     for (const p of opts.plans ?? []) {
       if (p.happensOn !== day) continue;
       const time = p.startsAt ? ` at ${timeWords(p.startsAt)}` : '';
-      planned.push({ at: istMoment(day, '09:00'), title: `📍 Today: ${p.title}`, body: `${p.where}${time}. Tap “On my way” when you leave.`, tab: 'plans' });
+      planned.push({
+        at: istMoment(day, '09:00'),
+        title: `📍 Today: ${p.title}`,
+        body: `${p.where}${time}. Tap “On my way” when you leave.`,
+        tab: 'plans',
+        kind: 'plans',
+      });
       if (p.startsAt) {
         const [h, m] = p.startsAt.split(':').map(Number);
         const before = h * 60 + m - 60;
@@ -183,6 +221,7 @@ export async function scheduleWeek(opts: {
             title: `⏰ ${p.title} in an hour`,
             body: `Meet at ${p.where}. Leaving soon?`,
             tab: 'plans',
+            kind: 'plans',
           });
         }
       }
@@ -199,14 +238,25 @@ export async function scheduleWeek(opts: {
           title: `🔔 ${r.title}`,
           body: due ? 'It’s today!' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} to go.`,
           tab: 'us',
+          kind: 'reminders',
         });
       }
     }
   }
 
+  const prefs = opts.prefs ?? DEFAULT_PREFS;
   await Notifications.cancelAllScheduledNotificationsAsync();
   for (const p of planned) {
     if (p.at.getTime() <= now + 30_000) continue;
+    if (!prefs[p.kind]) continue;
+    // Quiet hours: nudges are skipped; reminders and plans wait until quiet hours end.
+    const hhmm = new Date(p.at.getTime() + 5.5 * 3600_000).toISOString().slice(11, 16);
+    if (inQuietHours(hhmm, prefs)) {
+      if (p.kind !== 'reminders' && p.kind !== 'plans') continue;
+      const day = new Date(p.at.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+      const end = istMoment(hhmm >= prefs.quietTo! ? dayAfter(day) : day, prefs.quietTo!);
+      p.at = end;
+    }
     await Notifications.scheduleNotificationAsync({
       content: { title: p.title, body: p.body, data: { tab: p.tab, groupId: opts.groupId } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: 'default' },
