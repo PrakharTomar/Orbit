@@ -16,6 +16,7 @@ import { DEFAULT_PREFS, loadPrefs, NotifyPrefs, savePrefs, serverPrefs } from '.
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
 import { throwbackDays } from '../lib/throwback';
+import { updateWidget } from '../widget';
 import {
   planStatus,
   Report,
@@ -761,6 +762,24 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       prefs,
     }).catch(() => {});
   }, [data, group, today, uid, prefs]);
+
+  // Keep the Android home-screen widget current: your streak, today's post, and the group's.
+  useEffect(() => {
+    if (!data || !group || !uid) return;
+    const meNow = data.members.find((m) => m.id === uid);
+    if (!meNow) return;
+    updateWidget({
+      name: meNow.name,
+      color: meNow.color,
+      streak: meNow.streak,
+      // A live streak without today's photo means the last post was yesterday.
+      postedDay: data.postedToday ? today : meNow.streak > 0 ? dayIST(-1) : null,
+      day: today,
+      groupName: group.name,
+      posted: data.members.filter((m) => m.photo).length,
+      members: data.members.length,
+    }).catch(() => {});
+  }, [data, group, uid, today]);
 
   // Tell the server which language your notifications should be in (Us → Appearance).
   useEffect(() => {

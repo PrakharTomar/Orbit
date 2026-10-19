@@ -17,6 +17,7 @@ import { inviteLink } from '../lib/invite';
 import { HomeScreenTip } from '../components/InviteBits';
 import { AppearanceCard } from '../components/Appearance';
 import { ProfileCard } from '../components/ProfileCard';
+import { WidgetCard } from '../components/WidgetCard';
 import { BirthdaysSection } from '../components/Birthdays';
 import { Reminder, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
@@ -43,6 +44,9 @@ export function UsScreen() {
         <HomeScreenTip />
       </View>
       <ProfileCard />
+      <View style={{ marginTop: 12 }}>
+        <WidgetCard />
+      </View>
 
       <View style={{ marginTop: 16 }}>
         <SectionTitle title={tr('This week')} action={<Chip label={tr('Resets Monday')} color={colors.card} />} />
