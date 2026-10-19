@@ -8,19 +8,22 @@ import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { db } from '../lib/supabase';
 import { dayIST, dayNumber, timeLabel, todayIST, weekNumber } from '../lib/dates';
-import { gameOfTheDay, questionOfTheDay } from '../lib/daily';
+import { gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily';
 import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
 import { scheduleWeek } from '../lib/notifications';
 import { authParams } from '../lib/authParams';
-import { FreeTime, GameState, GroupInfo, Member, Message, Plan, Pledge, Reminder, Rsvp, Status, Store, Toast, VoiceNote } from './types';
+import { FreeTime, GameEntry, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
+import { deriveGame } from './gameDerive';
 import { StoreContext } from './context';
 
 WebBrowser.maybeCompleteAuthSession();
 
 const LAST_GROUP = 'orbit:lastGroup';
 const redirectTo = makeRedirectUri({ scheme: 'orbit', path: 'auth-callback' });
-const GRID_GAMES = ['color-hunt', 'photo-bingo'];
+
+// Runs an optional query: when the game doesn't need it, resolves to an empty result.
+const none = Promise.resolve({ data: null, error: null });
 
 
 type GroupData = {
@@ -33,6 +36,7 @@ type GroupData = {
   answer: string | null;
   answers: { memberId: string; text: string }[];
   gameState: GameState;
+  weekly: WeeklyState;
   postedToday: boolean;
   myPhotoPath: string | null;
   voiceNotes: VoiceNote[];
@@ -52,19 +56,20 @@ function friendly(e: unknown): string {
 async function loadGroups(uid: string): Promise<GroupInfo[]> {
   const { data, error } = await db()
     .from('group_members')
-    .select('joined_at, groups(id, name, invite_code)')
+    .select('joined_at, groups(id, name, invite_code, created_at)')
     .eq('user_id', uid)
     .order('joined_at');
   if (error) throw error;
   return (data ?? [])
     .map((r: any) => r.groups)
     .filter(Boolean)
-    .map((g: any) => ({ id: g.id, name: g.name, inviteCode: g.invite_code }));
+    .map((g: any) => ({ id: g.id, name: g.name, inviteCode: g.invite_code, startDay: g.created_at ? todayIST(Date.parse(g.created_at)) : undefined }));
 }
 
-async function loadGroupData(gid: string, uid: string, today: string): Promise<GroupData> {
+async function loadGroupData(gid: string, uid: string, today: string, startDay?: string): Promise<GroupData> {
   const yesterdayDay = dayIST(-1);
-  const game = gameOfTheDay(gid, today);
+  const game = gameOfTheDay(gid, today, startDay);
+  const week = weeklyGame(today);
   const c = db();
   const weekStart = dayIST(-6);
   // Fail any pledges nobody marked in time, so payouts show up before the group loads.
@@ -72,7 +77,7 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
     () => undefined,
     () => undefined
   );
-  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes] = await Promise.all([
+  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes] = await Promise.all([
     c.from('group_members').select('user_id, color, joined_at, profiles(name)').eq('group_id', gid).order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
@@ -85,7 +90,7 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
       .limit(20),
     c.from('reminders').select('id, created_by, title, due_date, repeat, remind_at').eq('group_id', gid).gte('due_date', today).order('due_date'),
     c.from('daily_answers').select('user_id, body').eq('group_id', gid).eq('day', today),
-    c.from('game_entries').select('user_id, game_id, cell, photo_path, value').eq('group_id', gid).eq('day', today).eq('game_id', game.id),
+    c.from('game_entries').select('user_id, game_id, cell, photo_path, value, day').eq('group_id', gid).eq('day', today).like('game_id', `${game.id}%`),
     c.from('voice_notes').select('id, user_id, day, audio_path, duration_ms, created_at').eq('group_id', gid).gte('day', weekStart).order('day').order('created_at'),
     c
       .from('pledges')
@@ -94,23 +99,72 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
       .order('created_at', { ascending: false })
       .limit(30),
     c.from('availability').select('user_id, day, slot').eq('group_id', gid).gte('day', today),
+    c.from('game_entries').select('user_id, game_id, cell, photo_path, value, day').eq('group_id', gid).gte('day', week.weekStart).like('game_id', `${week.id}%`),
+    game.id === 'whose-photo'
+      ? c.from('daily_posts').select('id, user_id, day, photo_path').eq('group_id', gid).gte('day', dayIST(-7)).lte('day', dayIST(-2))
+      : none,
+    game.id === 'know-me' ? c.rpc('know_me_quiz', { gid, d: today }) : none,
+    week.id === 'secret-mission' ? c.rpc('my_mission', { gid }) : none,
+    week.id === 'secret-mission' ? c.rpc('mission_reveal', { gid }) : none,
   ]);
-  for (const r of [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes]) {
+  for (const r of [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes]) {
     if (r.error) throw r.error;
   }
+  // The extra game queries are best-effort: if one fails, that game just shows less.
 
   const posts = (postsRes.data ?? []) as any[];
-  const entries = (gameRes.data ?? []) as any[];
-  const mine = entries.filter((e) => e.user_id === uid);
+  const entryRows = (gameRes.data ?? []) as any[];
+  const weekRows = (weekRes.data ?? []) as any[];
+  const pastRows = (pastRes.error ? [] : (pastRes.data ?? [])) as any[];
   const paths = [
     ...posts.map((p) => p.photo_path as string),
-    ...mine.filter((e) => e.photo_path).map((e) => e.photo_path as string),
+    ...entryRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
+    ...weekRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
+    ...pastRows.map((p) => p.photo_path as string),
   ];
   const voiceRows = (voiceRes.data ?? []) as any[];
+  // Hum It stores each hum's voice-note path in the entry's value.
+  const humPaths = entryRows.filter((e) => e.game_id === 'hum-it' && e.value).map((e) => e.value as string);
+  const voicePaths = [...voiceRows.map((v) => v.audio_path as string), ...humPaths];
   const [urls, voiceUrls] = await Promise.all([
     paths.length ? viewUrls(paths) : Promise.resolve({} as Record<string, string>),
-    voiceRows.length ? viewUrls(voiceRows.map((v) => v.audio_path as string), 'voice') : Promise.resolve({} as Record<string, string>),
+    voicePaths.length ? viewUrls(voicePaths, 'voice') : Promise.resolve({} as Record<string, string>),
   ]);
+  const toEntry = (e: any): GameEntry => ({
+    memberId: e.user_id,
+    gameId: e.game_id,
+    cell: e.cell,
+    value: e.value,
+    photo: e.photo_path && urls[e.photo_path] ? { uri: urls[e.photo_path] } : null,
+    audioUrl: e.game_id === 'hum-it' && e.value ? voiceUrls[e.value] ?? null : null,
+    day: e.day,
+  });
+  const entries = entryRows.map(toEntry);
+  const weekEntries = weekRows.map(toEntry);
+  const pastPhotos: PastPhoto[] = pastRows
+    .filter((p) => urls[p.photo_path])
+    .map((p) => ({ id: p.id, ownerId: p.user_id, photo: { uri: urls[p.photo_path] }, day: p.day }));
+  let quiz: Quiz | null = null;
+  const quizRows = (quizRes.error ? [] : (quizRes.data ?? [])) as any[];
+  if (quizRows.length) {
+    const byDay = new Map<string, { memberId: string; body: string }[]>();
+    for (const r of quizRows) {
+      const d = String(r.q_day);
+      byDay.set(d, [...(byDay.get(d) ?? []), { memberId: r.option_user, body: r.body }]);
+    }
+    quiz = {
+      featuredId: quizRows[0].featured,
+      questions: [...byDay.entries()].map(([d, options]) => ({ day: d, question: questionOfTheDay(gid, d), options })),
+    };
+  }
+  const missionRow = (missionRes.error ? [] : (missionRes.data ?? []))[0] as any;
+  const mission: Mission | null = missionRow ? { targetId: missionRow.target, task: missionRow.task } : null;
+  const reveal: MissionReveal[] = ((revealRes.error ? [] : (revealRes.data ?? [])) as any[]).map((r) => ({
+    memberId: r.user_id,
+    targetId: r.target,
+    task: r.task,
+    weekStart: String(r.week_start),
+  }));
   const voiceNotes: VoiceNote[] = voiceRows.map((v) => ({
     id: v.id,
     memberId: v.user_id,
@@ -179,13 +233,7 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
     ? [myAnswer, ...answerRows.filter((a) => a.user_id !== uid)].map((a) => ({ memberId: a.user_id, text: a.body }))
     : [];
 
-  const isGrid = GRID_GAMES.includes(game.id);
-  const myCells: (string | null)[] = Array(9).fill(null);
-  for (const e of mine) if (e.photo_path && urls[e.photo_path]) myCells[e.cell] = urls[e.photo_path];
-  const myValue = mine.find((e) => e.value)?.value ?? null;
-  const progress: Record<string, number> = {};
-  for (const e of entries) progress[e.user_id] = isGrid ? (progress[e.user_id] ?? 0) + (e.photo_path ? 1 : 0) : 1;
-  const results = myValue ? entries.filter((e) => e.value).map((e) => ({ memberId: e.user_id, value: e.value as string })) : [];
+  const { myCells, myValue, progress, results } = deriveGame(game, entries, uid);
   const captionSource = yesterday.length ? yesterday : members.filter((m) => m.photo).map((m) => m.photo!);
   const captionPhoto = captionSource.length ? captionSource[dayNumber(today) % captionSource.length] : undefined;
 
@@ -215,7 +263,8 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
     reminders,
     answer: myAnswer?.body ?? null,
     answers,
-    gameState: { game, myCells, myValue, progress, results, captionPhoto },
+    gameState: { game, myCells, myValue, progress, results, captionPhoto, entries, pastPhotos, quiz },
+    weekly: { game: week, entries: weekEntries, mission, reveal },
     postedToday: todayPosts.has(uid),
     myPhotoPath: todayPosts.get(uid)?.photo_path ?? null,
     voiceNotes,
@@ -234,6 +283,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const [today, setToday] = useState(todayIST());
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<Toast>(null);
+  const [revealed, setRevealed] = useState<Record<string, string | null>>({});
   const toastKey = useRef(0);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notifSignature = useRef('');
@@ -289,11 +339,11 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const reload = useCallback(async () => {
     if (!uid || !groupId) return;
     try {
-      setData(await loadGroupData(groupId, uid, today));
+      setData(await loadGroupData(groupId, uid, today, groups?.find((g) => g.id === groupId)?.startDay));
     } catch (e) {
       show(friendly(e), 'error');
     }
-  }, [uid, groupId, today, show]);
+  }, [uid, groupId, today, show, groups]);
 
   const reloadSoon = useCallback(() => {
     if (reloadTimer.current) clearTimeout(reloadTimer.current);
@@ -321,10 +371,16 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   // Keep the next week of notifications in step with the group.
   useEffect(() => {
     if (!data || !group) return;
-    const sig = JSON.stringify([group.id, group.name, today, data.postedToday, data.reminders]);
+    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, data.reminders]);
     if (sig === notifSignature.current) return;
     notifSignature.current = sig;
-    scheduleWeek({ groupId: group.id, groupName: group.name, postedToday: data.postedToday, reminders: data.reminders }).catch(() => {});
+    scheduleWeek({
+      groupId: group.id,
+      groupName: group.name,
+      groupStart: group.startDay,
+      postedToday: data.postedToday,
+      reminders: data.reminders,
+    }).catch(() => {});
   }, [data, group, today]);
 
   // Runs an action, shows any error in plain words, then refreshes.
@@ -359,7 +415,37 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     const members = data?.members ?? [];
     const me = members.find((m) => m.id === uid) ?? { ...PLACEHOLDER_ME, id: uid ?? 'me' };
     const gid = groupId ?? '';
-    const game = data?.gameState.game ?? gameOfTheDay(gid || 'none', today);
+    const game = data?.gameState.game ?? gameOfTheDay(gid || 'none', today, group?.startDay);
+
+    // Saves a game row (with any photo or voice note uploaded first) and optional secret.
+    const playEntry: Store['playEntry'] = async (input) => {
+      let saved = false;
+      await act(async () => {
+        let photoPath: string | null = null;
+        let value: string | null = input.value ?? null;
+        if (input.photoUri) photoPath = await uploadPhoto(input.photoUri, gid, uid!, today);
+        if (input.audio) value = await uploadVoice(input.audio.uri, gid, uid!, today);
+        const rows = input.rows
+          ? input.rows.map((r) => ({ cell: r.cell, value: r.value, photo_path: null as string | null }))
+          : [{ cell: input.cell ?? 0, value, photo_path: photoPath }];
+        const { error } = await db()
+          .from('game_entries')
+          .upsert(
+            rows.map((r) => ({ group_id: gid, user_id: uid, day: today, game_id: input.gameId, ...r })),
+            { onConflict: 'group_id,user_id,day,game_id,cell' }
+          );
+        if (error) throw error;
+        if (input.secret) {
+          const { error: e2 } = await db()
+            .from('game_secrets')
+            .upsert({ group_id: gid, user_id: uid, day: today, game_id: input.gameId, secret: input.secret }, { onConflict: 'group_id,user_id,day,game_id' });
+          if (e2) throw e2;
+        }
+        if (input.toast) show(input.toast, 'points');
+        saved = true;
+      });
+      return saved;
+    };
 
     return {
       mode: 'live',
@@ -434,33 +520,39 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (first) show('+10  Photo posted. Streak saved!', 'points');
         }),
 
-      gameState: data?.gameState ?? { game, myCells: Array(9).fill(null), myValue: null, progress: {}, results: [] },
-      fillCell: (index, uri) =>
-        act(async () => {
-          const before = data?.gameState.myCells.filter(Boolean).length ?? 0;
-          const path = await uploadPhoto(uri, gid, uid!, today);
-          const { error } = await db()
-            .from('game_entries')
-            .upsert(
-              { group_id: gid, user_id: uid, day: today, game_id: game.id, cell: index, photo_path: path },
-              { onConflict: 'group_id,user_id,day,game_id,cell' }
-            );
-          if (error) throw error;
-          const had = data?.gameState.myCells[index];
-          if (before === 8 && !had) show(`+10  ${game.name} done!`, 'points');
-        }),
-      playValue: (value) =>
-        act(async () => {
-          const first = !data?.gameState.myValue;
-          const { error } = await db()
-            .from('game_entries')
-            .upsert(
-              { group_id: gid, user_id: uid, day: today, game_id: game.id, cell: 0, value },
-              { onConflict: 'group_id,user_id,day,game_id,cell' }
-            );
-          if (error) throw error;
-          if (first) show(game.id === 'most-likely' ? '+10  Vote in!' : '+10  Caption in!', 'points');
-        }),
+      gameState: data?.gameState ?? {
+        game,
+        myCells: Array(9).fill(null),
+        myValue: null,
+        progress: {},
+        results: [],
+        entries: [],
+        pastPhotos: [],
+        quiz: null,
+      },
+      fillCell: async (index, uri) => {
+        const before = data?.gameState.myCells.filter(Boolean).length ?? 0;
+        const had = data?.gameState.myCells[index];
+        await playEntry({ gameId: game.id, cell: index, photoUri: uri, toast: before === 8 && !had ? `+10  ${game.name} done!` : undefined });
+      },
+      playValue: async (value) => {
+        const first = !data?.gameState.myValue;
+        await playEntry({
+          gameId: game.id,
+          cell: 0,
+          value,
+          toast: first ? (game.id === 'most-likely' ? '+10  Vote in!' : '+10  Caption in!') : undefined,
+        });
+      },
+      weekly: data?.weekly ?? { game: weeklyGame(today), entries: [], mission: null, reveal: [] },
+      playEntry,
+      revealed,
+      revealSecret: async (gameId, authorId) => {
+        const key = `${gameId}|${authorId}|${today}`;
+        const { data: s, error } = await db().rpc('reveal_secret', { gid, author: authorId, d: today, gname: gameId });
+        if (!error) setRevealed((r) => ({ ...r, [key]: (s as string | null) ?? null }));
+      },
+      practice: false,
 
       question: questionOfTheDay(gid || 'none', today),
       answer: data?.answer ?? null,
@@ -551,7 +643,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (error) throw error;
         }),
     };
-  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show]);
+  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show, revealed]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

@@ -1,5 +1,6 @@
-// The game of the day, playable right on the Today screen.
-// Photo games fill a 3×3 grid; Most Likely To is a vote; Caption It is a caption on one group photo.
+// The game of the day, playable right on the Today screen, and this week's game.
+// Photo games fill a 3×3 grid; Most Likely To is a vote; Caption It is a caption on one group photo, then a vote.
+// The V2 games live in ./games.
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useStore } from '../state/store';
@@ -7,14 +8,67 @@ import { Member, UNKNOWN_MEMBER } from '../state/types';
 import { pickPhoto } from '../lib/pickPhoto';
 import { colors, fonts, outline, type } from '../theme';
 import { PlusIcon } from './Icons';
-import { Avatar, Button, Card } from './ui';
+import { Avatar, Button, Card, Chip } from './ui';
+import { SameShot } from './games/SameShot';
+import { WhosePhoto } from './games/WhosePhoto';
+import { KnowMe } from './games/KnowMe';
+import { TwoTruths } from './games/TwoTruths';
+import { HumIt } from './games/HumIt';
+import { SecretMission } from './games/SecretMission';
+import { AlphabetHunt } from './games/AlphabetHunt';
+import { isGridGame, shortRange } from '../lib/daily';
 
 const TINT: Record<string, string> = {
   'color-hunt': '#FFE7D6',
   'photo-bingo': '#E4DEFF',
   'most-likely': '#D6F7E8',
   'caption-it': '#FFE0EE',
+  'same-shot': '#FFF6D6',
+  'whose-photo': '#DDF3FF',
+  'know-me': '#FFE0EE',
+  'two-truths': '#E4DEFF',
+  'hum-it': '#D6F7E8',
+  'secret-mission': '#E4DEFF',
+  'alphabet-hunt': '#FFE7D6',
 };
+
+function GameBody() {
+  const { game } = useStore().gameState;
+  switch (game.id) {
+    case 'color-hunt':
+    case 'photo-bingo':
+      return <PhotoGrid />;
+    case 'most-likely':
+      return <Vote />;
+    case 'caption-it':
+      return <Caption />;
+    case 'same-shot':
+      return <SameShot />;
+    case 'whose-photo':
+      return <WhosePhoto />;
+    case 'know-me':
+      return <KnowMe />;
+    case 'two-truths':
+      return <TwoTruths />;
+    case 'hum-it':
+      return <HumIt />;
+  }
+}
+
+/** This week's game: Secret Mission or Alphabet Hunt. */
+export function WeeklyCard() {
+  const { weekly } = useStore();
+  const { game } = weekly;
+  return (
+    <Card tint={TINT[game.id]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Text style={[type.heading, { flex: 1 }]}>{game.name}</Text>
+        <Chip label={shortRange(game.weekStart, game.weekEnd)} color={colors.card} />
+      </View>
+      {game.id === 'secret-mission' ? <SecretMission /> : <AlphabetHunt />}
+    </Card>
+  );
+}
 
 export function GameCard() {
   const { gameState, members, me } = useStore();
@@ -26,10 +80,10 @@ export function GameCard() {
   return (
     <Card tint={TINT[game.id]}>
       <Text style={type.heading}>{game.name}</Text>
-      {game.id === 'color-hunt' || game.id === 'photo-bingo' ? <PhotoGrid /> : game.id === 'most-likely' ? <Vote /> : <Caption />}
+      <GameBody />
       {others.length > 0 && (
         <Text style={[type.small, { marginTop: 10 }]}>
-          {game.id === 'color-hunt' || game.id === 'photo-bingo'
+          {isGridGame(game.id)
             ? others.slice(0, 2).map((m) => `${m.name} has ${gameState.progress[m.id]}/9`).join('. ') + '.'
             : `${others.length} of ${members.length - 1} friends played.`}
         </Text>
@@ -72,7 +126,7 @@ function PhotoGrid() {
             accessibilityLabel={bingo ? bingo[i] : `Square ${i + 1}`}
           >
             {uri ? (
-              <Image source={{ uri }} style={styles.cellImg} />
+              <Image source={uri} style={styles.cellImg} />
             ) : bingo ? (
               <Text style={styles.prompt}>{bingo[i]}</Text>
             ) : (
@@ -135,8 +189,11 @@ function Vote() {
 }
 
 function Caption() {
-  const { gameState, members, me, playValue, busy } = useStore();
-  const { myValue, results, captionPhoto } = gameState;
+  const { gameState, members, me, playValue, playEntry, busy } = useStore();
+  const { myValue, results, captionPhoto, entries } = gameState;
+  const votes = entries.filter((e) => e.gameId === 'caption-it:vote' && e.value);
+  const myVote = votes.find((v) => v.memberId === me.id)?.value ?? null;
+  const count = (id: string) => votes.filter((v) => v.value === id).length;
   const [draft, setDraft] = useState('');
   const byId = (id: string): Member => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
 
@@ -156,15 +213,29 @@ function Caption() {
         </>
       ) : (
         <View style={{ gap: 10, marginTop: 12 }}>
-          {results.map((r) => (
-            <View key={r.memberId} style={styles.tallyRow}>
-              <Avatar member={byId(r.memberId)} size={30} />
-              <View style={{ flex: 1 }}>
-                <Text style={type.bodyStrong}>{r.memberId === me.id ? 'You' : byId(r.memberId).name}</Text>
-                <Text style={type.body}>{r.value}</Text>
-              </View>
-            </View>
-          ))}
+          <Text style={type.small}>{myVote ? 'Votes so far' : 'Tap the best caption to vote for it.'}</Text>
+          {[...results]
+            .sort((a, b) => (myVote ? count(b.memberId) - count(a.memberId) : 0))
+            .map((r) => {
+              const own = r.memberId === me.id;
+              return (
+                <Pressable
+                  key={r.memberId}
+                  disabled={own || busy}
+                  onPress={() => playEntry({ gameId: 'caption-it:vote', value: r.memberId })}
+                  style={[styles.captionRow, myVote === r.memberId && { borderColor: colors.violet, borderWidth: 3 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={own ? 'Your caption' : `Vote for ${byId(r.memberId).name}'s caption`}
+                >
+                  <Avatar member={byId(r.memberId)} size={30} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={type.bodyStrong}>{own ? 'You' : byId(r.memberId).name}</Text>
+                    <Text style={type.body}>{r.value}</Text>
+                  </View>
+                  {myVote && <Text style={type.bodyStrong}>{count(r.memberId)} ♥</Text>}
+                </Pressable>
+              );
+            })}
         </View>
       )}
     </>
@@ -201,6 +272,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   tallyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  captionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.card,
+    padding: 10,
+  },
   captionPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 16, borderWidth: outline, borderColor: colors.ink, overflow: 'hidden' },
   input: {
     fontFamily: fonts.body,

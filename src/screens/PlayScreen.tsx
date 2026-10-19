@@ -1,42 +1,29 @@
-// Play: today's game and how everyone is doing, plus the full games library.
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+// Play: today's game and how everyone is doing, this week's game, pledges, and every game to try.
+import React, { useState } from 'react';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Chip, SectionTitle } from '../components/ui';
-import { LockIcon } from '../components/Icons';
 import { PledgesSection } from '../components/Pledges';
+import { GameCard, WeeklyCard } from '../components/GameCard';
+import { gameDescription } from '../components/games/shared';
+import { ToastBanner } from '../components/Chrome';
 import { useStore } from '../state/store';
+import { SampleStoreProvider } from '../state/sampleStore';
+import { hasPlayed } from '../state/gameDerive';
+import { GAME_LIBRARY, GameId, isGridGame, WeeklyGameId } from '../lib/daily';
 import { colors, fonts, outline, sticker, type } from '../theme';
 
-const LIBRARY = [
-  { id: 'color-hunt', name: 'Color Hunt', blurb: 'Fill a 3×3 grid with 9 photos of one colour.', live: true },
-  { id: 'photo-bingo', name: 'Photo Bingo', blurb: 'Snap a photo for every prompt on the card.', live: true },
-  { id: 'most-likely', name: 'Most Likely To', blurb: 'Vote on who in the group fits today’s prompt.', live: true },
-  { id: 'caption-it', name: 'Caption It', blurb: 'One group photo, everyone writes a caption.', live: true },
-  { id: 'same-shot', name: 'Same Shot', blurb: 'Everyone photographs the same thing at the same time.', live: false },
-  { id: 'whose-photo', name: 'Whose Photo?', blurb: 'Guess whose zoomed-in photo this is.', live: false },
-  { id: 'know-me', name: 'How Well Do You Know Me', blurb: 'A quiz built from a friend’s past answers.', live: false },
-  { id: 'two-truths', name: 'Two Truths and a Lie', blurb: 'Spot the lie in a friend’s week.', live: false },
-  { id: 'hum-it', name: 'Hum It', blurb: 'Hum a song in a voice note; others guess.', live: false },
-  { id: 'secret-mission', name: 'Secret Mission', blurb: 'A secret task on a secret target, revealed Sunday. Weekly.', live: false },
-  { id: 'alphabet-hunt', name: 'Alphabet Hunt', blurb: 'Photograph A to Z over the week. Weekly.', live: false },
-];
+const TILE_TINTS = ['#FFE7D6', '#E4DEFF', '#D6F7E8', '#FFE0EE', '#DDF3FF', '#FFF6D6'];
 
-const TILE_TINTS = ['#FFE7D6', '#E4DEFF', '#D6F7E8', '#FFE0EE'];
+type PracticeGame = { id: GameId | WeeklyGameId; name: string; weekly: boolean };
 
 export function PlayScreen({ onPlay }: { onPlay: () => void }) {
   const { members, me, gameState } = useStore();
   const { game, progress } = gameState;
-  const grid = game.id === 'color-hunt' || game.id === 'photo-bingo';
+  const grid = isGridGame(game.id);
+  const [practice, setPractice] = useState<PracticeGame | null>(null);
   const rows = members.map((m) => ({ m, n: progress[m.id] ?? 0 })).sort((a, b) => b.n - a.n);
-  const myDone = grid ? (progress[me.id] ?? 0) >= 9 : (progress[me.id] ?? 0) > 0;
-  const description =
-    game.id === 'color-hunt'
-      ? `Today’s colour is ${game.colorName}. Find 9 things in it.`
-      : game.id === 'photo-bingo'
-        ? 'Snap a photo for all 9 prompts on today’s card.'
-        : game.id === 'most-likely'
-          ? game.prompt
-          : 'Write the best caption for one photo from the group.';
+  const myDone = hasPlayed(game, progress, me.id);
 
   return (
     <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -45,7 +32,9 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
       <View style={[styles.today, sticker(5)]}>
         <Text style={type.small}>Game of the day, picked at 8 am</Text>
         <Text style={type.title}>{game.name}</Text>
-        <Text style={[type.body, { marginTop: 2 }]}>{description} Everyone plays before midnight.</Text>
+        <Text style={[type.body, { marginTop: 2 }]}>
+          {gameDescription(game)} Everyone plays before midnight.
+        </Text>
         <View style={{ gap: 8, marginTop: 14 }}>
           {rows.map(({ m, n }) => (
             <View key={m.id} style={styles.progressRow}>
@@ -53,7 +42,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
               {grid ? (
                 <>
                   <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${(n / 9) * 100}%`, backgroundColor: m.color }]} />
+                    <View style={[styles.fill, { width: `${(Math.min(n, 9) / 9) * 100}%`, backgroundColor: m.color }]} />
                   </View>
                   <Text style={styles.progressText}>{n}/9</Text>
                 </>
@@ -70,30 +59,65 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
       </View>
 
       <View style={{ marginTop: 28 }}>
+        <SectionTitle title="This week" />
+        <WeeklyCard />
+      </View>
+
+      <View style={{ marginTop: 28 }}>
         <SectionTitle title="Pledges" />
         <PledgesSection />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="All games" action={<Chip label="4 live, 7 coming" color={colors.card} />} />
-        <Text style={[type.small, { marginBottom: 12 }]}>One game is picked each day. The same game never comes back within 4 days.</Text>
+        <SectionTitle title="All games" action={<Chip label={`${GAME_LIBRARY.length} games`} color={colors.card} />} />
+        <Text style={[type.small, { marginBottom: 12 }]}>
+          One game is picked each day, and a game never repeats within a week. Secret Mission and Alphabet Hunt take turns as the weekly game. Tap
+          “Try it” for a practice round with a pretend group.
+        </Text>
         <View style={styles.library}>
-          {LIBRARY.map((g, i) => (
-            <View key={g.id} style={[styles.gameTile, g.live ? { backgroundColor: TILE_TINTS[i % TILE_TINTS.length] } : styles.gameLocked]}>
-              <Text style={[styles.gameName, !g.live && { color: colors.inkSoft }]}>{g.name}</Text>
-              <Text style={[styles.gameBlurb, !g.live && { color: colors.inkSoft }]}>{g.blurb}</Text>
-              {!g.live && (
-                <View style={styles.lockRow}>
-                  <LockIcon size={14} />
-                  <Text style={styles.lockText}>Joins in V2</Text>
-                </View>
-              )}
+          {GAME_LIBRARY.map((g, i) => (
+            <View key={g.id} style={[styles.gameTile, { backgroundColor: TILE_TINTS[i % TILE_TINTS.length] }]}>
+              <Text style={styles.gameName}>{g.name}</Text>
+              <Text style={styles.gameBlurb}>{g.blurb}</Text>
+              {(g.weekly || g.history) && <Text style={styles.note}>{g.weekly ? 'Weekly' : 'Joins once the group is 2 weeks old'}</Text>}
+              <Button label="Try it" small variant="secondary" onPress={() => setPractice(g)} style={{ alignSelf: 'flex-start', marginTop: 'auto' }} />
             </View>
           ))}
         </View>
       </View>
+
+      <Modal visible={!!practice} animationType="slide" onRequestClose={() => setPractice(null)}>
+        {practice && <PracticeRound game={practice} onClose={() => setPractice(null)} />}
+      </Modal>
     </ScrollView>
   );
+}
+
+/** A practice round: the game with a pretend group. Nothing is saved and no points are given. */
+function PracticeRound({ game, onClose }: { game: PracticeGame; onClose: () => void }) {
+  return (
+    <SampleStoreProvider practice={game.weekly ? { weekly: game.id as WeeklyGameId } : { game: game.id as GameId }}>
+      <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
+        <View style={styles.modalHead}>
+          <View style={{ flex: 1 }}>
+            <Text style={type.small}>Practice round</Text>
+            <Text style={type.title}>{game.name}</Text>
+          </View>
+          <Button label="Done" small onPress={onClose} />
+        </View>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }} keyboardShouldPersistTaps="handled">
+          <Text style={type.small}>You’re playing with a pretend group. Nothing is shared and no points are given.</Text>
+          {game.weekly ? <WeeklyCard /> : <GameCard />}
+        </ScrollView>
+        <PracticeToast />
+      </SafeAreaView>
+    </SampleStoreProvider>
+  );
+}
+
+function PracticeToast() {
+  const { toast } = useStore();
+  return <ToastBanner toast={toast} />;
 }
 
 const styles = StyleSheet.create({
@@ -104,10 +128,10 @@ const styles = StyleSheet.create({
   fill: { height: '100%' },
   progressText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink, width: 30, textAlign: 'right' },
   library: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  gameTile: { width: '48%', flexGrow: 1, minHeight: 120, borderRadius: 18, borderWidth: outline, borderColor: colors.ink, padding: 12, gap: 4 },
-  gameLocked: { backgroundColor: colors.paper, borderStyle: 'dashed' },
+  gameTile: { width: '48%', minHeight: 150, borderRadius: 18, borderWidth: outline, borderColor: colors.ink, padding: 12, gap: 6 },
   gameName: { fontFamily: fonts.display, fontSize: 17, lineHeight: 20, color: colors.ink },
   gameBlurb: { fontFamily: fonts.body, fontSize: 13, lineHeight: 17, color: colors.ink },
-  lockRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 'auto' },
-  lockText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.inkSoft },
+  note: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.inkSoft },
+  modal: { flex: 1, backgroundColor: colors.paper, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  modalHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
 });

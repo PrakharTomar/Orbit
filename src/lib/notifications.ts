@@ -4,7 +4,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { dayIST, istMoment } from './dates';
-import { gameOfTheDay } from './daily';
+import { gameOfTheDay, SAME_SHOT_OPENS } from './daily';
 
 export type ReminderLike = { title: string; dueDate: string; repeat: 'once' | 'daily' | 'weekly'; time: string };
 
@@ -42,6 +42,7 @@ type Planned = { at: Date; title: string; body: string };
 export async function scheduleWeek(opts: {
   groupId: string;
   groupName: string;
+  groupStart?: string;
   postedToday: boolean;
   reminders: ReminderLike[];
 }) {
@@ -51,8 +52,11 @@ export async function scheduleWeek(opts: {
 
   for (let offset = 0; offset < 7; offset++) {
     const day = dayIST(offset);
-    const game = gameOfTheDay(opts.groupId, day);
+    const game = gameOfTheDay(opts.groupId, day, opts.groupStart);
     planned.push({ at: istMoment(day, '08:00'), title: `Game of the day: ${game.name}`, body: `${opts.groupName} plays before midnight.` });
+    if (game.id === 'same-shot') {
+      planned.push({ at: istMoment(day, SAME_SHOT_OPENS), title: 'Same Shot is open', body: `${game.prompt}. Everyone shoots it now.` });
+    }
     planned.push({ at: istMoment(day, '20:00'), title: 'Daily question is up', body: 'Answer it to see what everyone said.' });
     if (!(offset === 0 && opts.postedToday)) {
       planned.push({ at: istMoment(day, '21:30'), title: 'Your tile is still empty', body: 'Post today’s photo to keep your streak.' });

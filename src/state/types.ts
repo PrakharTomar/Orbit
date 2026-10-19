@@ -1,7 +1,7 @@
 // What every screen can read and do. Two versions implement it:
 // sampleStore (the demo group, used in the web preview) and liveStore (real data from Supabase).
 import { ImageSourcePropType } from 'react-native';
-import { TodayGame } from '../lib/daily';
+import { TodayGame, WeeklyGame } from '../lib/daily';
 
 export type Member = {
   id: string;
@@ -75,15 +75,59 @@ export type Reminder = {
   setBy: string;
 };
 
-export type GroupInfo = { id: string; name: string; inviteCode: string };
+export type GroupInfo = { id: string; name: string; inviteCode: string; startDay?: string };
+
+/** One row of a game: a photo, a text answer, a voice note, a vote or a guess. */
+export type GameEntry = {
+  memberId: string;
+  gameId: string; // e.g. "same-shot", "same-shot:vote", "hum-it:guess:<memberId>"
+  cell: number;
+  value: string | null;
+  photo: ImageSourcePropType | null; // a signed link in the app, a bundled picture in practice rounds
+  audioUrl: string | null;
+  day: string;
+};
+
+/** A photo from earlier in the week, for Whose Photo?. */
+export type PastPhoto = { id: string; ownerId: string; photo: ImageSourcePropType; day: string };
+
+/** How Well Do You Know Me: questions about one featured member, built from their past answers. */
+export type Quiz = {
+  featuredId: string;
+  questions: { day: string; question: string; options: { memberId: string; body: string }[] }[];
+};
+
+export type Mission = { targetId: string; task: string };
+export type MissionReveal = { memberId: string; targetId: string; task: string; weekStart: string };
 
 export type GameState = {
   game: TodayGame;
-  myCells: (string | null)[]; // photo grid games: my 9 squares
+  myCells: (ImageSourcePropType | null)[]; // photo grid games: my 9 squares
   myValue: string | null; // vote or caption games: my entry
   progress: Record<string, number>; // member id -> squares filled (grid) or 1 if played
   results: { memberId: string; value: string }[]; // vote or caption entries, shown after you play
   captionPhoto?: ImageSourcePropType; // the photo for Caption It
+  entries: GameEntry[]; // today's rows for this game, everyone's
+  pastPhotos: PastPhoto[]; // Whose Photo?
+  quiz: Quiz | null; // How Well Do You Know Me
+};
+
+export type WeeklyState = {
+  game: WeeklyGame;
+  entries: GameEntry[]; // this week's rows, everyone's
+  mission: Mission | null; // Secret Mission: yours
+  reveal: MissionReveal[]; // Secret Mission: everyone's, for this week on Sunday or last week otherwise
+};
+
+export type PlayInput = {
+  gameId: string;
+  cell?: number;
+  value?: string;
+  rows?: { cell: number; value: string }[]; // several text cells at once
+  photoUri?: string;
+  audio?: { uri: string; ms: number };
+  secret?: string; // kept private until friends guess
+  toast?: string; // shown on success, e.g. "+10  Same Shot posted!"
 };
 
 export type Toast = { key: number; text: string; kind: 'points' | 'error' } | null;
@@ -118,6 +162,11 @@ export type Store = {
   gameState: GameState;
   fillCell: (index: number, uri: string) => Promise<void>;
   playValue: (value: string) => Promise<void>;
+  weekly: WeeklyState;
+  playEntry: (input: PlayInput) => Promise<boolean>; // true when saved
+  revealed: Record<string, string | null>; // "<game>|<author>|<day>" -> secret, once you may see it
+  revealSecret: (gameId: 'two-truths' | 'hum-it', authorId: string) => Promise<void>;
+  practice: boolean; // true inside a practice round
 
   question: string;
   answer: string | null;

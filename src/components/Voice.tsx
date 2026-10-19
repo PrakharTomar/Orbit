@@ -70,7 +70,7 @@ function NoteRow({ note }: { note: VoiceNote }) {
 
 /** Today's voice diary: record yours, then hear the group's. */
 export function VoiceDiaryCard() {
-  const { voiceSupported, voiceNotes, today, me } = useStore();
+  const { voiceSupported, voiceNotes, today, me, postVoice } = useStore();
   const todays = voiceNotes.filter((n) => n.day === today);
   const mine = todays.find((n) => n.memberId === me.id);
   const others = todays.filter((n) => n.memberId !== me.id);
@@ -89,7 +89,7 @@ export function VoiceDiaryCard() {
           </Pressable>
         </View>
       ) : (
-        <Recorder onDone={() => setRerecord(false)} onCancel={mine ? () => setRerecord(false) : undefined} />
+        <Recorder onSend={async (uri, ms) => { await postVoice(uri, ms); setRerecord(false); }} onCancel={mine ? () => setRerecord(false) : undefined} />
       )}
       {others.length > 0 && (
         <View style={{ marginTop: 14, gap: 10 }}>
@@ -103,8 +103,25 @@ export function VoiceDiaryCard() {
   );
 }
 
-function Recorder({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) {
-  const { postVoice, busy } = useStore();
+/** Records a voice note, lets you listen back, then hands it to onSend. Used by the voice diary and Hum It. */
+export function Recorder({
+  onSend,
+  onCancel,
+  maxMs = MAX_VOICE_MS,
+  intro = 'Tap the button and talk for up to a minute.',
+  sendLabel = 'Send to group',
+  canSend = true,
+  children,
+}: {
+  onSend: (uri: string, ms: number) => Promise<void>;
+  onCancel?: () => void;
+  maxMs?: number;
+  intro?: string;
+  sendLabel?: string;
+  canSend?: boolean; // e.g. Hum It waits for the song name
+  children?: React.ReactNode; // extra fields shown while reviewing
+}) {
+  const { busy } = useStore();
   const recorder = useAudioRecorder(VOICE_RECORDING);
   const state = useAudioRecorderState(recorder);
   const [review, setReview] = useState<{ uri: string; ms: number } | null>(null);
@@ -139,7 +156,7 @@ function Recorder({ onDone, onCancel }: { onDone: () => void; onCancel?: () => v
 
   // Stop automatically at one minute.
   useEffect(() => {
-    if (state.isRecording && state.durationMillis >= MAX_VOICE_MS) stop();
+    if (state.isRecording && state.durationMillis >= maxMs) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.isRecording, state.durationMillis]);
 
@@ -150,16 +167,16 @@ function Recorder({ onDone, onCancel }: { onDone: () => void; onCancel?: () => v
           <PlayButton playKey="preview" url={review.uri} label="your recording" />
           <Text style={[type.body, { flex: 1 }]}>Your note, {formatDuration(review.ms)}</Text>
         </View>
+        {children}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button
-            label={busy ? 'Sending…' : 'Send to group'}
+            label={busy ? 'Sending…' : sendLabel}
             small
-            disabled={busy}
+            disabled={busy || !canSend}
             onPress={async () => {
               stopPlayback();
-              await postVoice(review.uri, review.ms);
+              await onSend(review.uri, review.ms);
               setReview(null);
-              onDone();
             }}
           />
           <Button label="Record again" small variant="secondary" onPress={() => setReview(null)} />
@@ -169,10 +186,10 @@ function Recorder({ onDone, onCancel }: { onDone: () => void; onCancel?: () => v
   }
 
   const recording = state.isRecording;
-  const left = Math.max(0, MAX_VOICE_MS - state.durationMillis);
+  const left = Math.max(0, maxMs - state.durationMillis);
   return (
     <View style={{ marginTop: 10, gap: 10 }}>
-      <Text style={type.body}>{recording ? 'Recording… tap to stop.' : 'Tap the button and talk for up to a minute.'}</Text>
+      <Text style={type.body}>{recording ? 'Recording… tap to stop.' : intro}</Text>
       <View style={styles.recordRow}>
         <Pressable
           onPress={recording ? stop : start}

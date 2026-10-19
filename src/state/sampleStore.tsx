@@ -11,15 +11,15 @@ import {
   ME,
   SAMPLE_GROUP,
   sampleAnswers,
-  sampleCaptions,
-  sampleProgress,
-  sampleVotes,
   yesterdayCollage,
 } from '../data/sample';
-import { dayNumber, todayIST } from '../lib/dates';
-import { gameOfTheDay, questionOfTheDay } from '../lib/daily';
-import { FreeTime, Member, Message, Plan, Pledge, Reminder, Rsvp, Status, Store, Toast } from './types';
+import { sampleEntries, sampleMission, samplePastPhotos, sampleQuiz, sampleReveal, sampleSecrets } from '../data/sampleGames';
+import { dayNumber, todayIST, weekdayIndex } from '../lib/dates';
+import { addDays, gameOfTheDay, GameId, questionOfTheDay, weeklyGame, WeeklyGameId } from '../lib/daily';
+import { Platform } from 'react-native';
+import { FreeTime, GameEntry, Member, Message, Plan, Pledge, PlayInput, Reminder, Rsvp, Status, Store, Toast } from './types';
 import { StoreContext } from './context';
+import { deriveGame } from './gameDerive';
 
 function timeNow() {
   const d = new Date();
@@ -27,12 +27,28 @@ function timeNow() {
   return `${h % 12 || 12}:${d.getMinutes().toString().padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }
 
-export function SampleStoreProvider({ children }: { children: React.ReactNode }) {
+/**
+ * practice: a practice round of one game, opened from the games library. It starts signed in,
+ * nothing leaves the phone and no points are given.
+ */
+export function SampleStoreProvider({
+  children,
+  practice,
+}: {
+  children: React.ReactNode;
+  practice?: { game?: GameId; weekly?: WeeklyGameId };
+}) {
   const today = todayIST();
-  const [status, setStatus] = useState<Status>('signedOut');
+  const isPractice = !!practice;
+  const [status, setStatus] = useState<Status>(isPractice ? 'ready' : 'signedOut');
   const [members, setMembers] = useState<Member[]>(initialMembers);
-  const [cells, setCells] = useState<(string | null)[]>(Array(9).fill(null));
-  const [myValue, setMyValue] = useState<string | null>(null);
+  const game = useMemo(() => gameOfTheDay(SAMPLE_GROUP.id, today, undefined, practice?.game), [today, practice?.game]);
+  const week = useMemo(() => weeklyGame(today, practice?.weekly), [today, practice?.weekly]);
+  const seeds = useMemo(() => sampleEntries(today, week.weekStart), [today, week.weekStart]);
+  const [entries, setEntries] = useState<GameEntry[]>(seeds.today);
+  const [weekEntries, setWeekEntries] = useState<GameEntry[]>(seeds.week);
+  const [secrets, setSecrets] = useState<Record<string, string>>(sampleSecrets);
+  const [revealed, setRevealed] = useState<Record<string, string | null>>({});
   const [answer, setAnswer] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [plans, setPlans] = useState<Plan[]>(() => initialPlans(Date.now()));
@@ -42,13 +58,49 @@ export function SampleStoreProvider({ children }: { children: React.ReactNode })
   const [toast, setToast] = useState<Toast>(null);
   const key = useRef(0);
 
-  const game = useMemo(() => gameOfTheDay(SAMPLE_GROUP.id, today), [today]);
+  const celebrate = useCallback(
+    (points: number, text: string) => {
+      key.current += 1;
+      if (isPractice) {
+        setToast({ key: key.current, text: 'Nice! Practice rounds don’t give points.', kind: 'points' });
+        return;
+      }
+      setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, points: m.points + points, total: m.total + points } : m)));
+      setToast({ key: key.current, text: `+${points}  ${text}`, kind: 'points' });
+    },
+    [isPractice]
+  );
 
-  const celebrate = useCallback((points: number, text: string) => {
-    setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, points: m.points + points, total: m.total + points } : m)));
-    key.current += 1;
-    setToast({ key: key.current, text: `+${points}  ${text}`, kind: 'points' });
-  }, []);
+  const playEntry = useCallback(
+    async (input: PlayInput) => {
+      const made: GameEntry[] = input.rows
+        ? input.rows.map((r) => ({ memberId: ME, gameId: input.gameId, cell: r.cell, value: r.value, photo: null, audioUrl: null, day: today }))
+        : [
+            {
+              memberId: ME,
+              gameId: input.gameId,
+              cell: input.cell ?? 0,
+              value: input.audio ? input.audio.uri : input.value ?? null,
+              photo: input.photoUri ? { uri: input.photoUri } : null,
+              audioUrl: input.audio?.uri ?? null,
+              day: today,
+            },
+          ];
+      const merge = (list: GameEntry[]) => [
+        ...list.filter((e) => !made.some((m) => m.memberId === e.memberId && m.gameId === e.gameId && m.cell === e.cell && m.day === e.day)),
+        ...made,
+      ];
+      if (input.gameId.startsWith(week.id)) setWeekEntries(merge);
+      else setEntries(merge);
+      if (input.secret) setSecrets((s) => ({ ...s, [`${input.gameId}|${ME}`]: input.secret! }));
+      if (input.toast) {
+        const m = input.toast.match(/^\+(\d+)\s+(.*)$/);
+        if (m) celebrate(Number(m[1]), m[2]);
+      }
+      return true;
+    },
+    [today, week.id, celebrate]
+  );
 
   const postPhoto = useCallback(
     async (uri: string) => {
@@ -61,32 +113,8 @@ export function SampleStoreProvider({ children }: { children: React.ReactNode })
     [members, celebrate]
   );
 
-  const fillCell = useCallback(
-    async (index: number, uri: string) => {
-      const next = [...cells];
-      next[index] = uri;
-      setCells(next);
-      if (next.every(Boolean) && !cells.every(Boolean)) celebrate(10, `${game.name} done!`);
-    },
-    [cells, celebrate, game.name]
-  );
-
-  const playValue = useCallback(
-    async (value: string) => {
-      const first = myValue === null;
-      setMyValue(value);
-      if (first) celebrate(10, game.id === 'most-likely' ? 'Vote in!' : 'Caption in!');
-    },
-    [myValue, celebrate, game.id]
-  );
-
   const store = useMemo<Store>(() => {
-    const myCellCount = cells.filter(Boolean).length;
-    const textGame = game.id === 'most-likely' || game.id === 'caption-it';
-    const otherResults = game.id === 'most-likely' ? sampleVotes : game.id === 'caption-it' ? sampleCaptions : [];
-    const progress: Record<string, number> = textGame
-      ? Object.fromEntries([...otherResults.map((r) => [r.memberId, 1]), [ME, myValue ? 1 : 0]])
-      : { ...sampleProgress, [ME]: myCellCount };
+    const { myCells, myValue, progress, results } = deriveGame(game, entries, ME);
 
     return {
       mode: 'sample',
@@ -110,14 +138,35 @@ export function SampleStoreProvider({ children }: { children: React.ReactNode })
       postPhoto,
       gameState: {
         game,
-        myCells: cells,
+        myCells,
         myValue,
         progress,
-        results: myValue ? [...otherResults, { memberId: ME, value: myValue }] : [],
+        results,
         captionPhoto: yesterdayCollage[dayNumber(today) % yesterdayCollage.length],
+        entries,
+        pastPhotos: samplePastPhotos(),
+        quiz: sampleQuiz(),
       },
-      fillCell,
-      playValue,
+      fillCell: async (index, uri) => {
+        const had = myCells[index];
+        const before = myCells.filter(Boolean).length;
+        await playEntry({ gameId: game.id, cell: index, photoUri: uri, toast: before === 8 && !had ? `+10  ${game.name} done!` : undefined });
+      },
+      playValue: async (value) => {
+        await playEntry({ gameId: game.id, value, toast: myValue ? undefined : game.id === 'most-likely' ? '+10  Vote in!' : '+10  Caption in!' });
+      },
+      weekly: {
+        game: week,
+        entries: weekEntries,
+        mission: sampleMission,
+        reveal: sampleReveal(weekdayIndex(today) === 0 ? week.weekStart : addDays(week.weekStart, -7)),
+      },
+      playEntry,
+      revealed,
+      revealSecret: async (gameId, authorId) => {
+        setRevealed((r) => ({ ...r, [`${gameId}|${authorId}|${today}`]: secrets[`${gameId}|${authorId}`] ?? null }));
+      },
+      practice: isPractice,
       question: questionOfTheDay(SAMPLE_GROUP.id, today),
       answer,
       answers: answer === null ? [] : [{ memberId: ME, text: answer }, ...sampleAnswers],
@@ -125,7 +174,7 @@ export function SampleStoreProvider({ children }: { children: React.ReactNode })
         setAnswer(text);
         celebrate(5, 'Answer in. Here’s what everyone said.');
       },
-      voiceSupported: false,
+      voiceSupported: isPractice && Platform.OS !== 'web',
       voiceNotes: [],
       postVoice: async () => {},
       messages,
@@ -173,7 +222,7 @@ export function SampleStoreProvider({ children }: { children: React.ReactNode })
         );
       },
     };
-  }, [status, toast, today, members, postPhoto, game, cells, myValue, fillCell, playValue, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
+  }, [status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

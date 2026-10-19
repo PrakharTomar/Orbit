@@ -4,6 +4,8 @@ import { Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import { OrbitRing } from '../components/OrbitRing';
 import { Collage } from '../components/Collage';
 import { GameCard } from '../components/GameCard';
+import { isGridGame } from '../lib/daily';
+import { hasPlayed } from '../state/gameDerive';
 import { EpisodeCard, isSunday, VoiceDiaryCard } from '../components/Voice';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { CameraIcon } from '../components/Icons';
@@ -97,9 +99,9 @@ export function TodayScreen() {
 
 function GameChip() {
   const { gameState, me } = useStore();
-  const grid = gameState.game.id === 'color-hunt' || gameState.game.id === 'photo-bingo';
-  if (grid) return <Chip label={`${gameState.myCells.filter(Boolean).length}/9`} color={colors.sun} />;
-  return <Chip label={gameState.progress[me.id] ? 'Played' : 'Not played'} color={gameState.progress[me.id] ? colors.mint : colors.card} />;
+  if (isGridGame(gameState.game.id)) return <Chip label={`${gameState.myCells.filter(Boolean).length}/9`} color={colors.sun} />;
+  const played = hasPlayed(gameState.game, gameState.progress, me.id);
+  return <Chip label={played ? 'Played' : 'Not played'} color={played ? colors.mint : colors.card} />;
 }
 
 function PhotoTile({ member, isMe, locked }: { member: Member; isMe: boolean; locked: boolean }) {
