@@ -32,7 +32,12 @@ export function SunIcon({ size = 26, color = colors.ink, fill = 'none' }: Props)
 export function ChatIcon({ size = 26, color = colors.ink, fill = 'none' }: Props) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9l-5 4v-4H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z" stroke={color} fill={fill} {...stroke} />
+      <Path
+        d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9l-5 4v-4H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"
+        stroke={color}
+        fill={fill}
+        {...stroke}
+      />
     </Svg>
   );
 }
@@ -105,7 +110,13 @@ export function LockIcon({ size = 16, color = colors.inkSoft }: Props) {
 export function FlameIcon({ size = 18, color = colors.orange }: Props) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M12 22c4 0 7-2.8 7-6.8 0-4.2-3.3-6.4-4.4-10.7-2.5 1.6-3.4 4-3.6 5.9-1-1-1.6-2.3-1.8-3.6C7 8.6 5 11.7 5 15.2 5 19.2 8 22 12 22z" fill={color} stroke={colors.ink} strokeWidth={1.8} strokeLinejoin="round" />
+      <Path
+        d="M12 22c4 0 7-2.8 7-6.8 0-4.2-3.3-6.4-4.4-10.7-2.5 1.6-3.4 4-3.6 5.9-1-1-1.6-2.3-1.8-3.6C7 8.6 5 11.7 5 15.2 5 19.2 8 22 12 22z"
+        fill={color}
+        stroke={colors.ink}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
@@ -113,7 +124,12 @@ export function FlameIcon({ size = 18, color = colors.orange }: Props) {
 export function CameraIcon({ size = 22, color = colors.ink }: Props) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M4 7.5h3l1.8-2.5h6.4L17 7.5h3a1.5 1.5 0 0 1 1.5 1.5v9.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5z" stroke={color} fill="none" {...stroke} />
+      <Path
+        d="M4 7.5h3l1.8-2.5h6.4L17 7.5h3a1.5 1.5 0 0 1 1.5 1.5v9.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5z"
+        stroke={color}
+        fill="none"
+        {...stroke}
+      />
       <Circle cx={12} cy={13.5} r={3.6} stroke={color} fill="none" {...stroke} />
     </Svg>
   );

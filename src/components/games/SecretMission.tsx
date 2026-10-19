@@ -75,7 +75,13 @@ export function SecretMission() {
                 {mySpot ? (mySpot === hunter ? 'You caught them!' : `You guessed ${nameOf(mySpot)}.`) : ''}
               </Text>
             ) : (
-              <MemberPicker members={others} verb="Suspect" disabled={busy} selected={mySpot} onPick={(id) => playEntry({ gameId: 'secret-mission:spot', value: id })} />
+              <MemberPicker
+                members={others}
+                verb="Suspect"
+                disabled={busy}
+                selected={mySpot}
+                onPick={(id) => playEntry({ gameId: 'secret-mission:spot', value: id })}
+              />
             )}
           </View>
         </>

@@ -10,7 +10,7 @@ import { dayIST, dayName, weekdayShort } from '../lib/dates';
 import { timeWords } from '../lib/notifications';
 import { useStore } from '../state/store';
 import { NewPlan, Plan, planStatus, Rsvp, UNKNOWN_MEMBER } from '../state/types';
-import { colors, fonts, outline, sticker, type } from '../theme';
+import { colors, fonts, onBright, outline, sticker, textOn, type } from '../theme';
 
 const FUSE = 48 * 60 * 60 * 1000;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -236,7 +236,7 @@ function ActivePlan({ plan, now }: { plan: Plan; now: number }) {
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
             >
-              <Text style={[styles.segText, on && { fontFamily: fonts.display }]}>{RSVP_LABEL[v]}</Text>
+              <Text style={[styles.segText, on && { fontFamily: fonts.display, color: textOn(RSVP_COLOR[v]) }]}>{RSVP_LABEL[v]}</Text>
             </Pressable>
           );
         })}
@@ -299,7 +299,9 @@ function ProposeForm({
             accessibilityRole="button"
             accessibilityState={{ selected: day === d }}
           >
-            <Text style={styles.pickText}>{dayName(d) === 'Today' || dayName(d) === 'Tomorrow' ? dayName(d) : weekdayShort(d)}</Text>
+            <Text style={[styles.pickText, day === d && { color: onBright }]}>
+              {dayName(d) === 'Today' || dayName(d) === 'Tomorrow' ? dayName(d) : weekdayShort(d)}
+            </Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -312,7 +314,7 @@ function ProposeForm({
             accessibilityRole="button"
             accessibilityState={{ selected: time === t }}
           >
-            <Text style={styles.pickText}>{label}</Text>
+            <Text style={[styles.pickText, time === t && { color: onBright }]}>{label}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -361,7 +363,7 @@ const styles = StyleSheet.create({
   fuseTrack: { height: 14, borderRadius: 7, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card, overflow: 'hidden' },
   fuseFill: { height: '100%', backgroundColor: colors.orange },
   lockedBanner: { marginTop: 14, backgroundColor: colors.mint, borderRadius: 14, borderWidth: 2, borderColor: colors.ink, padding: 12 },
-  lockedText: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
+  lockedText: { fontFamily: fonts.display, fontSize: 18, color: onBright },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
   person: { alignItems: 'center', gap: 4 },
   segment: {

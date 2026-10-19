@@ -38,7 +38,13 @@ export function AlphabetHunt() {
         {LETTERS.map((L, i) => {
           const e = mine.get(i);
           return (
-            <Pressable key={L} onPress={() => onLetter(i)} style={[styles.tile, e && { borderStyle: 'solid' }]} accessibilityRole="button" accessibilityLabel={`Letter ${L}`}>
+            <Pressable
+              key={L}
+              onPress={() => onLetter(i)}
+              style={[styles.tile, e && { borderStyle: 'solid' }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Letter ${L}`}
+            >
               {e?.photo && <Image source={e.photo} style={StyleSheet.absoluteFill} />}
               <Text style={[styles.letter, e && styles.letterOnPhoto]}>{L}</Text>
             </Pressable>

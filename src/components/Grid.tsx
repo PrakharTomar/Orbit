@@ -20,7 +20,10 @@ export function Grid({
   const cell = width > 0 ? Math.floor((width - gap * (columns - 1)) / columns) : 0;
   const items = React.Children.toArray(children);
   return (
-    <View style={[{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: gap }, style]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View
+      style={[{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: gap }, style]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
       {cell > 0 &&
         items.map((child, i) => (
           <View key={i} style={{ width: cell, height: Math.round(cell * aspect) }}>

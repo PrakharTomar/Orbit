@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../state/store';
 import { PRICES, TITLES, UNKNOWN_MEMBER } from '../state/types';
 import { addDays, GAME_LIBRARY } from '../lib/daily';
-import { colors, fonts, type } from '../theme';
+import { colors, fonts, onBright, type } from '../theme';
 import { Button, Card, Chip } from './ui';
 
 const DAILY_GAMES = GAME_LIBRARY.filter((g) => !g.weekly);
@@ -58,8 +58,10 @@ export function ShopSection() {
                   accessibilityRole="button"
                   accessibilityLabel={owned ? (wearing ? `Take off ${t}` : `Wear ${t}`) : `Buy ${t} for ${PRICES.title} points`}
                 >
-                  <Text style={styles.choiceText}>{t}</Text>
-                  <Text style={styles.choiceNote}>{wearing ? 'Wearing' : owned ? 'Wear' : `${PRICES.title} pts`}</Text>
+                  <Text style={[styles.choiceText, wearing && { color: onBright }]}>{t}</Text>
+                  <Text style={[styles.choiceNote, wearing && { color: onBright }]}>
+                    {wearing ? 'Wearing' : owned ? 'Wear' : `${PRICES.title} pts`}
+                  </Text>
                 </Pressable>
               );
             })}

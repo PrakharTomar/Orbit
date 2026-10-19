@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useStore } from '../state/store';
 import { CheckIn, Plan, UNKNOWN_MEMBER } from '../state/types';
 import { pickPhoto } from '../lib/pickPhoto';
-import { colors, fonts, type } from '../theme';
+import { colors, fonts, onBright, type } from '../theme';
 import { Avatar, Button } from './ui';
 import { Grid } from './Grid';
 
@@ -40,7 +40,7 @@ function OnTheDay({ plan }: { plan: Plan }) {
           accessibilityRole="button"
           accessibilityState={{ selected: mine === 'on_way' }}
         >
-          <Text style={styles.toggleText}>🚇 On my way</Text>
+          <Text style={[styles.toggleText, mine === 'on_way' && { color: onBright }]}>🚇 On my way</Text>
         </Pressable>
         <Pressable
           disabled={busy}
@@ -49,7 +49,7 @@ function OnTheDay({ plan }: { plan: Plan }) {
           accessibilityRole="button"
           accessibilityState={{ selected: mine === 'arrived' }}
         >
-          <Text style={styles.toggleText}>📍 I’m here</Text>
+          <Text style={[styles.toggleText, mine === 'arrived' && { color: onBright }]}>📍 I’m here</Text>
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

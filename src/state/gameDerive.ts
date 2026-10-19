@@ -27,9 +27,7 @@ export function deriveGame(game: TodayGame, entries: GameEntry[], meId: string) 
   }
 
   // Answers to vote and caption games stay hidden until you've played.
-  const results = myValue
-    ? base.filter((e) => e.cell === 0 && e.value).map((e) => ({ memberId: e.memberId, value: e.value as string }))
-    : [];
+  const results = myValue ? base.filter((e) => e.cell === 0 && e.value).map((e) => ({ memberId: e.memberId, value: e.value as string })) : [];
 
   return { myCells, myValue, progress, results };
 }

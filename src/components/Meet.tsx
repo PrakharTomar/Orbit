@@ -7,7 +7,7 @@ import { Member } from '../state/types';
 import { LINES, LineId } from '../data/metro';
 import { fairestStations, isStation, linesOf, longestTripTo, mapsLink, routeSummary, searchStations } from '../lib/meet';
 import { Idea, weeklyIdeas } from '../data/ideas';
-import { colors, fonts, outline, type } from '../theme';
+import { colors, fonts, onBright, outline, type } from '../theme';
 import { Avatar, Button, Card } from './ui';
 
 const lineName = (id: LineId) => LINES.find((l) => l.id === id)?.name ?? id;
@@ -94,7 +94,15 @@ export function MyStations() {
       <StationPicker value={home} onChange={setHome} placeholder="Home station, e.g. Saket" />
       <Text style={type.bodyStrong}>Nearest to work or college</Text>
       <StationPicker value={work} onChange={setWork} placeholder="Work station, e.g. Cyber City" />
-      {changed && <Button label={busy ? 'Saving…' : 'Save stations'} small disabled={busy} onPress={() => setStations(home, work)} style={{ alignSelf: 'flex-start' }} />}
+      {changed && (
+        <Button
+          label={busy ? 'Saving…' : 'Save stations'}
+          small
+          disabled={busy}
+          onPress={() => setStations(home, work)}
+          style={{ alignSelf: 'flex-start' }}
+        />
+      )}
     </Card>
   );
 }
@@ -146,7 +154,7 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
             accessibilityRole="button"
             accessibilityState={{ selected: from === f }}
           >
-            <Text style={styles.segText}>{f === 'home' ? 'From home' : 'From work'}</Text>
+            <Text style={[styles.segText, from === f && { color: onBright }]}>{f === 'home' ? 'From home' : 'From work'}</Text>
           </Pressable>
         ))}
       </View>
@@ -183,7 +191,8 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
         </View>
         {missing.length > 0 && (
           <Text style={[type.small, { marginTop: 6 }]}>
-            {missing.map((m) => (m.id === me.id ? 'You' : m.name)).join(', ')} {missing.length === 1 ? 'hasn’t' : 'haven’t'} added a {from} station yet (Us tab).
+            {missing.map((m) => (m.id === me.id ? 'You' : m.name)).join(', ')} {missing.length === 1 ? 'hasn’t' : 'haven’t'} added a {from} station
+            yet (Us tab).
           </Text>
         )}
       </View>
@@ -270,7 +279,14 @@ const styles = StyleSheet.create({
   list: { backgroundColor: colors.card, borderWidth: 2, borderColor: colors.ink, borderRadius: 14, overflow: 'hidden' },
   option: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10 },
   link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
-  segment: { flexDirection: 'row', borderWidth: outline, borderColor: colors.ink, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.card },
+  segment: {
+    flexDirection: 'row',
+    borderWidth: outline,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+  },
   segBtn: { flex: 1, paddingVertical: 9, alignItems: 'center' },
   segDivider: { borderRightWidth: 2, borderRightColor: colors.ink },
   segText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },

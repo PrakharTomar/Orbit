@@ -93,7 +93,9 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
               </View>
             ) : (
               <Pressable onPress={() => setReporting(true)} accessibilityRole="button">
-                <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center', textDecorationLine: 'underline' }]}>Report this photo</Text>
+                <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center', textDecorationLine: 'underline' }]}>
+                  Report this photo
+                </Text>
               </Pressable>
             ))}
           {!isMe &&

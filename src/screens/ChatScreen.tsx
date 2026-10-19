@@ -23,7 +23,7 @@ import { ReportPanel } from '../components/Safety';
 import { tap } from '../lib/haptics';
 import { useStore } from '../state/store';
 import { Message, planStatus, ReplyRef, UNKNOWN_MEMBER } from '../state/types';
-import { colors, fonts, outline, type } from '../theme';
+import { colors, fonts, onBright, outline, type } from '../theme';
 
 export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
@@ -233,7 +233,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
           returnKeyType="send"
         />
         <Pressable onPress={send} style={styles.send} accessibilityRole="button" accessibilityLabel="Send message">
-          <SendIcon />
+          <SendIcon color={onBright} />
         </Pressable>
       </View>
     </KeyboardAvoidingView>

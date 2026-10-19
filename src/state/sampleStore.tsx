@@ -34,13 +34,7 @@ function timeNow() {
  * practice: a practice round of one game, opened from the games library. It starts signed in,
  * nothing leaves the phone and no points are given.
  */
-export function SampleStoreProvider({
-  children,
-  practice,
-}: {
-  children: React.ReactNode;
-  practice?: { game?: GameId; weekly?: WeeklyGameId };
-}) {
+export function SampleStoreProvider({ children, practice }: { children: React.ReactNode; practice?: { game?: GameId; weekly?: WeeklyGameId } }) {
   const today = todayIST();
   const isPractice = !!practice;
   const [status, setStatus] = useState<Status>(isPractice ? 'ready' : 'signedOut');
@@ -88,7 +82,7 @@ export function SampleStoreProvider({
               memberId: ME,
               gameId: input.gameId,
               cell: input.cell ?? 0,
-              value: input.audio ? input.audio.uri : input.value ?? null,
+              value: input.audio ? input.audio.uri : (input.value ?? null),
               photo: input.photoUri ? { uri: input.photoUri } : null,
               audioUrl: input.audio?.uri ?? null,
               day: today,
@@ -113,9 +107,7 @@ export function SampleStoreProvider({
   const postPhoto = useCallback(
     async (uri: string) => {
       const first = !members.find((m) => m.id === ME)?.photo;
-      setMembers((ms) =>
-        ms.map((m) => (m.id === ME ? { ...m, photo: { uri }, postedAt: timeNow(), streak: first ? m.streak + 1 : m.streak } : m))
-      );
+      setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, photo: { uri }, postedAt: timeNow(), streak: first ? m.streak + 1 : m.streak } : m)));
       if (first) celebrate(10, 'Photo posted. Streak saved!');
     },
     [members, celebrate]
@@ -197,9 +189,7 @@ export function SampleStoreProvider({
           setToast({ key: key.current, text: `You need ${PRICES[item]} points (you have ${me.total})`, kind: 'error' });
           return false;
         }
-        setMembers((ms) =>
-          ms.map((m) => (m.id === ME ? { ...m, total: m.total - PRICES[item], title: item === 'title' ? arg : m.title } : m))
-        );
+        setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, total: m.total - PRICES[item], title: item === 'title' ? arg : m.title } : m)));
         setShop((s) =>
           item === 'freeze'
             ? { ...s, freezes: s.freezes + 1 }
@@ -207,7 +197,11 @@ export function SampleStoreProvider({
               ? { ...s, titles: [...s.titles, arg!] }
               : { ...s, picks: { ...s.picks, [addDays(today, 1)]: { memberId: ME, gameId: arg! } } }
         );
-        setToast({ key: key.current, text: item === 'freeze' ? 'Streak freeze ready ❄️' : item === 'title' ? `You’re now “${arg}”` : 'Tomorrow’s game is yours to pick. Done!', kind: 'points' });
+        setToast({
+          key: key.current,
+          text: item === 'freeze' ? 'Streak freeze ready ❄️' : item === 'title' ? `You’re now “${arg}”` : 'Tomorrow’s game is yours to pick. Done!',
+          kind: 'points',
+        });
         return true;
       },
       setTitle: async (title) => setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, title } : m))),
@@ -226,10 +220,7 @@ export function SampleStoreProvider({
       proposePlan: async (p) => {
         const id = `p${Date.now()}`;
         const now = Date.now();
-        setPlans((ps) => [
-          { id, ...p, captainId: ME, fuseEndsAt: now + 48 * 3600 * 1000, createdAt: now, needed: 4, rsvps: { [ME]: 'in' } },
-          ...ps,
-        ]);
+        setPlans((ps) => [{ id, ...p, captainId: ME, fuseEndsAt: now + 48 * 3600 * 1000, createdAt: now, needed: 4, rsvps: { [ME]: 'in' } }, ...ps]);
         setMessages((ms) => [...ms, { id: `m${now}`, type: 'plan', planId: id, memberId: ME, time: timeNow() }]);
       },
       checkIn: async (planId, status) => {
@@ -244,7 +235,9 @@ export function SampleStoreProvider({
         );
       },
       addPlanPhoto: async (planId, uri) => {
-        setPlans((ps) => ps.map((p) => (p.id === planId ? { ...p, photos: [...(p.photos ?? []), { id: `ph${Date.now()}`, memberId: ME, photo: { uri } }] } : p)));
+        setPlans((ps) =>
+          ps.map((p) => (p.id === planId ? { ...p, photos: [...(p.photos ?? []), { id: `ph${Date.now()}`, memberId: ME, photo: { uri } }] } : p))
+        );
       },
       splitBill: async (planId, total, people, upiId) => {
         const everyone = [...new Set([ME, ...people])];
@@ -252,7 +245,10 @@ export function SampleStoreProvider({
         setPlans((ps) =>
           ps.map((p) =>
             p.id === planId
-              ? { ...p, split: { payerId: ME, total, upiId: upiId || null, shares: everyone.map((m) => ({ memberId: m, amount: each, paid: m === ME })) } }
+              ? {
+                  ...p,
+                  split: { payerId: ME, total, upiId: upiId || null, shares: everyone.map((m) => ({ memberId: m, amount: each, paid: m === ME })) },
+                }
               : p
           )
         );
@@ -262,7 +258,9 @@ export function SampleStoreProvider({
       markPaid: async (planId, memberId, paid) => {
         setPlans((ps) =>
           ps.map((p) =>
-            p.id === planId && p.split ? { ...p, split: { ...p.split, shares: p.split.shares.map((s) => (s.memberId === memberId ? { ...s, paid } : s)) } } : p
+            p.id === planId && p.split
+              ? { ...p, split: { ...p.split, shares: p.split.shares.map((s) => (s.memberId === memberId ? { ...s, paid } : s)) } }
+              : p
           )
         );
       },
@@ -315,7 +313,33 @@ export function SampleStoreProvider({
         );
       },
     };
-  }, [blocked, notifyPrefs, myUpi, shop, reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
+  }, [
+    blocked,
+    notifyPrefs,
+    myUpi,
+    shop,
+    reactions,
+    status,
+    toast,
+    today,
+    members,
+    postPhoto,
+    game,
+    week,
+    entries,
+    weekEntries,
+    playEntry,
+    revealed,
+    secrets,
+    isPractice,
+    answer,
+    messages,
+    plans,
+    reminders,
+    pledges,
+    freeTimes,
+    celebrate,
+  ]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

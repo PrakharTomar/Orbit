@@ -27,7 +27,9 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
         <Text style={[type.body, { textAlign: 'center' }]}>We’ve been told about it. Restart and you’ll be back where you were.</Text>
         <Button
           label="Restart Orbit"
-          onPress={() => (Platform.OS === 'web' ? this.setState({ failed: false }) : Updates.reloadAsync().catch(() => this.setState({ failed: false })))}
+          onPress={() =>
+            Platform.OS === 'web' ? this.setState({ failed: false }) : Updates.reloadAsync().catch(() => this.setState({ failed: false }))
+          }
         />
       </View>
     );

@@ -99,7 +99,12 @@ export function FreeTimeRadar({ onPlan }: { onPlan: (when: string, day: string, 
             {joinNames(bestNames.map((n, i) => (i === 0 ? n[0].toUpperCase() + n.slice(1) : n)))} {bestNames.length > 1 ? 'are' : 'is'} free{' '}
             {slotInSentence(best.day, best.slot)}.
           </Text>
-          <Button label="Plan it" small onPress={() => onPlan(slotPhrase(best!.day, best!.slot), best!.day, best!.slot)} style={{ alignSelf: 'flex-start' }} />
+          <Button
+            label="Plan it"
+            small
+            onPress={() => onPlan(slotPhrase(best!.day, best!.slot), best!.day, best!.slot)}
+            style={{ alignSelf: 'flex-start' }}
+          />
         </View>
       ) : (
         <Text style={type.small}>When two or more of you are free at the same time, Orbit suggests a plan here.</Text>

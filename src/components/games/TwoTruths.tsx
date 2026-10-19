@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useStore } from '../../state/store';
-import { colors, type } from '../../theme';
+import { colors, onBright, type } from '../../theme';
 import { Avatar, Button, Chip } from '../ui';
 import { gameStyles, useMembers } from './shared';
 
@@ -38,7 +38,9 @@ export function TwoTruths() {
     const ready = lines.every((l) => l.trim()) && lie !== null;
     return (
       <View style={{ marginTop: 6, gap: 10 }}>
-        <Text style={type.body}>Write three things about your week. Two true, one made up. Tap “Lie” on the fake one. Only you can see which it is.</Text>
+        <Text style={type.body}>
+          Write three things about your week. Two true, one made up. Tap “Lie” on the fake one. Only you can see which it is.
+        </Text>
         {lines.map((l, i) => (
           <View key={i} style={gameStyles.row}>
             <TextInput
@@ -56,7 +58,7 @@ export function TwoTruths() {
               accessibilityState={{ selected: lie === i }}
               accessibilityLabel={`Thing ${i + 1} is the lie`}
             >
-              <Text style={type.bodyStrong}>Lie</Text>
+              <Text style={[type.bodyStrong, lie === i && { color: onBright }]}>Lie</Text>
             </Pressable>
           </View>
         ))}
@@ -74,7 +76,11 @@ export function TwoTruths() {
           }
           style={{ alignSelf: 'flex-start' }}
         />
-        {authors.length > 0 && <Text style={type.small}>{authors.length} friend{authors.length === 1 ? ' has' : 's have'} posted. Post yours to start guessing.</Text>}
+        {authors.length > 0 && (
+          <Text style={type.small}>
+            {authors.length} friend{authors.length === 1 ? ' has' : 's have'} posted. Post yours to start guessing.
+          </Text>
+        )}
       </View>
     );
   }
@@ -90,9 +96,7 @@ export function TwoTruths() {
             {String(i) === myLie && <Text style={type.small}>Your lie</Text>}
           </View>
         ))}
-        <Text style={type.small}>
-          {entries.filter((e) => e.gameId === `two-truths:guess:${me.id}`).length} friends have guessed yours.
-        </Text>
+        <Text style={type.small}>{entries.filter((e) => e.gameId === `two-truths:guess:${me.id}`).length} friends have guessed yours.</Text>
       </View>
 
       {authors.length === 0 && <Text style={type.body}>Nobody else has posted yet. Check back later.</Text>}
@@ -104,7 +108,9 @@ export function TwoTruths() {
             <View style={gameStyles.row}>
               <Avatar member={byId(a)} size={28} />
               <Text style={[type.bodyStrong, { flex: 1 }]}>{byId(a).name}</Text>
-              {guess !== null && answer != null && <Chip label={guess === answer ? 'Spotted it!' : 'Fooled you'} color={guess === answer ? colors.mint : colors.tintRed} />}
+              {guess !== null && answer != null && (
+                <Chip label={guess === answer ? 'Spotted it!' : 'Fooled you'} color={guess === answer ? colors.mint : colors.tintRed} />
+              )}
             </View>
             {linesOf(a).map((l, i) => {
               const isLie = answer != null && String(i) === answer;

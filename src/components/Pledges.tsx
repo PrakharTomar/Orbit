@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useStore } from '../state/store';
 import { Pledge, UNKNOWN_MEMBER } from '../state/types';
 import { dayIST, daysUntil, shortDate, weekdayIndex, weekdayShort } from '../lib/dates';
-import { colors, fonts, outline, sticker, type } from '../theme';
+import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 import { Avatar, Button, Card, Chip } from './ui';
 
 const STAKES = [10, 25, 50];
@@ -80,7 +80,13 @@ function PledgeComposer({ onDone }: { onDone: () => void }) {
         {options.map((o) => {
           const on = o.day === day;
           return (
-            <Pressable key={o.day} onPress={() => setDay(o.day)} style={[styles.option, on && styles.optionOn]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+            <Pressable
+              key={o.day}
+              onPress={() => setDay(o.day)}
+              style={[styles.option, on && styles.optionOn]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+            >
               <Text style={[styles.optionText, on && { color: colors.onAccent }]}>{o.label}</Text>
             </Pressable>
           );
@@ -171,10 +177,20 @@ function BetPicker({ pledgeId }: { pledgeId: string }) {
   return (
     <View style={{ gap: 10, marginTop: 4 }}>
       <View style={styles.sideRow}>
-        <Pressable onPress={() => setSide(true)} style={[styles.side, side === true && { backgroundColor: colors.mint }]} accessibilityRole="button" accessibilityState={{ selected: side === true }}>
-          <Text style={styles.sideText}>It’ll happen</Text>
+        <Pressable
+          onPress={() => setSide(true)}
+          style={[styles.side, side === true && { backgroundColor: colors.mint }]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: side === true }}
+        >
+          <Text style={[styles.sideText, side === true && { color: onBright }]}>It’ll happen</Text>
         </Pressable>
-        <Pressable onPress={() => setSide(false)} style={[styles.side, side === false && { backgroundColor: colors.tintRed }]} accessibilityRole="button" accessibilityState={{ selected: side === false }}>
+        <Pressable
+          onPress={() => setSide(false)}
+          style={[styles.side, side === false && { backgroundColor: colors.tintRed }]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: side === false }}
+        >
           <Text style={styles.sideText}>No chance</Text>
         </Pressable>
       </View>
@@ -224,7 +240,12 @@ function DoerActions({ pledge }: { pledge: Pledge }) {
       <View style={{ gap: 8, marginTop: 4 }}>
         <Text style={type.bodyStrong}>{confirm === 'done' ? 'Did you really do it? Friends are watching.' : 'Give up on this pledge?'}</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label={confirm === 'done' ? 'Yes, I did it' : 'Give up'} small disabled={busy} onPress={() => resolvePledge(pledge.id, confirm === 'done')} />
+          <Button
+            label={confirm === 'done' ? 'Yes, I did it' : 'Give up'}
+            small
+            disabled={busy}
+            onPress={() => resolvePledge(pledge.id, confirm === 'done')}
+          />
           <Button label="Back" small variant="secondary" onPress={() => setConfirm(null)} />
         </View>
       </View>
@@ -269,7 +290,15 @@ const styles = StyleSheet.create({
   meterPart: { height: '100%' },
   tallyRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   sideRow: { flexDirection: 'row', gap: 10 },
-  side: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 999, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card },
+  side: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.card,
+  },
   sideText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14, backgroundColor: colors.card },

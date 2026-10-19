@@ -4,16 +4,7 @@
 import { colors } from '../theme';
 import { dayIST, dayNumber, weekNumber, weekdayIndex } from './dates';
 
-export type GameId =
-  | 'color-hunt'
-  | 'photo-bingo'
-  | 'most-likely'
-  | 'caption-it'
-  | 'same-shot'
-  | 'whose-photo'
-  | 'know-me'
-  | 'two-truths'
-  | 'hum-it';
+export type GameId = 'color-hunt' | 'photo-bingo' | 'most-likely' | 'caption-it' | 'same-shot' | 'whose-photo' | 'know-me' | 'two-truths' | 'hum-it';
 
 export type WeeklyGameId = 'secret-mission' | 'alphabet-hunt';
 
@@ -67,12 +58,36 @@ const HUNT_COLORS = [
 ];
 
 const BINGO_PROMPTS = [
-  'Something round', 'A dog or cat', 'Your lunch', 'A sign with a typo', 'Something older than you',
-  'Your shoes', 'A plant', 'The sky right now', 'Something red', 'Your desk', 'A metro or bus',
-  'Street food', 'A mirror selfie', 'Something that makes noise', 'A book or notebook', 'Chai or coffee',
-  'A door', 'Something tiny', 'A shadow', 'Your water bottle', 'A clock', 'Something yellow',
-  'A queue', 'Your keys', 'A poster or ad', 'Something soft', 'Your view right now', 'A bike or scooter',
-  'Something you made', 'A pair of something',
+  'Something round',
+  'A dog or cat',
+  'Your lunch',
+  'A sign with a typo',
+  'Something older than you',
+  'Your shoes',
+  'A plant',
+  'The sky right now',
+  'Something red',
+  'Your desk',
+  'A metro or bus',
+  'Street food',
+  'A mirror selfie',
+  'Something that makes noise',
+  'A book or notebook',
+  'Chai or coffee',
+  'A door',
+  'Something tiny',
+  'A shadow',
+  'Your water bottle',
+  'A clock',
+  'Something yellow',
+  'A queue',
+  'Your keys',
+  'A poster or ad',
+  'Something soft',
+  'Your view right now',
+  'A bike or scooter',
+  'Something you made',
+  'A pair of something',
 ];
 
 const MOST_LIKELY = [
@@ -138,12 +153,30 @@ export const GAME_LIBRARY: { id: GameId | WeeklyGameId; name: string; blurb: str
   { id: 'most-likely', name: 'Most Likely To', blurb: 'Vote on who in the group fits today’s prompt.', weekly: false, history: false },
   { id: 'caption-it', name: 'Caption It', blurb: 'One group photo, everyone writes a caption, best one wins.', weekly: false, history: false },
   { id: 'same-shot', name: 'Same Shot', blurb: 'At 5 pm everyone photographs the same thing. Vote for the best.', weekly: false, history: false },
-  { id: 'two-truths', name: 'Two Truths and a Lie', blurb: 'Post three things about your week. Friends spot the lie.', weekly: false, history: false },
+  {
+    id: 'two-truths',
+    name: 'Two Truths and a Lie',
+    blurb: 'Post three things about your week. Friends spot the lie.',
+    weekly: false,
+    history: false,
+  },
   { id: 'hum-it', name: 'Hum It', blurb: 'Hum a song in a voice note. Friends guess the song.', weekly: false, history: false },
   { id: 'whose-photo', name: 'Whose Photo?', blurb: 'Guess whose zoomed-in photo this is.', weekly: false, history: true },
-  { id: 'know-me', name: 'How Well Do You Know Me', blurb: 'Pick a friend’s real answer from their past daily questions.', weekly: false, history: true },
+  {
+    id: 'know-me',
+    name: 'How Well Do You Know Me',
+    blurb: 'Pick a friend’s real answer from their past daily questions.',
+    weekly: false,
+    history: true,
+  },
   { id: 'secret-mission', name: 'Secret Mission', blurb: 'A secret task on a secret target, revealed Sunday.', weekly: true, history: false },
-  { id: 'alphabet-hunt', name: 'Alphabet Hunt', blurb: 'Photograph something for every letter, A to Z, over the week.', weekly: true, history: false },
+  {
+    id: 'alphabet-hunt',
+    name: 'Alphabet Hunt',
+    blurb: 'Photograph something for every letter, A to Z, over the week.',
+    weekly: true,
+    history: false,
+  },
 ];
 
 function hash(text: string): number {

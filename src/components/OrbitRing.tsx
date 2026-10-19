@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Member } from '../state/types';
-import { colors, fonts, outline } from '../theme';
+import { colors, fonts, onBright, outline } from '../theme';
 import { Avatar } from './ui';
 
 const SIZE = 300;
@@ -75,8 +75,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  count: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, color: colors.ink },
-  caption: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  count: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, color: onBright },
+  caption: { fontFamily: fonts.bodyBold, fontSize: 13, color: onBright },
   planet: { position: 'absolute', alignItems: 'center' },
   name: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.inkSoft, marginTop: 2, width: 70, textAlign: 'center' },
 });

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../../state/store';
 import { Member, UNKNOWN_MEMBER } from '../../state/types';
 import { TodayGame } from '../../lib/daily';
-import { colors, fonts, outline } from '../../theme';
+import { colors, fonts, onBright, outline } from '../../theme';
 import { Avatar } from '../ui';
 
 export function useMembers() {
@@ -40,7 +40,7 @@ export function MemberPicker({
           accessibilityLabel={`${verb} ${m.name}`}
         >
           <Avatar member={m} size={38} />
-          <Text style={gameStyles.pickName} numberOfLines={1}>
+          <Text style={[gameStyles.pickName, selected === m.id && { color: onBright }]} numberOfLines={1}>
             {m.name}
           </Text>
         </Pressable>

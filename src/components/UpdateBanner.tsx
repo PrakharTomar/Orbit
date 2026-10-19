@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Updates from 'expo-updates';
-import { colors, fonts, outline, sticker } from '../theme';
+import { colors, fonts, onBright, outline, sticker } from '../theme';
 
 export function UpdateBanner() {
   const [ready, setReady] = useState(false);
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     paddingRight: 10,
     zIndex: 40,
   },
-  text: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  text: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: onBright },
   button: { backgroundColor: colors.card, borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
   buttonText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
 });

@@ -6,7 +6,7 @@ import { requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderSta
 import { useStore } from '../state/store';
 import { UNKNOWN_MEMBER, VoiceNote } from '../state/types';
 import { enableRecording, formatDuration, MAX_VOICE_MS, onPlayingChange, play, stopPlayback, VOICE_RECORDING } from '../lib/voice';
-import { colors, fonts, outline, type } from '../theme';
+import { colors, fonts, onBright, onBrightFill, outline, type } from '../theme';
 import { Avatar, Button, Card } from './ui';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -24,8 +24,8 @@ function PlayIcon({ playing }: { playing: boolean }) {
     <Svg width={18} height={18} viewBox="0 0 24 24">
       {playing ? (
         <>
-          <Rect x={6} y={5} width={4} height={14} rx={1} fill={colors.ink} />
-          <Rect x={14} y={5} width={4} height={14} rx={1} fill={colors.ink} />
+          <Rect x={6} y={5} width={4} height={14} rx={1} fill={onBright} />
+          <Rect x={14} y={5} width={4} height={14} rx={1} fill={onBright} />
         </>
       ) : (
         <Path d="M8 5.5v13l11-6.5z" fill={colors.ink} stroke={colors.ink} strokeWidth={1.5} strokeLinejoin="round" />
@@ -80,7 +80,9 @@ export function VoiceDiaryCard() {
     <Card tint={colors.tintSky}>
       <Text style={type.heading}>How was your day?</Text>
       {!voiceSupported ? (
-        <Text style={[type.body, { marginTop: 6 }]}>Voice notes work in the Orbit app on your phone. Record up to a minute about your day, and on Sunday the week plays back as one episode.</Text>
+        <Text style={[type.body, { marginTop: 6 }]}>
+          Voice notes work in the Orbit app on your phone. Record up to a minute about your day, and on Sunday the week plays back as one episode.
+        </Text>
       ) : mine && !rerecord ? (
         <View style={{ marginTop: 10, gap: 10 }}>
           <NoteRow note={mine} />
@@ -89,7 +91,13 @@ export function VoiceDiaryCard() {
           </Pressable>
         </View>
       ) : (
-        <Recorder onSend={async (uri, ms) => { await postVoice(uri, ms); setRerecord(false); }} onCancel={mine ? () => setRerecord(false) : undefined} />
+        <Recorder
+          onSend={async (uri, ms) => {
+            await postVoice(uri, ms);
+            setRerecord(false);
+          }}
+          onCancel={mine ? () => setRerecord(false) : undefined}
+        />
       )}
       {others.length > 0 && (
         <View style={{ marginTop: 14, gap: 10 }}>
@@ -236,7 +244,7 @@ export function EpisodeCard({ sunday }: { sunday?: boolean }) {
   }
 
   const now = index !== null ? playable[index] : null;
-  const nowMember = now ? members.find((m) => m.id === now.memberId) ?? UNKNOWN_MEMBER : null;
+  const nowMember = now ? (members.find((m) => m.id === now.memberId) ?? UNKNOWN_MEMBER) : null;
 
   return (
     <Card tint={colors.tintLilac} style={{ gap: 8 }}>
@@ -246,7 +254,8 @@ export function EpisodeCard({ sunday }: { sunday?: boolean }) {
       ) : (
         <>
           <Text style={type.body}>
-            {playable.length} note{playable.length === 1 ? '' : 's'} from {speakers} {speakers === 1 ? 'person' : 'people'}, {formatDuration(totalMs)} in all.
+            {playable.length} note{playable.length === 1 ? '' : 's'} from {speakers} {speakers === 1 ? 'person' : 'people'}, {formatDuration(totalMs)}{' '}
+            in all.
           </Text>
           {now && nowMember && (
             <View style={styles.noteRow}>
@@ -308,7 +317,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recordDot: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.pink, borderWidth: 2, borderColor: colors.ink },
-  stopSquare: { width: 22, height: 22, borderRadius: 4, backgroundColor: colors.card, borderWidth: 2, borderColor: colors.ink },
+  stopSquare: { width: 22, height: 22, borderRadius: 4, backgroundColor: onBrightFill, borderWidth: 2, borderColor: onBright },
   timer: { fontFamily: fonts.display, fontSize: 28, color: colors.ink },
   link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
   bubbleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

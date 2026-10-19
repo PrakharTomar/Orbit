@@ -9,10 +9,18 @@ export type Emoji = (typeof REACTIONS)[number];
 export type Reaction = { memberId: string; emoji: Emoji };
 /** What a chat message replies to: another message, or someone's daily photo. */
 export type ReplyRef =
-  | { kind: 'message'; id: string; memberId: string; text: string }
-  | { kind: 'post'; id: string; memberId: string; photo: ImageSourcePropType | null };
+  { kind: 'message'; id: string; memberId: string; text: string } | { kind: 'post'; id: string; memberId: string; photo: ImageSourcePropType | null };
 
-export const TITLES = ['Chai Sommelier', 'Plan Wizard', 'Night Owl', 'Meme Lord', 'Main Character', 'Snack Scout', 'Metro Navigator', 'Hype Machine'] as const;
+export const TITLES = [
+  'Chai Sommelier',
+  'Plan Wizard',
+  'Night Owl',
+  'Meme Lord',
+  'Main Character',
+  'Snack Scout',
+  'Metro Navigator',
+  'Hype Machine',
+] as const;
 export const PRICES = { freeze: 60, title: 40, pick: 100 } as const;
 export type ShopItem = keyof typeof PRICES;
 /** What you've bought with points, and who picked which upcoming game. */
@@ -111,7 +119,15 @@ export type Reminder = {
 
 export type GroupInfo = { id: string; name: string; inviteCode: string; startDay?: string; role?: 'admin' | 'member' };
 
-export type Report = { id: string; reporterId: string; kind: 'message' | 'post' | 'member'; targetId: string; reason: string; resolved: boolean; createdAt: number };
+export type Report = {
+  id: string;
+  reporterId: string;
+  kind: 'message' | 'post' | 'member';
+  targetId: string;
+  reason: string;
+  resolved: boolean;
+  createdAt: number;
+};
 
 /** One row of a game: a photo, a text answer, a voice note, a vote or a guess. */
 export type GameEntry = {

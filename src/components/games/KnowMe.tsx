@@ -28,7 +28,11 @@ export function KnowMe() {
     const played = entries.some((e) => e.gameId === 'know-me' && e.memberId === me.id);
     const scores = members
       .filter((m) => m.id !== me.id)
-      .map((m) => ({ m, n: entries.filter((e) => e.gameId === 'know-me' && e.memberId === m.id && e.value === me.id).length, tried: entries.some((e) => e.gameId === 'know-me' && e.memberId === m.id) }))
+      .map((m) => ({
+        m,
+        n: entries.filter((e) => e.gameId === 'know-me' && e.memberId === m.id && e.value === me.id).length,
+        tried: entries.some((e) => e.gameId === 'know-me' && e.memberId === m.id),
+      }))
       .filter((s) => s.tried)
       .sort((a, b) => b.n - a.n);
     return (
@@ -87,7 +91,9 @@ export function KnowMe() {
                 <Pressable
                   key={o.memberId}
                   disabled={pick !== undefined || busy}
-                  onPress={() => playEntry({ gameId: 'know-me', cell: i, value: o.memberId, toast: picks.size === 0 ? '+10  Quiz started!' : undefined })}
+                  onPress={() =>
+                    playEntry({ gameId: 'know-me', cell: i, value: o.memberId, toast: picks.size === 0 ? '+10  Quiz started!' : undefined })
+                  }
                   style={[gameStyles.option, pick !== undefined && isStar && gameStyles.optionRight, chosen && !isStar && gameStyles.optionWrong]}
                   accessibilityRole="button"
                 >

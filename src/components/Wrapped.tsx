@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { useStore } from '../state/store';
 import { UNKNOWN_MEMBER, Wrapped, WrappedPerson } from '../state/types';
 import { addDays } from '../lib/daily';
-import { colors, fonts, outline, sticker, type } from '../theme';
+import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 import { Avatar, Button } from './ui';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -56,7 +56,7 @@ export function WrappedSection() {
             accessibilityRole="button"
             accessibilityState={{ selected: which === k }}
           >
-            <Text style={styles.segText}>{k === 'this' ? `${thisName} so far` : lastName}</Text>
+            <Text style={[styles.segText, which === k && { color: onBright }]}>{k === 'this' ? `${thisName} so far` : lastName}</Text>
           </Pressable>
         ))}
       </View>
@@ -141,14 +141,28 @@ function WrappedCard({ w, partial }: { w: Wrapped; partial: boolean }) {
         <Text style={styles.footer}>{partial ? `${w.days} days in. Keep it going.` : 'See you next month.'}</Text>
       </View>
       {Platform.OS !== 'web' && (
-        <Button label={sharing ? 'Getting it ready…' : 'Share as image'} small variant="sun" disabled={sharing} onPress={share} style={{ alignSelf: 'flex-start' }} />
+        <Button
+          label={sharing ? 'Getting it ready…' : 'Share as image'}
+          small
+          variant="sun"
+          disabled={sharing}
+          onPress={share}
+          style={{ alignSelf: 'flex-start' }}
+        />
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  segment: { flexDirection: 'row', borderWidth: outline, borderColor: colors.ink, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.card },
+  segment: {
+    flexDirection: 'row',
+    borderWidth: outline,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+  },
   segBtn: { flex: 1, paddingVertical: 9, alignItems: 'center' },
   segDivider: { borderRightWidth: 2, borderRightColor: colors.ink },
   segText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
@@ -157,10 +171,19 @@ const styles = StyleSheet.create({
   month: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, color: colors.onAccent, letterSpacing: -0.5 },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   stat: { width: '48%', backgroundColor: colors.sun, borderRadius: 16, borderWidth: 2, borderColor: colors.ink, padding: 10 },
-  statNum: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: colors.ink },
-  statLabel: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
+  statNum: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: onBright },
+  statLabel: { fontFamily: fonts.bodyBold, fontSize: 12, color: onBright },
   awardsHead: { fontFamily: fonts.display, fontSize: 20, color: colors.onAccent },
-  award: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 16, borderWidth: 2, borderColor: colors.ink, padding: 10 },
+  award: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    padding: 10,
+  },
   awardTitle: { fontFamily: fonts.display, fontSize: 15, color: colors.ink },
   awardWho: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
   footer: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onAccentSoft, marginTop: 4 },

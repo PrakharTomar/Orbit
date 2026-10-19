@@ -69,7 +69,13 @@ export function searchStations(text: string, limit = 8): string[] {
   const q = stationKey(text);
   if (!q) return [];
   const starts = STATIONS.filter((s) => stationKey(s).startsWith(q));
-  const words = STATIONS.filter((s) => !starts.includes(s) && stationKey(s).split(/[ \-(]/).some((w) => w.startsWith(q)));
+  const words = STATIONS.filter(
+    (s) =>
+      !starts.includes(s) &&
+      stationKey(s)
+        .split(/[ \-(]/)
+        .some((w) => w.startsWith(q))
+  );
   const contains = STATIONS.filter((s) => !starts.includes(s) && !words.includes(s) && stationKey(s).includes(q));
   return [...starts, ...words, ...contains].slice(0, limit);
 }

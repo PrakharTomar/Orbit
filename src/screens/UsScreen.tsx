@@ -17,7 +17,7 @@ import { inviteLink } from '../lib/invite';
 import { HomeScreenTip } from '../components/InviteBits';
 import { AppearanceCard } from '../components/Appearance';
 import { Reminder, UNKNOWN_MEMBER } from '../state/types';
-import { colors, fonts, outline, sticker, type } from '../theme';
+import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 
 const REPEAT_LABEL: Record<Reminder['repeat'], string> = { once: 'On the day', daily: 'Every day', weekly: 'Every week' };
 
@@ -453,8 +453,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  daysNum: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.ink },
-  daysLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink },
+  daysNum: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: onBright },
+  daysLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: onBright },
   input: {
     fontFamily: fonts.body,
     fontSize: 15,

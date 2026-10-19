@@ -1,7 +1,7 @@
 // App chrome: the group header with its switcher, the bottom tab bar and the toast.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, outline, sticker, type } from '../theme';
+import { colors, fonts, onBright, onBrightFill, outline, sticker, textOn, type } from '../theme';
 import { ChatIcon, ChevronDown, DiceIcon, FlameIcon, PinIcon, PlusIcon, SunIcon, UsIcon } from './Icons';
 import { Toast } from '../state/types';
 import { useStore } from '../state/store';
@@ -38,7 +38,7 @@ export function Header() {
           <Text style={styles.statText}>{me.streak}</Text>
         </View>
         <View style={[styles.stat, { backgroundColor: colors.sun }]} accessibilityLabel={`${me.points} points this week`}>
-          <Text style={styles.statText}>{me.points} pts</Text>
+          <Text style={[styles.statText, { color: onBright }]}>{me.points} pts</Text>
         </View>
       </View>
 
@@ -100,7 +100,7 @@ export function TabBar({ active, onChange }: { active: TabKey; onChange: (t: Tab
             accessibilityLabel={label}
           >
             <View style={[styles.tabIcon, on && { backgroundColor: color, borderColor: colors.ink }]}>
-              <Icon size={24} fill={on ? colors.card : 'none'} />
+              <Icon size={24} color={on ? textOn(color) : colors.ink} fill={on && textOn(color) === onBright ? onBrightFill : 'none'} />
             </View>
             <Text style={[styles.tabLabel, on && { fontFamily: fonts.bodyBold, color: colors.ink }]}>{label}</Text>
           </Pressable>
@@ -129,13 +129,21 @@ export function ToastBanner({ toast }: { toast: Toast }) {
       accessibilityLiveRegion="polite"
       style={[styles.toast, sticker(3), error && { backgroundColor: colors.tintRed }, { transform: [{ translateY: y }] }]}
     >
-      <Text style={styles.toastText}>{toast.text}</Text>
+      <Text style={[styles.toastText, !error && { color: onBright }]}>{toast.text}</Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, gap: 8 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 10,
+    gap: 8,
+  },
   groupPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -203,4 +211,3 @@ const styles = StyleSheet.create({
   },
   toastText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, textAlign: 'center' },
 });
-

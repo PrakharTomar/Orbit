@@ -32,9 +32,7 @@ export function WhosePhoto() {
 
   if (rounds.length === 0) {
     return (
-      <Text style={[type.body, { marginTop: 6 }]}>
-        Not enough photos from last week yet. Keep posting your daily photo and this game gets going.
-      </Text>
+      <Text style={[type.body, { marginTop: 6 }]}>Not enough photos from last week yet. Keep posting your daily photo and this game gets going.</Text>
     );
   }
 

@@ -6,7 +6,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { useStore } from '../state/store';
 import { hasPlayed } from '../state/gameDerive';
 import { success, tap } from '../lib/haptics';
-import { colors, fonts, outline, sticker, type } from '../theme';
+import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 
 export type TodaySection = 'photo' | 'game' | 'question';
 
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 13,
     lineHeight: 15,
-    color: colors.ink,
+    color: onBright,
   },
   label: {
     fontFamily: fonts.bodyBold,

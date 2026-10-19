@@ -37,7 +37,12 @@ export function reportError(e: unknown, context: string) {
 
 /** Catches errors nothing else caught, reports them, then lets the normal handling continue. */
 export function installGlobalErrorReporting() {
-  const g = globalThis as unknown as { ErrorUtils?: { getGlobalHandler: () => (e: unknown, fatal?: boolean) => void; setGlobalHandler: (h: (e: unknown, fatal?: boolean) => void) => void } };
+  const g = globalThis as unknown as {
+    ErrorUtils?: {
+      getGlobalHandler: () => (e: unknown, fatal?: boolean) => void;
+      setGlobalHandler: (h: (e: unknown, fatal?: boolean) => void) => void;
+    };
+  };
   const utils = g.ErrorUtils;
   if (!utils) return;
   const previous = utils.getGlobalHandler();

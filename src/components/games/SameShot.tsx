@@ -82,9 +82,7 @@ export function SameShot() {
           );
         })}
       </Grid>
-      {myVote && leader && count(leader.memberId) > 0 && (
-        <Text style={type.bodyStrong}>Leading: {nameOf(leader.memberId)}</Text>
-      )}
+      {myVote && leader && count(leader.memberId) > 0 && <Text style={type.bodyStrong}>Leading: {nameOf(leader.memberId)}</Text>}
       <Pressable onPress={shoot} accessibilityRole="button" disabled={busy}>
         <Text style={gameStyles.link}>Change your shot</Text>
       </Pressable>

@@ -39,11 +39,12 @@ const dark: typeof light = {
   card: '#1E1940',
   violet: '#7B63FF',
   violetSoft: '#2E2660',
-  sun: '#7A6100',
-  pink: '#8A2A5C',
-  mint: '#17684A',
-  orange: '#8A4318',
-  sky: '#175A7E',
+  // The brand colours stay bright in dark mode; text and icons on them use onBright (dark navy).
+  sun: '#F7C843',
+  pink: '#FF6FAE',
+  mint: '#42D69A',
+  orange: '#FF9550',
+  sky: '#5CC6FF',
   line: '#3A3268',
   tintPeach: '#33241D',
   tintLilac: '#272052',
@@ -63,6 +64,10 @@ const dark: typeof light = {
 export const themePref = readThemePref();
 export const isDark = themePref === 'dark' || (themePref === 'system' && Appearance.getColorScheme() === 'dark');
 export const colors = isDark ? dark : light;
+
+/** Text and icon colours for anything sitting on a bright brand colour (sun, pink, mint, orange, sky). */
+export const onBright = light.ink;
+export const onBrightFill = light.card;
 
 /** Readable text colour on any background (dark text on bright colours, light text on deep ones). */
 export function textOn(bg: string): string {
