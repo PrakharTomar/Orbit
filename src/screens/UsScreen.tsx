@@ -4,6 +4,7 @@ import { AppState, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, Vi
 import * as Clipboard from 'expo-clipboard';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { MyStations } from '../components/Meet';
+import { ShopSection } from '../components/Shop';
 import { WrappedSection } from '../components/Wrapped';
 import { notificationStatus, sendTest, turnOnNotifications } from '../lib/notifications';
 import { EpisodeCard } from '../components/Voice';
@@ -39,7 +40,10 @@ export function UsScreen() {
               <Text style={styles.rank}>{i + 1}</Text>
               <Avatar member={m} size={38} />
               <View style={{ flex: 1 }}>
-                <Text style={type.bodyStrong}>{m.id === me.id ? 'You' : m.name}</Text>
+                <Text style={type.bodyStrong}>
+                  {m.id === me.id ? 'You' : m.name}
+                  {m.title ? <Text style={styles.title}> · {m.title}</Text> : null}
+                </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                   <FlameIcon size={13} />
                   <Text style={type.small}>{m.streak ? `${m.streak}-day streak` : 'No streak yet'}</Text>
@@ -56,6 +60,11 @@ export function UsScreen() {
         )}
       </View>
 
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Points shop" />
+        <ShopSection />
+      </View>
+
       {group && <Invite name={group.name} code={group.inviteCode} count={members.length} />}
 
       <View style={{ marginTop: 28 }}>
@@ -70,7 +79,9 @@ export function UsScreen() {
 
       <View style={{ marginTop: 28 }}>
         <SectionTitle title="Group reminders" />
-        <Text style={[type.body, { marginBottom: 12 }]}>Set one and everyone in {group?.name ?? 'the group'} gets the same notification at the same time.</Text>
+        <Text style={[type.body, { marginBottom: 12 }]}>
+          Set one and everyone in {group?.name ?? 'the group'} gets the same notification at the same time.
+        </Text>
         <View style={{ gap: 10 }}>
           {reminders.map((r) => {
             const d = daysUntil(r.dueDate);
@@ -160,14 +171,44 @@ function AddReminder({ onDone }: { onDone: () => void }) {
   return (
     <Card style={{ marginTop: 16 }} tint="#FFF6D6">
       <Text style={type.heading}>New group reminder</Text>
-      <TextInput value={title} onChangeText={setTitle} maxLength={60} placeholder="What? e.g. Marketing exam" placeholderTextColor={colors.inkSoft} style={styles.input} />
-      <TextInput value={date} onChangeText={setDate} maxLength={12} placeholder="Date, e.g. 15 Nov" placeholderTextColor={colors.inkSoft} style={styles.input} />
+      <TextInput
+        value={title}
+        onChangeText={setTitle}
+        maxLength={60}
+        placeholder="What? e.g. Marketing exam"
+        placeholderTextColor={colors.inkSoft}
+        style={styles.input}
+      />
+      <TextInput
+        value={date}
+        onChangeText={setDate}
+        maxLength={12}
+        placeholder="Date, e.g. 15 Nov"
+        placeholderTextColor={colors.inkSoft}
+        style={styles.input}
+      />
       {date.length > 2 && !parsed && <Text style={[type.small, { color: '#C0392B', marginTop: 4 }]}>Write the date like 15 Nov.</Text>}
 
       <Text style={[type.bodyStrong, { marginTop: 14, marginBottom: 6 }]}>Remind everyone</Text>
-      <Options value={repeat} onChange={setRepeat} options={[['once', 'On the day'], ['daily', 'Daily'], ['weekly', 'Weekly']]} />
+      <Options
+        value={repeat}
+        onChange={setRepeat}
+        options={[
+          ['once', 'On the day'],
+          ['daily', 'Daily'],
+          ['weekly', 'Weekly'],
+        ]}
+      />
       <Text style={[type.bodyStrong, { marginTop: 12, marginBottom: 6 }]}>At</Text>
-      <Options value={time} onChange={setTime} options={[['09:00', '9 am'], ['18:00', '6 pm'], ['21:00', '9 pm']]} />
+      <Options
+        value={time}
+        onChange={setTime}
+        options={[
+          ['09:00', '9 am'],
+          ['18:00', '6 pm'],
+          ['21:00', '9 pm'],
+        ]}
+      />
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
         <Button
@@ -220,7 +261,12 @@ function NotificationsCard() {
           style={{ alignSelf: 'flex-start' }}
         />
       ) : (
-        <Button label="Turn on notifications" small onPress={async () => (await turnOnNotifications()) && setState('on')} style={{ alignSelf: 'flex-start' }} />
+        <Button
+          label="Turn on notifications"
+          small
+          onPress={async () => (await turnOnNotifications()) && setState('on')}
+          style={{ alignSelf: 'flex-start' }}
+        />
       )}
       {state === 'on' && sent && (
         <Text style={type.small}>Nothing showed up? Check that battery saver isn’t blocking Orbit in your phone’s settings.</Text>
@@ -284,7 +330,13 @@ function Options<T extends string>({ value, onChange, options }: { value: T; onC
       {options.map(([v, label]) => {
         const on = v === value;
         return (
-          <Pressable key={v} onPress={() => onChange(v)} style={[styles.option, on && { backgroundColor: colors.violet }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+          <Pressable
+            key={v}
+            onPress={() => onChange(v)}
+            style={[styles.option, on && { backgroundColor: colors.violet }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+          >
             <Text style={[styles.optionText, on && { color: '#FFFFFF' }]}>{label}</Text>
           </Pressable>
         );
@@ -296,13 +348,31 @@ function Options<T extends string>({ value, onChange, options }: { value: T; onC
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40 },
   board: { backgroundColor: colors.card, borderRadius: 24, borderWidth: outline, borderColor: colors.ink, overflow: 'hidden' },
-  rankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 2, borderBottomColor: colors.line },
+  rankRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.line,
+  },
   first: { backgroundColor: '#FFF3C4' },
   rank: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, width: 22 },
   points: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
+  title: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.violet },
   code: { fontFamily: fonts.display, fontSize: 36, letterSpacing: 8, color: colors.ink, textAlign: 'center' },
   reminder: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
-  days: { width: 58, height: 58, borderRadius: 16, backgroundColor: colors.sun, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  days: {
+    width: 58,
+    height: 58,
+    borderRadius: 16,
+    backgroundColor: colors.sun,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   daysNum: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.ink },
   daysLabel: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.ink },
   input: {
@@ -317,7 +387,15 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     marginTop: 10,
   },
-  option: { flex: 1, alignItems: 'center', borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingVertical: 8, backgroundColor: colors.card },
+  option: {
+    flex: 1,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    paddingVertical: 8,
+    backgroundColor: colors.card,
+  },
   optionText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   settingRow: { borderWidth: 2, borderColor: colors.ink, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: colors.card },
 });

@@ -106,7 +106,12 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             style={[styles.bubble, mine ? styles.mine : styles.theirs, pending && { opacity: 0.6 }, picked?.id === msg.id && styles.picked]}
             accessibilityHint="Press and hold to react or reply"
           >
-            {!mine && !sameAsPrev && <Text style={styles.sender}>{sender.name}</Text>}
+            {!mine && !sameAsPrev && (
+              <Text style={styles.sender}>
+                {sender.name}
+                {sender.title ? <Text style={styles.senderTitle}> · {sender.title}</Text> : null}
+              </Text>
+            )}
             {msg.type === 'text' && msg.replyTo && <Quote reply={msg.replyTo} mine={mine} />}
             {msg.type === 'voice' ? (
               <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
@@ -233,6 +238,7 @@ const styles = StyleSheet.create({
   link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   picked: { borderColor: colors.sun, borderWidth: 3 },
+  senderTitle: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.violet },
   actions: {
     marginHorizontal: 12,
     marginBottom: 6,

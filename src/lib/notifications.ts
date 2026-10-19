@@ -7,7 +7,7 @@ import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { Linking, Platform } from 'react-native';
 import { dayIST, dayNumber, istMoment, weekdayIndex } from './dates';
-import { gameOfTheDay, questionOfTheDay, SAME_SHOT_OPENS, weeklyGame } from './daily';
+import { GameId, gameOfTheDay, questionOfTheDay, SAME_SHOT_OPENS, weeklyGame } from './daily';
 
 export type ReminderLike = { title: string; dueDate: string; repeat: 'once' | 'daily' | 'weekly'; time: string };
 export type TapData = { tab?: 'today' | 'chat' | 'plans' | 'play' | 'us'; groupId?: string; kind?: string };
@@ -117,6 +117,7 @@ export async function scheduleWeek(opts: {
   playedToday: boolean;
   answeredToday: boolean;
   reminders: ReminderLike[];
+  picks?: Record<string, GameId>; // games bought in the points shop, by day
 }) {
   if (!(await prepareNotifications())) return;
   const now = Date.now();
@@ -129,7 +130,7 @@ export async function scheduleWeek(opts: {
     const posted = isToday && opts.postedToday;
     const played = isToday && opts.playedToday;
     const answered = isToday && opts.answeredToday;
-    const game = gameOfTheDay(opts.groupId, day, opts.groupStart);
+    const game = gameOfTheDay(opts.groupId, day, opts.groupStart, opts.picks?.[day]);
 
     planned.push({ at: istMoment(day, '08:00'), title: `🎲 Today’s game: ${game.name}`, body: g(pick(GAME_LINES, day, 0)), tab: 'today' });
     if (!posted) planned.push({ at: istMoment(day, '13:00'), title: pick(PHOTO_TITLES, day, 1), body: pick(PHOTO_LINES, day, 2), tab: 'today' });

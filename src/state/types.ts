@@ -11,6 +11,16 @@ export type ReplyRef =
   | { kind: 'message'; id: string; memberId: string; text: string }
   | { kind: 'post'; id: string; memberId: string; photo: ImageSourcePropType | null };
 
+export const TITLES = ['Chai Sommelier', 'Plan Wizard', 'Night Owl', 'Meme Lord', 'Main Character', 'Snack Scout', 'Metro Navigator', 'Hype Machine'] as const;
+export const PRICES = { freeze: 60, title: 40, pick: 100 } as const;
+export type ShopItem = keyof typeof PRICES;
+/** What you've bought with points, and who picked which upcoming game. */
+export type Shop = {
+  freezes: number; // unused streak freezes you hold (max 2)
+  titles: string[]; // titles you own
+  picks: Record<string, { memberId: string; gameId: string }>; // day -> who picked that day's game
+};
+
 export type Member = {
   id: string;
   name: string;
@@ -21,6 +31,7 @@ export type Member = {
   points: number; // this week
   total: number; // all time, which is what you can bet with
   streak: number;
+  title?: string | null; // a title bought in the points shop
   homeStation?: string | null; // nearest metro station to home
   workStation?: string | null; // nearest metro station to work or college
 };
@@ -121,6 +132,7 @@ export type GameState = {
   entries: GameEntry[]; // today's rows for this game, everyone's
   pastPhotos: PastPhoto[]; // Whose Photo?
   quiz: Quiz | null; // How Well Do You Know Me
+  pickedBy?: string; // member who picked today's game in the points shop
 };
 
 export type WeeklyState = {
@@ -238,6 +250,10 @@ export type Store = {
   resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
 
   setStations: (home: string | null, work: string | null) => Promise<void>;
+
+  shop: Shop;
+  buy: (item: ShopItem, arg?: string) => Promise<boolean>; // true when bought
+  setTitle: (title: string | null) => Promise<void>;
 
   loadWrapped: (day: string) => Promise<Wrapped | null>; // the month that day falls in
 

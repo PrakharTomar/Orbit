@@ -81,11 +81,20 @@ export function GameCard() {
   return (
     <Card tint={TINT[game.id]}>
       <Text style={type.heading}>{game.name}</Text>
+      {gameState.pickedBy && (
+        <Text style={[type.small, { marginTop: 2 }]}>
+          🎲 Picked by {gameState.pickedBy === me.id ? 'you' : (members.find((m) => m.id === gameState.pickedBy)?.name ?? 'a friend')} in the points
+          shop
+        </Text>
+      )}
       <GameBody />
       {others.length > 0 && (
         <Text style={[type.small, { marginTop: 10 }]}>
           {isGridGame(game.id)
-            ? others.slice(0, 2).map((m) => `${m.name} has ${gameState.progress[m.id]}/9`).join('. ') + '.'
+            ? others
+                .slice(0, 2)
+                .map((m) => `${m.name} has ${gameState.progress[m.id]}/9`)
+                .join('. ') + '.'
             : `${others.length} of ${members.length - 1} friends played.`}
         </Text>
       )}
@@ -154,7 +163,14 @@ function Vote() {
           {members
             .filter((m) => m.id !== me.id)
             .map((m) => (
-              <Pressable key={m.id} disabled={busy} onPress={() => playValue(m.id)} style={styles.voteBtn} accessibilityRole="button" accessibilityLabel={`Vote for ${m.name}`}>
+              <Pressable
+                key={m.id}
+                disabled={busy}
+                onPress={() => playValue(m.id)}
+                style={styles.voteBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`Vote for ${m.name}`}
+              >
                 <Avatar member={m} size={40} />
                 <Text style={[type.small, { color: colors.ink }]} numberOfLines={1}>
                   {m.name}
@@ -209,8 +225,21 @@ function Caption() {
       </View>
       {!myValue ? (
         <>
-          <TextInput value={draft} onChangeText={setDraft} maxLength={140} placeholder="Your caption" placeholderTextColor={colors.inkSoft} style={styles.input} />
-          <Button label="Send caption" small disabled={busy || !draft.trim()} onPress={() => playValue(draft.trim())} style={{ alignSelf: 'flex-start' }} />
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            maxLength={140}
+            placeholder="Your caption"
+            placeholderTextColor={colors.inkSoft}
+            style={styles.input}
+          />
+          <Button
+            label="Send caption"
+            small
+            disabled={busy || !draft.trim()}
+            onPress={() => playValue(draft.trim())}
+            style={{ alignSelf: 'flex-start' }}
+          />
         </>
       ) : (
         <View style={{ gap: 10, marginTop: 12 }}>

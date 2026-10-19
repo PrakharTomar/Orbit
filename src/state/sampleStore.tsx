@@ -19,7 +19,7 @@ import { sampleEntries, sampleMission, samplePastPhotos, sampleQuiz, sampleRevea
 import { dayNumber, todayIST, weekdayIndex } from '../lib/dates';
 import { addDays, gameOfTheDay, GameId, questionOfTheDay, weeklyGame, WeeklyGameId } from '../lib/daily';
 import { Platform } from 'react-native';
-import { FreeTime, GameEntry, Reaction, Member, Message, Plan, Pledge, PlayInput, Reminder, Rsvp, Status, Store, Toast } from './types';
+import { FreeTime, GameEntry, PRICES, Reaction, Shop, Member, Message, Plan, Pledge, PlayInput, Reminder, Rsvp, Status, Store, Toast } from './types';
 import { StoreContext } from './context';
 import { deriveGame } from './gameDerive';
 
@@ -52,6 +52,7 @@ export function SampleStoreProvider({
   const [secrets, setSecrets] = useState<Record<string, string>>(sampleSecrets);
   const [revealed, setRevealed] = useState<Record<string, string | null>>({});
   const [reactions, setReactions] = useState<Record<string, Reaction[]>>(initialReactions);
+  const [shop, setShop] = useState<Shop>({ freezes: 1, titles: [], picks: {} });
   const [answer, setAnswer] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [plans, setPlans] = useState<Plan[]>(() => initialPlans(Date.now()));
@@ -184,6 +185,28 @@ export function SampleStoreProvider({
       sendMessage: async (text, replyTo) => {
         setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow(), replyTo }]);
       },
+      shop,
+      buy: async (item, arg) => {
+        const me = members.find((m) => m.id === ME)!;
+        key.current += 1;
+        if (me.total < PRICES[item]) {
+          setToast({ key: key.current, text: `You need ${PRICES[item]} points (you have ${me.total})`, kind: 'error' });
+          return false;
+        }
+        setMembers((ms) =>
+          ms.map((m) => (m.id === ME ? { ...m, total: m.total - PRICES[item], title: item === 'title' ? arg : m.title } : m))
+        );
+        setShop((s) =>
+          item === 'freeze'
+            ? { ...s, freezes: s.freezes + 1 }
+            : item === 'title'
+              ? { ...s, titles: [...s.titles, arg!] }
+              : { ...s, picks: { ...s.picks, [addDays(today, 1)]: { memberId: ME, gameId: arg! } } }
+        );
+        setToast({ key: key.current, text: item === 'freeze' ? 'Streak freeze ready ❄️' : item === 'title' ? `You’re now “${arg}”` : 'Tomorrow’s game is yours to pick. Done!', kind: 'points' });
+        return true;
+      },
+      setTitle: async (title) => setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, title } : m))),
       reactions,
       react: async (kind, id, emoji) => {
         const key = `${kind}:${id}`;
@@ -237,7 +260,7 @@ export function SampleStoreProvider({
         );
       },
     };
-  }, [reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
+  }, [shop, reactions, status, toast, today, members, postPhoto, game, week, entries, weekEntries, playEntry, revealed, secrets, isPractice, answer, messages, plans, reminders, pledges, freeTimes, celebrate]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

@@ -8,13 +8,13 @@ import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { db } from '../lib/supabase';
 import { dayIST, dayNumber, timeLabel, todayIST, weekNumber } from '../lib/dates';
-import { gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily';
+import { GameId, gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily';
 import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
 import { pushToken, scheduleWeek } from '../lib/notifications';
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
-import { Emoji, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
+import { Emoji, Shop, FreeTime, GameEntry, Reaction, ReplyRef, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
 import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreContext } from './context';
 
@@ -45,6 +45,7 @@ type GroupData = {
   pledges: Pledge[];
   freeTimes: FreeTime[];
   reactions: Record<string, Reaction[]>;
+  shop: Shop;
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -70,16 +71,22 @@ async function loadGroups(uid: string): Promise<GroupInfo[]> {
 
 async function loadGroupData(gid: string, uid: string, today: string, startDay?: string): Promise<GroupData> {
   const yesterdayDay = dayIST(-1);
-  const game = gameOfTheDay(gid, today, startDay);
   const week = weeklyGame(today);
   const c = db();
   const weekStart = dayIST(-6);
-  // Fail any pledges nobody marked in time, so payouts show up before the group loads.
-  await c.rpc('settle_pledges', { gid }).then(
-    () => undefined,
-    () => undefined
-  );
-  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes, reactRes] = await Promise.all([
+  // Fail any pledges nobody marked in time (so payouts show up), and read game picks from the
+  // points shop, since a pick decides today's game.
+  const [, picksRes] = await Promise.all([
+    c.rpc('settle_pledges', { gid }).then(
+      () => undefined,
+      () => undefined
+    ),
+    c.from('game_picks').select('day, user_id, game_id').eq('group_id', gid).gte('day', today),
+  ]);
+  const picks: Shop['picks'] = {};
+  for (const p of (picksRes.data ?? []) as any[]) picks[String(p.day)] = { memberId: p.user_id, gameId: p.game_id };
+  const game = gameOfTheDay(gid, today, startDay, picks[today]?.gameId as GameId | undefined);
+  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes, pastRes, quizRes, missionRes, revealRes, reactRes, titlesRes, freezeRes] = await Promise.all([
     c.from('group_members').select('user_id, color, joined_at, profiles(name, home_station, work_station)').eq('group_id', gid).order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('id, user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
@@ -116,7 +123,16 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     week.id === 'secret-mission' ? c.rpc('my_mission', { gid }) : none,
     week.id === 'secret-mission' ? c.rpc('mission_reveal', { gid }) : none,
     c.from('reactions').select('user_id, target_kind, target_id, emoji').eq('group_id', gid).order('created_at', { ascending: false }).limit(600),
+    c.from('member_titles').select('user_id, title, active').eq('group_id', gid),
+    c.from('streak_freezes').select('id', { count: 'exact', head: true }).eq('group_id', gid).eq('user_id', uid).is('used_on', null),
   ]);
+  const titleRows = (titlesRes.error ? [] : (titlesRes.data ?? [])) as any[];
+  const activeTitle = new Map(titleRows.filter((t) => t.active).map((t) => [t.user_id, t.title as string]));
+  const shop: Shop = {
+    freezes: freezeRes.count ?? 0,
+    titles: titleRows.filter((t) => t.user_id === uid).map((t) => t.title),
+    picks,
+  };
   for (const r of [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes, pledgeRes, freeRes, weekRes]) {
     if (r.error) throw r.error;
   }
@@ -197,6 +213,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       color: m.color,
       photo: post && urls[post.photo_path] ? { uri: urls[post.photo_path] } : undefined,
       postId: post?.id,
+      title: activeTitle.get(m.user_id) ?? null,
       postedAt: post ? timeLabel(post.created_at) : undefined,
       points: s?.week_points ?? 0,
       total: s?.total_points ?? 0,
@@ -287,7 +304,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     reminders,
     answer: myAnswer?.body ?? null,
     answers,
-    gameState: { game, myCells, myValue, progress, results, captionPhoto, entries, pastPhotos, quiz },
+    gameState: { game, myCells, myValue, progress, results, captionPhoto, entries, pastPhotos, quiz, pickedBy: picks[today]?.memberId },
     weekly: { game: week, entries: weekEntries, mission, reveal },
     postedToday: todayPosts.has(uid),
     myPhotoPath: todayPosts.get(uid)?.photo_path ?? null,
@@ -296,6 +313,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     pledges,
     freeTimes,
     reactions,
+    shop,
   };
 }
 
@@ -415,7 +433,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     setData(null);
     reload();
     const channel = db().channel(`group-${groupId}`);
-    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes', 'pledges', 'availability'];
+    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes', 'pledges', 'availability', 'member_titles', 'game_picks'];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
         if (table === 'messages' && change.eventType === 'INSERT' && change.new?.kind === 'text') addTextMessage(change.new);
@@ -445,7 +463,8 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     if (!data || !group) return;
     const playedToday = hasPlayed(data.gameState.game, data.gameState.progress, uid ?? '');
     const answeredToday = data.answer !== null;
-    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, playedToday, answeredToday, data.reminders]);
+    const picks = Object.fromEntries(Object.entries(data.shop.picks).map(([d, p]) => [d, p.gameId as GameId]));
+    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, playedToday, answeredToday, data.reminders, picks]);
     if (sig === notifSignature.current) return;
     notifSignature.current = sig;
     scheduleWeek({
@@ -456,6 +475,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       playedToday,
       answeredToday,
       reminders: data.reminders,
+      picks,
     }).catch(() => {});
   }, [data, group, today, uid]);
 
@@ -697,6 +717,22 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }
         addTextMessage(row, tempId, replyTo);
       },
+      shop: data?.shop ?? { freezes: 0, titles: [], picks: {} },
+      buy: async (item, arg) => {
+        let ok = false;
+        await act(async () => {
+          const { error } = await db().rpc('shop_buy', { gid, item, arg: arg ?? null });
+          if (error) throw error;
+          ok = true;
+          show(item === 'freeze' ? 'Streak freeze ready ❄️' : item === 'title' ? `You’re now “${arg}”` : 'Tomorrow’s game is yours to pick. Done!', 'points');
+        });
+        return ok;
+      },
+      setTitle: (title) =>
+        act(async () => {
+          const { error } = await db().rpc('set_title', { gid, t: title });
+          if (error) throw error;
+        }),
       reactions: data?.reactions ?? {},
       react: async (kind, id, emoji) => {
         const key = `${kind}:${id}`;
