@@ -86,8 +86,9 @@ export function widgetModel(data: WidgetData | null, days: number, now = Date.no
   return { postedToday, streak, row, status };
 }
 
-function View({ data, p, days }: { data: WidgetData | null; p: Palette; days: number }) {
+function View({ data, p, days, k }: { data: WidgetData | null; p: Palette; days: number; k: number }) {
   const m = widgetModel(data, days);
+  const z = (n: number) => Math.round(n * k); // everything grows a little on a taller widget
   const color = safeColor(data?.color);
   return (
     <FlexWidget
@@ -101,23 +102,23 @@ function View({ data, p, days }: { data: WidgetData | null; p: Palette; days: nu
         borderWidth: 2,
         borderColor: p.ink,
         paddingHorizontal: 14,
-        paddingVertical: 10,
+        paddingVertical: z(10),
         flexDirection: 'column',
         justifyContent: 'space-between',
       }}
     >
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent' }}>
-        <SvgWidget svg={sun(m.postedToday || !data, p.ink)} style={{ height: 46, width: 46 }} />
+        <SvgWidget svg={sun(m.postedToday || !data, p.ink)} style={{ height: z(46), width: z(46) }} />
         <FlexWidget style={{ flexDirection: 'column', marginLeft: 8, flex: 1 }}>
           <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <TextWidget text={`🔥 ${m.streak}`} style={{ fontSize: 26, color: p.ink, fontFamily: 'BricolageGrotesque_800ExtraBold' }} />
-            <TextWidget text={tr('day streak')} style={{ fontSize: 12, color: p.soft, marginLeft: 6, fontFamily: 'DMSans_700Bold' }} />
+            <TextWidget text={`🔥 ${m.streak}`} style={{ fontSize: z(26), color: p.ink, fontFamily: 'BricolageGrotesque_800ExtraBold' }} />
+            <TextWidget text={tr('day streak')} style={{ fontSize: z(12), color: p.soft, marginLeft: 6, fontFamily: 'DMSans_700Bold' }} />
           </FlexWidget>
           <TextWidget
             text={m.status}
             maxLines={1}
             truncate="END"
-            style={{ fontSize: 12, color: m.postedToday ? p.soft : p.ink, fontFamily: 'DMSans_700Bold' }}
+            style={{ fontSize: z(12), color: m.postedToday ? p.soft : p.ink, fontFamily: 'DMSans_700Bold' }}
           />
         </FlexWidget>
         {data ? (
@@ -144,8 +145,11 @@ function View({ data, p, days }: { data: WidgetData | null; p: Palette; days: nu
       <FlexWidget style={{ flexDirection: 'row', justifyContent: 'space-between', width: 'match_parent' }}>
         {m.row.map((d, i) => (
           <FlexWidget key={i} style={{ flexDirection: 'column', alignItems: 'center' }}>
-            <TextWidget text={d.label} style={{ fontSize: 11, color: d.isToday ? p.ink : p.soft, fontFamily: 'DMSans_700Bold', marginBottom: 3 }} />
-            <SvgWidget svg={dot(d.kind, p)} style={{ height: 28, width: 28 }} />
+            <TextWidget
+              text={d.label}
+              style={{ fontSize: z(11), color: d.isToday ? p.ink : p.soft, fontFamily: 'DMSans_700Bold', marginBottom: z(4) }}
+            />
+            <SvgWidget svg={dot(d.kind, p)} style={{ height: z(28), width: z(28) }} />
           </FlexWidget>
         ))}
       </FlexWidget>
@@ -155,9 +159,15 @@ function View({ data, p, days }: { data: WidgetData | null; p: Palette; days: nu
 
 /** How many days fit: a full week on a wide widget, five when it's squeezed. */
 export const daysFor = (widthDp?: number) => (widthDp && widthDp < 250 ? 5 : 7);
+/** Taller widgets get bigger dots and text, so there's no empty band in the middle. */
+export const scaleFor = (heightDp?: number) => (!heightDp ? 1 : Math.max(1, Math.min(1.35, heightDp / 140)));
 
 /** Light and dark versions: Android picks the one that matches the phone. */
-export function orbitWidget(data: WidgetData | null, widthDp?: number) {
+export function orbitWidget(data: WidgetData | null, widthDp?: number, heightDp?: number) {
   const days = daysFor(widthDp);
-  return { light: <View data={data} p={LIGHT} days={days} />, dark: <View data={data} p={DARK} days={days} /> };
+  const k = scaleFor(heightDp);
+  return {
+    light: <View data={data} p={LIGHT} days={days} k={k} />,
+    dark: <View data={data} p={DARK} days={days} k={k} />,
+  };
 }

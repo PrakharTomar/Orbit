@@ -14,7 +14,7 @@ async function handler(props: WidgetTaskHandlerProps) {
   if (props.widgetInfo.widgetName !== WIDGET_NAME) return;
   if (props.widgetAction === 'WIDGET_DELETED') return;
   try {
-    props.renderWidget(orbitWidget(await loadWidgetData(), props.widgetInfo.width));
+    props.renderWidget(orbitWidget(await loadWidgetData(), props.widgetInfo.width, props.widgetInfo.height));
   } catch (e) {
     console.warn('[OrbitWidget] background draw failed', e);
   }
@@ -29,8 +29,10 @@ let latest: WidgetData | null = null;
 
 /** Draw every Orbit widget on the home screen with these numbers (or the saved ones). */
 async function redraw(d: WidgetData | null) {
+  // The emulator test build leaves all drawing to Android's background route, to prove it works.
+  if (process.env.EXPO_PUBLIC_WIDGET_DEMO === '1') return;
   try {
-    await requestWidgetUpdate({ widgetName: WIDGET_NAME, renderWidget: (info) => orbitWidget(d, info.width) });
+    await requestWidgetUpdate({ widgetName: WIDGET_NAME, renderWidget: (info) => orbitWidget(d, info.width, info.height) });
   } catch (e) {
     console.warn('[OrbitWidget] draw failed', e);
   }

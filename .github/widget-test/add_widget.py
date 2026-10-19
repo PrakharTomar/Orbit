@@ -40,6 +40,8 @@ if not added:
     shot('no-dialog'); print('No add-widget dialog'); sys.exit(1)
 time.sleep(5); d.press('home'); time.sleep(15); shot('widget-light')
 
-adb('cmd', 'uimode', 'night', 'yes'); time.sleep(8); d.press('home'); time.sleep(5); shot('widget-dark')
-adb('cmd', 'uimode', 'night', 'no'); time.sleep(8); d.press('home'); time.sleep(5); shot('widget-light-again')
+# Close Orbit completely: from here on only the background route can draw the widget.
+adb('am', 'force-stop', 'in.orbitapp.friends'); time.sleep(3)
+adb('cmd', 'uimode', 'night', 'yes'); time.sleep(15); d.press('home'); time.sleep(5); shot('widget-dark')
+adb('cmd', 'uimode', 'night', 'no'); time.sleep(15); d.press('home'); time.sleep(5); shot('widget-light-again')
 print('done')
