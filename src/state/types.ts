@@ -44,7 +44,20 @@ export type Member = {
   homeStation?: string | null; // nearest metro station to home
   workStation?: string | null; // nearest metro station to work or college
   upiId?: string | null; // for paying back bill splits
+  birthday?: Birthday | null; // day and month only
   role?: 'admin' | 'member';
+};
+
+export type Birthday = { month: number; day: number }; // month 1-12
+
+/** A secret gift pool for a friend's birthday. The birthday person never sees it. */
+export type GiftPool = {
+  id: string;
+  forId: string;
+  organizerId: string;
+  idea: string;
+  upiId: string | null;
+  chips: { memberId: string; amount: number; paid: boolean }[];
 };
 
 export type Message =
@@ -285,6 +298,13 @@ export type Store = {
   resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
 
   setStations: (home: string | null, work: string | null) => Promise<void>;
+
+  // Birthdays
+  setBirthday: (b: Birthday | null) => Promise<void>;
+  giftPools: GiftPool[];
+  startGiftPool: (forId: string, idea: string, upiId: string) => Promise<boolean>;
+  chipIn: (poolId: string, amount: number) => Promise<void>;
+  markChipPaid: (poolId: string, memberId: string, paid: boolean) => Promise<void>;
 
   // Group admin and safety
   isAdmin: boolean;

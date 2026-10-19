@@ -19,7 +19,25 @@ import { sampleEntries, sampleMission, samplePastPhotos, sampleQuiz, sampleRevea
 import { dayNumber, todayIST, weekdayIndex } from '../lib/dates';
 import { addDays, gameOfTheDay, GameId, questionOfTheDay, weeklyGame, WeeklyGameId } from '../lib/daily';
 import { Platform } from 'react-native';
-import { FreeTime, GameEntry, PRICES, Reaction, Shop, Member, Message, Plan, Pledge, PlayInput, Reminder, Rsvp, Status, Store, Toast } from './types';
+import { birthdayIn } from '../lib/birthdays';
+import {
+  FreeTime,
+  GameEntry,
+  GiftPool,
+  PRICES,
+  Reaction,
+  Shop,
+  Member,
+  Message,
+  Plan,
+  Pledge,
+  PlayInput,
+  Reminder,
+  Rsvp,
+  Status,
+  Store,
+  Toast,
+} from './types';
 import { StoreContext } from './context';
 import { deriveGame } from './gameDerive';
 import { DEFAULT_PREFS, NotifyPrefs } from '../lib/notifyPrefs';
@@ -38,7 +56,24 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
   const today = todayIST();
   const isPractice = !!practice;
   const [status, setStatus] = useState<Status>(isPractice ? 'ready' : 'signedOut');
-  const [members, setMembers] = useState<Member[]>(initialMembers);
+  // Sample birthdays: Kabir's is today, Riya's is in 5 days (with a gift pool going), Zoya's in a few weeks.
+  const [members, setMembers] = useState<Member[]>(() => {
+    const bdays: Record<string, number> = { kabir: 0, riya: 5, zoya: 23, dev: 140 };
+    return initialMembers.map((m) => (m.id in bdays ? { ...m, birthday: birthdayIn(bdays[m.id], todayIST()) } : m));
+  });
+  const [giftPools, setGiftPools] = useState<GiftPool[]>([
+    {
+      id: 'pool-riya',
+      forId: 'riya',
+      organizerId: 'kabir',
+      idea: 'Coldplay tickets (the good seats)',
+      upiId: 'kabir@okaxis',
+      chips: [
+        { memberId: 'kabir', amount: 800, paid: true },
+        { memberId: 'zoya', amount: 500, paid: false },
+      ],
+    },
+  ]);
   const game = useMemo(() => gameOfTheDay(SAMPLE_GROUP.id, today, undefined, practice?.game), [today, practice?.game]);
   const week = useMemo(() => weeklyGame(today, practice?.weekly), [today, practice?.weekly]);
   const seeds = useMemo(() => sampleEntries(today, week.weekStart), [today, week.weekStart]);
@@ -301,6 +336,40 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         if (done) celebrate(25, 'Pledge kept!');
       },
       loadWrapped: async (day) => sampleWrapped(day, members),
+      setBirthday: async (b) => {
+        setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, birthday: b } : m)));
+        key.current += 1;
+        setToast({ key: key.current, text: b ? 'Birthday saved 🎂' : 'Birthday removed', kind: 'points' });
+      },
+      giftPools: giftPools.filter((p) => p.forId !== ME),
+      startGiftPool: async (forId, idea, upiId) => {
+        if (giftPools.some((p) => p.forId === forId)) return false;
+        setGiftPools((ps) => [{ id: `pool-${forId}`, forId, organizerId: ME, idea, upiId: upiId.trim() || null, chips: [] }, ...ps]);
+        if (upiId.trim()) setMyUpi(upiId.trim());
+        key.current += 1;
+        setToast({ key: key.current, text: 'Gift pool started. Shh! 🎁', kind: 'points' });
+        return true;
+      },
+      chipIn: async (poolId, amount) => {
+        setGiftPools((ps) =>
+          ps.map((p) =>
+            p.id !== poolId
+              ? p
+              : {
+                  ...p,
+                  chips: [
+                    ...p.chips.filter((c) => c.memberId !== ME),
+                    { memberId: ME, amount, paid: p.chips.find((c) => c.memberId === ME)?.paid ?? false },
+                  ],
+                }
+          )
+        );
+      },
+      markChipPaid: async (poolId, memberId, paid) => {
+        setGiftPools((ps) =>
+          ps.map((p) => (p.id !== poolId ? p : { ...p, chips: p.chips.map((c) => (c.memberId === memberId ? { ...c, paid } : c)) }))
+        );
+      },
       setStations: async (home, work) => {
         setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, homeStation: home, workStation: work } : m)));
       },
@@ -314,6 +383,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       },
     };
   }, [
+    giftPools,
     blocked,
     notifyPrefs,
     myUpi,

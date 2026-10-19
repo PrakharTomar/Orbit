@@ -1,8 +1,8 @@
 // What happens after a plan locks in: "On my way" on the day, a shared photo dump, and splitting the bill.
 import React, { useState } from 'react';
-import { Image, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useStore } from '../state/store';
+import { payByUpi } from '../lib/upi';
 import { CheckIn, Plan, UNKNOWN_MEMBER } from '../state/types';
 import { pickPhoto } from '../lib/pickPhoto';
 import { colors, fonts, onBright, type } from '../theme';
@@ -153,14 +153,7 @@ function BillSplitBox({ plan }: { plan: Plan }) {
                       <Button
                         label={`Pay ${rupees(s.amount)}`}
                         small
-                        onPress={async () => {
-                          const url = `upi://pay?pa=${encodeURIComponent(split.upiId!)}&pn=${encodeURIComponent(payer.name)}&am=${s.amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Orbit: ${plan.title}`.slice(0, 50))}`;
-                          try {
-                            await Linking.openURL(url);
-                          } catch {
-                            await Clipboard.setStringAsync(split.upiId!);
-                          }
-                        }}
+                        onPress={() => payByUpi(split.upiId!, payer.name, s.amount, `Orbit: ${plan.title}`)}
                       />
                     )}
                     {canTick && (

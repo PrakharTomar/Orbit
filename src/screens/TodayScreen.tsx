@@ -7,6 +7,7 @@ import { GameCard } from '../components/GameCard';
 import { Grid } from '../components/Grid';
 import { TodayChecklist, TodaySection } from '../components/TodayChecklist';
 import { Confetti } from '../components/Confetti';
+import { BirthdayBanner } from '../components/Birthdays';
 import { PhotoSheet, ReactionPills } from '../components/Reactions';
 import { ChevronDown } from '../components/Icons';
 import { isGridGame } from '../lib/daily';
@@ -60,6 +61,7 @@ export function TodayScreen() {
       >
         <Text style={type.small}>{todayLabel()}</Text>
         <Text style={[type.hero, { marginTop: 2 }]}>{posted ? 'You’re in orbit today' : 'Your tile is still empty'}</Text>
+        <BirthdayBanner />
 
         <TodayChecklist onJump={jump} onAllDone={() => setBurst((b) => b + 1)} />
 

@@ -19,6 +19,7 @@ import {
   planStatus,
   Report,
   BillSplit,
+  GiftPool,
   CheckIn,
   Emoji,
   Shop,
@@ -76,6 +77,7 @@ type GroupData = {
   shop: Shop;
   blocked: string[];
   reports: Report[];
+  giftPools: GiftPool[];
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -177,10 +179,11 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     freezeRes,
     blocksRes,
     reportsRes,
+    poolsRes,
   ] = await Promise.all([
     c
       .from('group_members')
-      .select('user_id, color, role, joined_at, profiles(name, home_station, work_station, upi_id)')
+      .select('user_id, color, role, joined_at, profiles(name, home_station, work_station, upi_id, birth_month, birth_day)')
       .eq('group_id', gid)
       .order('joined_at'),
     c.rpc('group_scores', { gid }),
@@ -238,7 +241,22 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .eq('group_id', gid)
       .order('created_at', { ascending: false })
       .limit(50),
+    // Gift pools started in the last 60 days (the database hides your own from you).
+    c
+      .from('gift_pools')
+      .select('id, for_user, organizer, idea, upi_id, gift_chips(user_id, amount, paid)')
+      .eq('group_id', gid)
+      .gte('created_at', new Date(Date.now() - 60 * 86400_000).toISOString())
+      .order('created_at', { ascending: false }),
   ]);
+  const giftPools: GiftPool[] = ((poolsRes.error ? [] : (poolsRes.data ?? [])) as any[]).map((p) => ({
+    id: p.id,
+    forId: p.for_user,
+    organizerId: p.organizer,
+    idea: p.idea,
+    upiId: p.upi_id ?? null,
+    chips: ((p.gift_chips ?? []) as any[]).map((ch) => ({ memberId: ch.user_id, amount: Number(ch.amount), paid: !!ch.paid })),
+  }));
   const blocked = ((blocksRes.error ? [] : (blocksRes.data ?? [])) as any[]).map((b) => b.blocked_id as string);
   const reports: Report[] = ((reportsRes.error ? [] : (reportsRes.data ?? [])) as any[]).map((r) => ({
     id: r.id,
@@ -345,6 +363,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       streak: s?.streak ?? 0,
       homeStation: m.profiles?.home_station ?? null,
       upiId: m.profiles?.upi_id ?? null,
+      birthday: m.profiles?.birth_month ? { month: m.profiles.birth_month, day: m.profiles.birth_day } : null,
       workStation: m.profiles?.work_station ?? null,
     };
   });
@@ -450,6 +469,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     shop,
     blocked,
     reports,
+    giftPools,
   };
 }
 
@@ -599,6 +619,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       'member_titles',
       'game_picks',
       'reports',
+      'gift_pools',
     ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
@@ -613,7 +634,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       if (change.eventType !== 'DELETE' && row.group_id !== groupId) return;
       setReaction(`${row.target_kind}:${row.target_id}`, row.user_id, change.eventType === 'DELETE' ? null : row.emoji);
     });
-    for (const t of ['plan_rsvps', 'plan_checkins', 'plan_photos', 'plan_splits', 'split_shares']) {
+    for (const t of ['plan_rsvps', 'plan_checkins', 'plan_photos', 'plan_splits', 'split_shares', 'gift_chips']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, reloadSoon);
     }
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, reloadSoon);
@@ -1121,6 +1142,36 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           })),
         };
       },
+      setBirthday: (b) =>
+        act(async () => {
+          const { error } = await db()
+            .from('profiles')
+            .update({ birth_month: b?.month ?? null, birth_day: b?.day ?? null })
+            .eq('id', uid);
+          if (error) throw error;
+          show(b ? 'Birthday saved 🎂' : 'Birthday removed', 'points');
+        }),
+      giftPools: data?.giftPools ?? [],
+      startGiftPool: async (forId, idea, upiId) => {
+        let ok = false;
+        await act(async () => {
+          const { error } = await db().rpc('start_gift_pool', { gid, who: forId, idea, upi: upiId.trim() || null });
+          if (error) throw error;
+          show('Gift pool started. Shh! 🎁', 'points');
+          ok = true;
+        });
+        return ok;
+      },
+      chipIn: (poolId, amount) =>
+        act(async () => {
+          const { error } = await db().rpc('chip_in', { pid: poolId, amount });
+          if (error) throw error;
+        }),
+      markChipPaid: (poolId, memberId, paid) =>
+        act(async () => {
+          const { error } = await db().rpc('mark_chip_paid', { pid: poolId, who: memberId, is_paid: paid });
+          if (error) throw error;
+        }),
       setStations: (home, work) =>
         act(async () => {
           const { error } = await db().from('profiles').update({ home_station: home, work_station: work }).eq('id', uid);

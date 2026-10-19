@@ -16,6 +16,7 @@ import { useStore } from '../state/store';
 import { inviteLink } from '../lib/invite';
 import { HomeScreenTip } from '../components/InviteBits';
 import { AppearanceCard } from '../components/Appearance';
+import { BirthdaysSection } from '../components/Birthdays';
 import { Reminder, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 
@@ -74,6 +75,11 @@ export function UsScreen() {
       </View>
 
       {group && <Invite name={group.name} code={group.inviteCode} count={members.length} />}
+
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Birthdays" />
+        <BirthdaysSection />
+      </View>
 
       <View style={{ marginTop: 28 }}>
         <SectionTitle title="Group Wrapped" />
