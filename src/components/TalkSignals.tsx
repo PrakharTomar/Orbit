@@ -30,10 +30,10 @@ function names(list: string[]): string {
   return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
 }
 
+/** Signals sent to you, and your own (sending one is in QuickActions). */
 export function TalkSection() {
   const { talkSignals, me, blocked } = useStore();
   const [now, setNow] = useState(Date.now());
-  const [open, setOpen] = useState(false);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
@@ -41,22 +41,13 @@ export function TalkSection() {
   const live = talkSignals.filter((t) => t.until > now && !blocked.includes(t.fromId));
   const incoming = live.filter((t) => t.fromId !== me.id && t.to.some((r) => r.memberId === me.id));
   const mine = live.find((t) => t.fromId === me.id);
-
+  if (incoming.length === 0 && !mine) return null;
   return (
     <View style={{ marginTop: 10, gap: 10 }}>
       {incoming.map((t) => (
         <Incoming key={t.id} signal={t} />
       ))}
       {mine && <Mine signal={mine} />}
-      {open ? (
-        <SendForm onDone={() => setOpen(false)} />
-      ) : (
-        !mine && (
-          <Pressable onPress={() => setOpen(true)} style={styles.starter} accessibilityRole="button">
-            <Text style={styles.starterText}>{tr('💬 Need to talk?')}</Text>
-          </Pressable>
-        )
-      )}
     </View>
   );
 }
@@ -123,7 +114,7 @@ function Mine({ signal }: { signal: TalkSignal }) {
   );
 }
 
-function SendForm({ onDone }: { onDone: () => void }) {
+export function SendForm({ onDone }: { onDone: () => void }) {
   const { members, me, blocked, sendTalk, busy } = useStore();
   const [kind, setKind] = useState<TalkKind | null>(null);
   const [people, setPeople] = useState<string[]>([]);
@@ -207,17 +198,6 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.tintLilac, borderRadius: 20, borderWidth: outline, borderColor: colors.ink, padding: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  starter: {
-    alignSelf: 'flex-start',
-    borderWidth: 2,
-    borderColor: colors.ink,
-    borderStyle: 'dashed',
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: colors.card,
-  },
-  starterText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   choice: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: colors.card },
   choiceText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
   kind: { borderWidth: 2, borderColor: colors.ink, borderRadius: 14, padding: 10, backgroundColor: colors.card },

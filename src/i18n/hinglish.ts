@@ -54,6 +54,7 @@ export const HINGLISH: Record<string, string> = {
   'You’re': 'Tum',
   '{0} is': '{0}',
   at: 'abhi yahan:',
+  '📍 Drop in': '📍 Drop in karo',
   '{0} asked if you can call 📞': '{0} pooch rahe hain, call kar sakte ho? 📞',
   '{0} could use someone to talk to 💬': '{0} ko kisi se baat karni hai 💬',
   '{0} would love some company 🫂': '{0} ko kisi ka saath chahiye 🫂',

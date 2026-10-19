@@ -32,32 +32,22 @@ function names(list: string[]): string {
 
 const mapsSearch = (place: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, Delhi`)}`;
 
+/** The group's live drop-ins (starting one is in QuickActions). */
 export function DropInsSection() {
-  const { dropIns, me, blocked } = useStore();
+  const { dropIns, blocked } = useStore();
   const [now, setNow] = useState(Date.now());
-  const [starting, setStarting] = useState(false);
   // Re-check every 30 seconds so ended drop-ins disappear and "time left" stays right.
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
   const live = dropIns.filter((d) => d.until > now && !blocked.includes(d.memberId));
-  const mineLive = live.some((d) => d.memberId === me.id);
-
+  if (live.length === 0) return null;
   return (
     <View style={{ marginTop: 12, gap: 10 }}>
       {live.map((d) => (
         <DropInCard key={d.id} drop={d} now={now} />
       ))}
-      {starting ? (
-        <StartDropIn onDone={() => setStarting(false)} />
-      ) : (
-        !mineLive && (
-          <Pressable onPress={() => setStarting(true)} style={styles.starter} accessibilityRole="button">
-            <Text style={styles.starterText}>{tr('📍 Out somewhere? Drop in')}</Text>
-          </Pressable>
-        )
-      )}
     </View>
   );
 }
@@ -127,7 +117,7 @@ function DropInCard({ drop, now }: { drop: DropIn; now: number }) {
   );
 }
 
-function StartDropIn({ onDone }: { onDone: () => void }) {
+export function StartDropIn({ onDone }: { onDone: () => void }) {
   const { startDropIn, me, busy } = useStore();
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
@@ -199,17 +189,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   place: { color: colors.violet, textDecorationLine: 'underline' },
-  starter: {
-    alignSelf: 'flex-start',
-    borderWidth: 2,
-    borderColor: colors.ink,
-    borderStyle: 'dashed',
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: colors.card,
-  },
-  starterText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   choice: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.card },
   choiceText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   chip: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.card },

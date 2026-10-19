@@ -11,6 +11,7 @@ import { BirthdayBanner } from '../components/Birthdays';
 import { ThrowbackCard } from '../components/Throwback';
 import { DropInsSection } from '../components/DropIns';
 import { TalkSection } from '../components/TalkSignals';
+import { QuickActions } from '../components/QuickActions';
 import { PhotoSheet, ReactionPills } from '../components/Reactions';
 import { ChevronDown } from '../components/Icons';
 import { isGridGame } from '../lib/daily';
@@ -89,6 +90,8 @@ export function TodayScreen() {
               ? tr('Post before midnight to keep your {0}-day streak.', me.streak)
               : tr('Post before midnight to start your streak.')}
         </Text>
+
+        <QuickActions />
 
         <View style={styles.section} ref={spots.photo} collapsable={false}>
           <SectionTitle title={tr('Today’s photos')} />
