@@ -1,12 +1,16 @@
-// Notifications are scheduled on each phone (no push server, so they stay free).
-// Every member's phone schedules the same group reminders for the same time, so everyone hears at once.
-// Each time the app opens, the next 7 days are rescheduled from the latest group data.
+// Notifications.
+// - Reminders are scheduled on each phone (no server needed, so they stay free). Every member's phone
+//   schedules the same group reminders for the same time, so everyone hears at once. Each time the app
+//   opens, the next 7 days are rescheduled from the latest group data.
+// - Chat messages arrive as pushes sent by the server (see registerPush).
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
-import { dayIST, istMoment } from './dates';
-import { gameOfTheDay, SAME_SHOT_OPENS } from './daily';
+import Constants from 'expo-constants';
+import { Linking, Platform } from 'react-native';
+import { dayIST, dayNumber, istMoment, weekdayIndex } from './dates';
+import { gameOfTheDay, questionOfTheDay, SAME_SHOT_OPENS, weeklyGame } from './daily';
 
 export type ReminderLike = { title: string; dueDate: string; repeat: 'once' | 'daily' | 'weekly'; time: string };
+export type TapData = { tab?: 'today' | 'chat' | 'plans' | 'play' | 'us'; groupId?: string; kind?: string };
 
 let prepared: Promise<boolean> | null = null;
 
@@ -15,21 +19,19 @@ export function prepareNotifications(): Promise<boolean> {
   if (!prepared) {
     prepared = (async () => {
       Notifications.setNotificationHandler({
-        handleNotification: async () => ({
-          shouldPlaySound: false,
-          shouldSetBadge: false,
-          shouldShowBanner: true,
-          shouldShowList: true,
-        }),
+        handleNotification: async (n) => {
+          // A chat push while Orbit is open: the message already shows in the app, so stay quiet.
+          const chat = (n.request.content.data as TapData | undefined)?.kind === 'chat';
+          return { shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: !chat, shouldShowList: !chat };
+        },
       });
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'Orbit',
-          importance: Notifications.AndroidImportance.HIGH,
-        });
+        await Notifications.setNotificationChannelAsync('default', { name: 'Reminders and games', importance: Notifications.AndroidImportance.HIGH });
+        await Notifications.setNotificationChannelAsync('chat', { name: 'Chat messages', importance: Notifications.AndroidImportance.HIGH });
       }
       const current = await Notifications.getPermissionsAsync();
       if (current.granted) return true;
+      if (!current.canAskAgain) return false;
       const asked = await Notifications.requestPermissionsAsync();
       return asked.granted;
     })();
@@ -37,40 +39,140 @@ export function prepareNotifications(): Promise<boolean> {
   return prepared;
 }
 
-type Planned = { at: Date; title: string; body: string };
+/** 'on', 'off' (blocked in the phone's settings), or 'unsupported' (the web preview). */
+export async function notificationStatus(): Promise<'on' | 'off' | 'unsupported'> {
+  if (Platform.OS === 'web') return 'unsupported';
+  const p = await Notifications.getPermissionsAsync();
+  return p.granted ? 'on' : 'off';
+}
+
+/** Asks again if allowed; otherwise opens Orbit's page in the phone's settings. */
+export async function turnOnNotifications(): Promise<boolean> {
+  prepared = null;
+  if (await prepareNotifications()) return true;
+  await Linking.openSettings();
+  return false;
+}
+
+/** A notification in 3 seconds, to check they work on this phone. */
+export async function sendTest(): Promise<boolean> {
+  if (!(await prepareNotifications())) return false;
+  await Notifications.scheduleNotificationAsync({
+    content: { title: '🪐 Orbit says hi', body: 'Notifications work. Your friends can’t escape you now.', data: { tab: 'us' } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: 'default' },
+  });
+  return true;
+}
+
+/** Calls back when someone taps a notification, including the one that opened the app. */
+export function onNotificationTap(cb: (data: TapData) => void): () => void {
+  if (Platform.OS === 'web') return () => {};
+  Notifications.getLastNotificationResponseAsync()
+    .then((r) => r && cb((r.notification.request.content.data ?? {}) as TapData))
+    .catch(() => {});
+  const sub = Notifications.addNotificationResponseReceivedListener((r) => cb((r.notification.request.content.data ?? {}) as TapData));
+  return () => sub.remove();
+}
+
+/**
+ * This phone's push address, for chat notifications. Needs the app build that includes Firebase;
+ * on older builds it quietly returns null.
+ */
+export async function pushToken(): Promise<string | null> {
+  if (Platform.OS !== 'android') return null;
+  try {
+    if (!(await prepareNotifications())) return null;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
+    const t = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    return t.data;
+  } catch {
+    return null;
+  }
+}
+
+// A little variety: the same day always picks the same line, so the group hears the same thing.
+const pick = <T,>(list: T[], day: string, salt: number) => list[(dayNumber(day) + salt) % list.length];
+
+const GAME_LINES = [
+  'Five minutes, tops. Beat {group} to it.',
+  'Your thumbs need a warm-up. Play before midnight.',
+  'Today’s bragging rights are up for grabs.',
+  'Someone in {group} is already winning. Fix that.',
+];
+const PHOTO_TITLES = ['📸 Lunch-break photo?', '📸 Your tile is still empty', '📸 Snap something. Anything.'];
+const PHOTO_LINES = [
+  'One photo and your tile stops looking lonely.',
+  'Everyone else’s photos are blurred until you post yours.',
+  'Your streak is watching you.',
+];
+const LAST_CALL = ['⏰ Last call, {group}', '⏰ Midnight is coming', '⏰ 2½ hours to go'];
+
+type Planned = { at: Date; title: string; body: string; tab: TapData['tab'] };
 
 export async function scheduleWeek(opts: {
   groupId: string;
   groupName: string;
   groupStart?: string;
   postedToday: boolean;
+  playedToday: boolean;
+  answeredToday: boolean;
   reminders: ReminderLike[];
 }) {
   if (!(await prepareNotifications())) return;
   const now = Date.now();
   const planned: Planned[] = [];
+  const g = (s: string) => s.replace('{group}', opts.groupName);
 
   for (let offset = 0; offset < 7; offset++) {
     const day = dayIST(offset);
+    const isToday = offset === 0;
+    const posted = isToday && opts.postedToday;
+    const played = isToday && opts.playedToday;
+    const answered = isToday && opts.answeredToday;
     const game = gameOfTheDay(opts.groupId, day, opts.groupStart);
-    planned.push({ at: istMoment(day, '08:00'), title: `Game of the day: ${game.name}`, body: `${opts.groupName} plays before midnight.` });
-    if (game.id === 'same-shot') {
-      planned.push({ at: istMoment(day, SAME_SHOT_OPENS), title: 'Same Shot is open', body: `${game.prompt}. Everyone shoots it now.` });
+
+    planned.push({ at: istMoment(day, '08:00'), title: `🎲 Today’s game: ${game.name}`, body: g(pick(GAME_LINES, day, 0)), tab: 'today' });
+    if (!posted) planned.push({ at: istMoment(day, '13:00'), title: pick(PHOTO_TITLES, day, 1), body: pick(PHOTO_LINES, day, 2), tab: 'today' });
+    if (game.id === 'same-shot' && !played) {
+      planned.push({ at: istMoment(day, SAME_SHOT_OPENS), title: `📷 Same Shot: ${game.prompt}`, body: 'Everyone shoots it now. Best shot wins the vote.', tab: 'today' });
     }
-    planned.push({ at: istMoment(day, '20:00'), title: 'Daily question is up', body: 'Answer it to see what everyone said.' });
-    if (!(offset === 0 && opts.postedToday)) {
-      planned.push({ at: istMoment(day, '21:30'), title: 'Your tile is still empty', body: 'Post today’s photo to keep your streak.' });
+    if (!answered) planned.push({ at: istMoment(day, '20:00'), title: '🤔 Tonight’s question is up', body: questionOfTheDay(opts.groupId, day), tab: 'today' });
+
+    const left = [!posted && 'your photo', !played && 'today’s game'].filter(Boolean) as string[];
+    if (left.length) {
+      planned.push({
+        at: istMoment(day, '21:30'),
+        title: g(pick(LAST_CALL, day, 3)),
+        body: `${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still waiting. Don’t break the streak.`.replace(/^./, (c) => c.toUpperCase()),
+        tab: 'today',
+      });
     }
+
+    const weekday = weekdayIndex(day);
+    if (weekday === 1) {
+      const wk = weeklyGame(day);
+      planned.push({
+        at: istMoment(day, '09:00'),
+        title: `🗓️ This week: ${wk.name}`,
+        body: wk.id === 'secret-mission' ? 'Your secret target is waiting on the Play tab. Shh.' : '26 letters, 7 days. A to Z, go.',
+        tab: 'play',
+      });
+    }
+    if (weekday === 0) {
+      planned.push({ at: istMoment(day, '19:00'), title: '🎧 The Sunday episode is ready', body: 'Hear everyone’s week in their own voice.', tab: 'us' });
+    }
+
     for (const r of opts.reminders) {
       if (day > r.dueDate) continue;
       const due = day === r.dueDate;
       const weeklyHit = (Date.parse(r.dueDate) - Date.parse(day)) % (7 * 86400000) === 0;
       if (r.repeat === 'daily' || (r.repeat === 'weekly' && weeklyHit) || due) {
-        const left = Math.round((Date.parse(r.dueDate) - Date.parse(day)) / 86400000);
+        const daysLeft = Math.round((Date.parse(r.dueDate) - Date.parse(day)) / 86400000);
         planned.push({
           at: istMoment(day, r.time),
-          title: r.title,
-          body: due ? 'It’s today!' : `${left} day${left === 1 ? '' : 's'} to go.`,
+          title: `🔔 ${r.title}`,
+          body: due ? 'It’s today!' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} to go.`,
+          tab: 'us',
         });
       }
     }
@@ -80,9 +182,8 @@ export async function scheduleWeek(opts: {
   for (const p of planned) {
     if (p.at.getTime() <= now + 30_000) continue;
     await Notifications.scheduleNotificationAsync({
-      content: { title: p.title, body: p.body },
+      content: { title: p.title, body: p.body, data: { tab: p.tab, groupId: opts.groupId } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: 'default' },
     });
   }
 }
-

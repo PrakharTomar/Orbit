@@ -1,10 +1,11 @@
 // Us: this week's leaderboard, inviting friends, group reminders, and account settings.
-import React, { useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AppState, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { MyStations } from '../components/Meet';
 import { WrappedSection } from '../components/Wrapped';
+import { notificationStatus, sendTest, turnOnNotifications } from '../lib/notifications';
 import { EpisodeCard } from '../components/Voice';
 import { BellIcon, FlameIcon, PlusIcon } from '../components/Icons';
 import { daysUntil, parseShortDate, shortDate } from '../lib/dates';
@@ -108,6 +109,11 @@ export function UsScreen() {
         <MyStations key={`${me.homeStation}|${me.workStation}`} />
       </View>
 
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Notifications" />
+        <NotificationsCard />
+      </View>
+
       <Settings />
     </ScrollView>
   );
@@ -176,6 +182,49 @@ function AddReminder({ onDone }: { onDone: () => void }) {
         />
         <Button label="Cancel" small variant="secondary" onPress={onDone} />
       </View>
+    </Card>
+  );
+}
+
+/** Shows whether notifications are on for Orbit, and sends a test one. */
+function NotificationsCard() {
+  const [state, setState] = useState<'on' | 'off' | 'unsupported' | null>(null);
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    notificationStatus().then(setState);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && notificationStatus().then(setState));
+    return () => sub.remove();
+  }, []);
+  if (state === null) return null;
+  if (state === 'unsupported') {
+    return (
+      <Card>
+        <Text style={type.body}>Notifications work in the Orbit app on your phone.</Text>
+      </Card>
+    );
+  }
+  return (
+    <Card style={{ gap: 10 }} tint={state === 'off' ? '#FFE3E3' : undefined}>
+      <Text style={type.bodyStrong}>{state === 'on' ? 'Notifications are on' : 'Notifications are off for Orbit'}</Text>
+      <Text style={type.small}>
+        {state === 'on'
+          ? 'You get the game at 8 am, a photo nudge at 1 pm, tonight’s question at 8 pm and a last call at 9:30 pm if anything’s left.'
+          : 'Turn them on so you hear about games, questions and your friends’ reminders.'}
+      </Text>
+      {state === 'on' ? (
+        <Button
+          label={sent ? 'Sent! Check your notifications' : 'Send me a test'}
+          small
+          variant="secondary"
+          onPress={async () => setSent(await sendTest())}
+          style={{ alignSelf: 'flex-start' }}
+        />
+      ) : (
+        <Button label="Turn on notifications" small onPress={async () => (await turnOnNotifications()) && setState('on')} style={{ alignSelf: 'flex-start' }} />
+      )}
+      {state === 'on' && sent && (
+        <Text style={type.small}>Nothing showed up? Check that battery saver isn’t blocking Orbit in your phone’s settings.</Text>
+      )}
     </Card>
   );
 }

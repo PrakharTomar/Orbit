@@ -17,7 +17,7 @@ export type Member = {
 };
 
 export type Message =
-  | { id: string; type: 'text'; memberId: string; text: string; time: string }
+  | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
   | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string }
   | { id: string; type: 'pledge'; time: string; pledgeId: string; memberId: string };

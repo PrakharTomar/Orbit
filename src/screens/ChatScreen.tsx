@@ -74,7 +74,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
     return (
       <View key={msg.id} style={[styles.row, mine && { justifyContent: 'flex-end' }, sameAsPrev && { marginTop: -6 }]}>
         {!mine && (sameAsPrev ? <View style={{ width: 32 }} /> : <Avatar member={sender} size={32} />)}
-        <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+        <View style={[styles.bubble, mine ? styles.mine : styles.theirs, msg.type === 'text' && msg.pending && { opacity: 0.6 }]}>
           {!mine && !sameAsPrev && <Text style={styles.sender}>{sender.name}</Text>}
           {msg.type === 'voice' ? (
             <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />

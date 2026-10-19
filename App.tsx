@@ -1,5 +1,5 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -21,10 +21,23 @@ import { PlansScreen } from './src/screens/PlansScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
 import { UsScreen } from './src/screens/UsScreen';
 import { colors, type } from './src/theme';
+import { onNotificationTap } from './src/lib/notifications';
 
 function Main() {
-  const { status, toast } = useStore();
+  const { status, toast, switchGroup, groups } = useStore();
   const [tab, setTab] = useState<TabKey>('today');
+
+  // Tapping a notification opens the right group and tab.
+  const nav = useRef({ switchGroup, groups });
+  nav.current = { switchGroup, groups };
+  useEffect(
+    () =>
+      onNotificationTap((d) => {
+        if (d.groupId && nav.current.groups.some((g) => g.id === d.groupId)) nav.current.switchGroup(d.groupId);
+        if (d.tab) setTab(d.tab);
+      }),
+    []
+  );
 
   let body: React.ReactNode;
   if (status === 'loading') {

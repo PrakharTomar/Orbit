@@ -11,10 +11,10 @@ import { dayIST, dayNumber, timeLabel, todayIST, weekNumber } from '../lib/dates
 import { gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily';
 import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
-import { scheduleWeek } from '../lib/notifications';
+import { pushToken, scheduleWeek } from '../lib/notifications';
 import { authParams } from '../lib/authParams';
 import { FreeTime, GameEntry, GameState, GroupInfo, Member, Message, Mission, MissionReveal, PastPhoto, Plan, Pledge, Quiz, Reminder, Rsvp, Status, Store, Toast, VoiceNote, WeeklyState } from './types';
-import { deriveGame } from './gameDerive';
+import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreContext } from './context';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -352,6 +352,22 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     reloadTimer.current = setTimeout(reload, 400);
   }, [reload]);
 
+  // Chat's fast lane: a new text message goes straight into the list, without reloading the whole group.
+  // tempId = the "Sending…" copy shown while your own message was on its way.
+  const addTextMessage = useCallback((row: any, tempId?: string) => {
+    setData((d) => {
+      if (!d) return d;
+      const id = String(row.id);
+      const msg: Message = { id, type: 'text', memberId: row.user_id ?? 'unknown', text: row.body ?? '', time: timeLabel(row.created_at) };
+      const isMyCopy = (m: Message) =>
+        m.id === tempId || (!tempId && m.type === 'text' && m.pending && m.memberId === msg.memberId && m.text === msg.text);
+      if (d.messages.some((m) => m.id === id)) return { ...d, messages: d.messages.filter((m) => m.id !== tempId) };
+      const at = d.messages.findIndex(isMyCopy);
+      const messages = at >= 0 ? d.messages.map((m, i) => (i === at ? msg : m)) : [...d.messages, msg];
+      return { ...d, messages };
+    });
+  }, []);
+
   useEffect(() => {
     if (!groupId) return;
     AsyncStorage.setItem(LAST_GROUP, groupId).catch(() => {});
@@ -360,20 +376,28 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     const channel = db().channel(`group-${groupId}`);
     const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes', 'pledges', 'availability'];
     for (const table of tables) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, reloadSoon);
+      channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
+        if (table === 'messages' && change.eventType === 'INSERT' && change.new?.kind === 'text') addTextMessage(change.new);
+        else reloadSoon();
+      });
     }
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'plan_rsvps' }, reloadSoon);
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, reloadSoon);
     channel.subscribe();
+    // Live updates pause while the app is in the background, so catch up when it comes back.
+    const resume = AppState.addEventListener('change', (s) => s === 'active' && reloadSoon());
     return () => {
+      resume.remove();
       db().removeChannel(channel);
     };
-  }, [groupId, reload, reloadSoon]);
+  }, [groupId, reload, reloadSoon, addTextMessage]);
 
   // Keep the next week of notifications in step with the group.
   useEffect(() => {
     if (!data || !group) return;
-    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, data.reminders]);
+    const playedToday = hasPlayed(data.gameState.game, data.gameState.progress, uid ?? '');
+    const answeredToday = data.answer !== null;
+    const sig = JSON.stringify([group.id, group.name, group.startDay, today, data.postedToday, playedToday, answeredToday, data.reminders]);
     if (sig === notifSignature.current) return;
     notifSignature.current = sig;
     scheduleWeek({
@@ -381,9 +405,22 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       groupName: group.name,
       groupStart: group.startDay,
       postedToday: data.postedToday,
+      playedToday,
+      answeredToday,
       reminders: data.reminders,
     }).catch(() => {});
-  }, [data, group, today]);
+  }, [data, group, today, uid]);
+
+  // Tell the server where to send chat pushes for this phone (only on app builds that support it).
+  const pushRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!uid) return;
+    pushToken().then((t) => {
+      if (!t) return;
+      pushRef.current = t;
+      db().rpc('register_push_token', { t }).then(() => {});
+    });
+  }, [uid]);
 
   // Runs an action, shows any error in plain words, then refreshes.
   const act = useCallback(
@@ -474,7 +511,12 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
             if (e2) throw e2;
           }
         }, 'none'),
-      signOut: () => act(async () => void (await db().auth.signOut()), 'none'),
+      signOut: () =>
+        act(async () => {
+          // Stop chat pushes to this phone for the account that's leaving.
+          if (pushRef.current) await db().rpc('unregister_push_token', { t: pushRef.current });
+          await db().auth.signOut();
+        }, 'none'),
       deleteAccount: () =>
         act(async () => {
           const { error } = await db().rpc('delete_my_account');
@@ -582,11 +624,22 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }),
 
       messages: data?.messages ?? [],
-      sendMessage: (text) =>
-        act(async () => {
-          const { error } = await db().from('messages').insert({ group_id: gid, user_id: uid, body: text });
-          if (error) throw error;
-        }),
+      // Shows the message at once as "Sending…", then swaps in the saved one. No full reload.
+      sendMessage: async (text) => {
+        const tempId = `tmp-${Date.now()}`;
+        setData((d) => (d ? { ...d, messages: [...d.messages, { id: tempId, type: 'text', memberId: uid!, text, time: 'Sending…', pending: true }] } : d));
+        const { data: row, error } = await db()
+          .from('messages')
+          .insert({ group_id: gid, user_id: uid, body: text })
+          .select('id, user_id, kind, body, created_at')
+          .single();
+        if (error || !row) {
+          setData((d) => (d ? { ...d, messages: d.messages.filter((m) => m.id !== tempId) } : d));
+          show(friendly(error ?? new Error('Message not sent')), 'error');
+          return;
+        }
+        addTextMessage(row, tempId);
+      },
 
       plans: data?.plans ?? [],
       rsvp: (planId, value) =>
@@ -683,7 +736,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (error) throw error;
         }),
     };
-  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show, revealed]);
+  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show, revealed, addTextMessage]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
