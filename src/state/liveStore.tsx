@@ -1306,6 +1306,16 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db().rpc('mark_chip_paid', { pid: poolId, who: memberId, is_paid: paid });
           if (error) throw error;
         }),
+      setName: async (name) => {
+        let ok = false;
+        await act(async () => {
+          const { error } = await db().from('profiles').update({ name }).eq('id', uid);
+          if (error) throw error;
+          show(tr('Name saved ✏️'), 'points');
+          ok = true;
+        });
+        return ok;
+      },
       setStations: (home, work) =>
         act(async () => {
           const { error } = await db().from('profiles').update({ home_station: home, work_station: work }).eq('id', uid);

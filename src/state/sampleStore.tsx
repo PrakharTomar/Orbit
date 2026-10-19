@@ -461,6 +461,12 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           ps.map((p) => (p.id !== poolId ? p : { ...p, chips: p.chips.map((c) => (c.memberId === memberId ? { ...c, paid } : c)) }))
         );
       },
+      setName: async (name) => {
+        setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, name } : m)));
+        key.current += 1;
+        setToast({ key: key.current, text: tr('Name saved ✏️'), kind: 'points' });
+        return true;
+      },
       setStations: async (home, work) => {
         setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, homeStation: home, workStation: work } : m)));
       },

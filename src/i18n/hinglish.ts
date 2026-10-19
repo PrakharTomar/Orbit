@@ -54,6 +54,13 @@ export const HINGLISH: Record<string, string> = {
   'You’re': 'Tum',
   '{0} is': '{0}',
   at: 'abhi yahan:',
+  'Name saved ✏️': 'Naam save ho gaya ✏️',
+  'Your name in the group': 'Group mein tumhara naam',
+  'What should friends call you?': 'Dost tumhe kya bulayein?',
+  'Your name': 'Tumhara naam',
+  'Everyone in your groups sees this name. Your avatar uses its first letter.':
+    'Tumhare saare groups yeh naam dekhte hain. Avatar mein iska pehla letter aata hai.',
+  'Preview: only changes the sample group.': 'Preview: sirf sample group mein badlega.',
   '📍 Drop in': '📍 Drop in karo',
   '{0} asked if you can call 📞': '{0} pooch rahe hain, call kar sakte ho? 📞',
   '{0} could use someone to talk to 💬': '{0} ko kisi se baat karni hai 💬',

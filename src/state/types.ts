@@ -317,6 +317,7 @@ export type Store = {
   resolvePledge: (pledgeId: string, done: boolean) => Promise<void>;
 
   setStations: (home: string | null, work: string | null) => Promise<void>;
+  setName: (name: string) => Promise<boolean>;
 
   throwback: Throwback | null;
 
