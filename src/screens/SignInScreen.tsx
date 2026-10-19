@@ -7,6 +7,7 @@ import { Button } from '../components/ui';
 import { HomeScreenTip } from '../components/InviteBits';
 import { useStore } from '../state/store';
 import { colors, fonts, type } from '../theme';
+import { tr } from '../lib/i18n';
 
 function OrbitMark() {
   return (
@@ -31,19 +32,19 @@ export function SignInScreen({ invited }: { invited?: boolean }) {
     <View style={styles.page}>
       <View style={styles.top}>
         <OrbitMark />
-        <Text style={styles.word}>orbit</Text>
-        <Text style={styles.line}>Keep your friends in orbit.</Text>
-        <Text style={[type.body, styles.sub]}>One photo a day, one game a day, and plans that actually happen.</Text>
+        <Text style={styles.word}>{tr('orbit')}</Text>
+        <Text style={styles.line}>{tr('Keep your friends in orbit.')}</Text>
+        <Text style={[type.body, styles.sub]}>{tr('One photo a day, one game a day, and plans that actually happen.')}</Text>
       </View>
       <View style={styles.actions}>
         <HomeScreenTip />
-        <Button label={busy ? 'Opening Google…' : 'Continue with Google'} onPress={signIn} disabled={busy} />
+        <Button label={busy ? tr('Opening Google…') : tr('Continue with Google')} onPress={signIn} disabled={busy} />
         <Text style={[type.small, { textAlign: 'center', marginTop: 4 }]}>
           {mode === 'sample'
-            ? 'Preview: sign-in is simulated and opens a sample group.'
+            ? tr('Preview: sign-in is simulated and opens a sample group.')
             : invited
-              ? 'Sign in and you’ll join your friend’s group next.'
-              : 'Got an invite code? Sign in first, then enter it.'}
+              ? tr('Sign in and you’ll join your friend’s group next.')
+              : tr('Got an invite code? Sign in first, then enter it.')}
         </Text>
       </View>
     </View>

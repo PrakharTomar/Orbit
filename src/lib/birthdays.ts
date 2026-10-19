@@ -1,6 +1,7 @@
 // Birthday maths, all in India time. A 29 February birthday counts as 28 February in other years
 // (the server's morning message does the same).
 import { Birthday } from '../state/types';
+import { tr } from './i18n';
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -24,11 +25,12 @@ export function daysUntilBirthday(b: Birthday, today: string): number {
 export const birthdayLabel = (b: Birthday) => `${b.day} ${MONTHS[b.month - 1]}`;
 
 export function countdownLabel(days: number): string {
-  if (days === 0) return 'Today! 🎂';
-  if (days === 1) return 'Tomorrow';
-  if (days < 7) return `In ${days} days`;
-  if (days < 60) return `In ${Math.round(days / 7)} week${Math.round(days / 7) === 1 ? '' : 's'}`;
-  return `In ${Math.round(days / 30)} months`;
+  if (days === 0) return tr('Today! 🎂');
+  if (days === 1) return tr('Tomorrow');
+  if (days < 7) return tr('In {0} days', days);
+  const weeks = Math.round(days / 7);
+  if (days < 60) return weeks === 1 ? tr('In 1 week') : tr('In {0} weeks', weeks);
+  return tr('In {0} months', Math.round(days / 30));
 }
 
 /** The birthday this many days from today, for sample data. */

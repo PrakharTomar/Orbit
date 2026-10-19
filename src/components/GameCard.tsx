@@ -18,6 +18,7 @@ import { HumIt } from './games/HumIt';
 import { SecretMission } from './games/SecretMission';
 import { AlphabetHunt } from './games/AlphabetHunt';
 import { isGridGame, shortRange } from '../lib/daily';
+import { tr } from '../lib/i18n';
 
 const TINT: Record<string, string> = {
   'color-hunt': colors.tintPeach,
@@ -83,8 +84,10 @@ export function GameCard() {
       <Text style={type.heading}>{game.name}</Text>
       {gameState.pickedBy && (
         <Text style={[type.small, { marginTop: 2 }]}>
-          🎲 Picked by {gameState.pickedBy === me.id ? 'you' : (members.find((m) => m.id === gameState.pickedBy)?.name ?? 'a friend')} in the points
-          shop
+          {tr(
+            '🎲 Picked by {0} in the points shop',
+            gameState.pickedBy === me.id ? tr('you') : (members.find((m) => m.id === gameState.pickedBy)?.name ?? tr('a friend'))
+          )}
         </Text>
       )}
       <GameBody />
@@ -95,7 +98,7 @@ export function GameCard() {
                 .slice(0, 2)
                 .map((m) => `${m.name} has ${gameState.progress[m.id]}/9`)
                 .join('. ') + '.'
-            : `${others.length} of ${members.length - 1} friends played.`}
+            : tr('{0} of {1} friends played.', others.length, members.length - 1)}
         </Text>
       )}
     </Card>
@@ -123,7 +126,7 @@ function PhotoGrid() {
             square to add a photo.
           </>
         ) : (
-          'Snap a photo for every square before midnight. Tap a square to add one.'
+          tr('Snap a photo for every square before midnight. Tap a square to add one.')
         )}
       </Text>
       <Grid columns={3} gap={8}>
@@ -178,7 +181,7 @@ function Vote() {
               </Pressable>
             ))}
         </View>
-        {members.length < 2 && <Text style={type.small}>Invite friends to vote on each other.</Text>}
+        {members.length < 2 && <Text style={type.small}>{tr('Invite friends to vote on each other.')}</Text>}
       </>
     );
   }
@@ -193,14 +196,12 @@ function Vote() {
         {ranked.map(([id, n]) => (
           <View key={id} style={styles.tallyRow}>
             <Avatar member={byId(id)} size={32} />
-            <Text style={[type.bodyStrong, { flex: 1 }]}>{id === me.id ? 'You' : byId(id).name}</Text>
-            <Text style={type.bodyStrong}>
-              {n} vote{n === 1 ? '' : 's'}
-            </Text>
+            <Text style={[type.bodyStrong, { flex: 1 }]}>{id === me.id ? tr('You') : byId(id).name}</Text>
+            <Text style={type.bodyStrong}>{tr('{0} vote{1}', n, n === 1 ? '' : 's')}</Text>
           </View>
         ))}
       </View>
-      <Text style={[type.small, { marginTop: 8 }]}>You voted for {byId(myValue).name}.</Text>
+      <Text style={[type.small, { marginTop: 8 }]}>{tr('You voted for {0}.', byId(myValue).name)}</Text>
     </>
   );
 }
@@ -215,11 +216,11 @@ function Caption() {
   const byId = (id: string): Member => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
 
   if (!captionPhoto) {
-    return <Text style={[type.body, { marginTop: 6 }]}>Caption It needs a photo from the group. Post today’s photo and come back.</Text>;
+    return <Text style={[type.body, { marginTop: 6 }]}>{tr('Caption It needs a photo from the group. Post today’s photo and come back.')}</Text>;
   }
   return (
     <>
-      <Text style={[type.body, { marginTop: 4, marginBottom: 12 }]}>Write the best caption for this photo from the group.</Text>
+      <Text style={[type.body, { marginTop: 4, marginBottom: 12 }]}>{tr('Write the best caption for this photo from the group.')}</Text>
       <View style={styles.captionPhoto}>
         <Image source={captionPhoto} style={styles.cellImg} />
       </View>
@@ -229,12 +230,12 @@ function Caption() {
             value={draft}
             onChangeText={setDraft}
             maxLength={140}
-            placeholder="Your caption"
+            placeholder={tr('Your caption')}
             placeholderTextColor={colors.inkSoft}
             style={styles.input}
           />
           <Button
-            label="Send caption"
+            label={tr('Send caption')}
             small
             disabled={busy || !draft.trim()}
             onPress={() => playValue(draft.trim())}
@@ -243,7 +244,7 @@ function Caption() {
         </>
       ) : (
         <View style={{ gap: 10, marginTop: 12 }}>
-          <Text style={type.small}>{myVote ? 'Votes so far' : 'Tap the best caption to vote for it.'}</Text>
+          <Text style={type.small}>{myVote ? tr('Votes so far') : tr('Tap the best caption to vote for it.')}</Text>
           {[...results]
             .sort((a, b) => (myVote ? count(b.memberId) - count(a.memberId) : 0))
             .map((r) => {
@@ -259,7 +260,7 @@ function Caption() {
                 >
                   <Avatar member={byId(r.memberId)} size={30} />
                   <View style={{ flex: 1 }}>
-                    <Text style={type.bodyStrong}>{own ? 'You' : byId(r.memberId).name}</Text>
+                    <Text style={type.bodyStrong}>{own ? tr('You') : byId(r.memberId).name}</Text>
                     <Text style={type.body}>{r.value}</Text>
                   </View>
                   {myVote && <Text style={type.bodyStrong}>{count(r.memberId)} ♥</Text>}

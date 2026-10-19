@@ -6,6 +6,7 @@ import { useStore } from '../state/store';
 import { Report, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, type } from '../theme';
 import { Avatar, Button, Card, Chip } from './ui';
+import { tr } from '../lib/i18n';
 
 const REASONS = ['Spam', 'Hurtful or bullying', 'Inappropriate photo', 'Something else'];
 
@@ -14,7 +15,7 @@ export function ReportPanel({ kind, targetId, onDone }: { kind: Report['kind']; 
   const { report, busy } = useStore();
   return (
     <View style={{ gap: 8 }}>
-      <Text style={type.small}>What’s wrong? Only the group admins see reports.</Text>
+      <Text style={type.small}>{tr('What’s wrong? Only the group admins see reports.')}</Text>
       <View style={styles.wrap}>
         {REASONS.map((r) => (
           <Pressable
@@ -27,11 +28,11 @@ export function ReportPanel({ kind, targetId, onDone }: { kind: Report['kind']; 
             style={styles.chip}
             accessibilityRole="button"
           >
-            <Text style={styles.chipText}>{r}</Text>
+            <Text style={styles.chipText}>{tr(r)}</Text>
           </Pressable>
         ))}
         <Pressable onPress={onDone} style={styles.chip} accessibilityRole="button">
-          <Text style={[styles.chipText, { color: colors.inkSoft }]}>Cancel</Text>
+          <Text style={[styles.chipText, { color: colors.inkSoft }]}>{tr('Cancel')}</Text>
         </Pressable>
       </View>
     </View>
@@ -51,24 +52,29 @@ export function GroupSection() {
     <View style={{ gap: 10 }}>
       {isAdmin && (
         <Card style={{ gap: 10 }}>
-          <Text style={type.bodyStrong}>You’re an admin</Text>
+          <Text style={type.bodyStrong}>{tr('You’re an admin')}</Text>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TextInput
               value={name}
               onChangeText={setName}
               maxLength={40}
-              placeholder="Group name"
+              placeholder={tr('Group name')}
               placeholderTextColor={colors.inkSoft}
               style={styles.input}
             />
-            <Button label="Rename" small disabled={busy || !name.trim() || name.trim() === group?.name} onPress={() => renameGroup(name.trim())} />
+            <Button
+              label={tr('Rename')}
+              small
+              disabled={busy || !name.trim() || name.trim() === group?.name}
+              onPress={() => renameGroup(name.trim())}
+            />
           </View>
           {confirmReset ? (
             <View style={{ gap: 8 }}>
-              <Text style={type.small}>The current code stops working. Members already in the group stay.</Text>
+              <Text style={type.small}>{tr('The current code stops working. Members already in the group stay.')}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Button
-                  label="Reset code"
+                  label={tr('Reset code')}
                   small
                   disabled={busy}
                   onPress={async () => {
@@ -76,12 +82,12 @@ export function GroupSection() {
                     setConfirmReset(false);
                   }}
                 />
-                <Button label="Keep it" small variant="secondary" onPress={() => setConfirmReset(false)} />
+                <Button label={tr('Keep it')} small variant="secondary" onPress={() => setConfirmReset(false)} />
               </View>
             </View>
           ) : (
             <Pressable onPress={() => setConfirmReset(true)} accessibilityRole="button">
-              <Text style={styles.link}>Reset the invite code (if it got shared too widely)</Text>
+              <Text style={styles.link}>{tr('Reset the invite code (if it got shared too widely)')}</Text>
             </Pressable>
           )}
         </Card>
@@ -89,19 +95,24 @@ export function GroupSection() {
 
       {isAdmin && openReports.length > 0 && (
         <Card tint={colors.tintRed} style={{ gap: 10 }}>
-          <Text style={type.bodyStrong}>Reports to review ({openReports.length})</Text>
+          <Text style={type.bodyStrong}>{tr('Reports to review ({0})', openReports.length)}</Text>
           {openReports.map((r) => (
             <View key={r.id} style={{ gap: 4 }}>
               <Text style={type.body}>
-                {nameOf(r.reporterId)} reported a {r.kind === 'post' ? 'photo' : r.kind}
-                {r.kind === 'member' ? ` (${nameOf(r.targetId)})` : ''}: {r.reason}
+                {tr(
+                  '{0} reported a {1}{2}: {3}',
+                  nameOf(r.reporterId),
+                  r.kind === 'post' ? tr('photo') : r.kind,
+                  r.kind === 'member' ? ` (${nameOf(r.targetId)})` : '',
+                  tr(r.reason)
+                )}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button label="Done" small variant="secondary" disabled={busy} onPress={() => resolveReport(r.id)} />
+                <Button label={tr('Done')} small variant="secondary" disabled={busy} onPress={() => resolveReport(r.id)} />
               </View>
             </View>
           ))}
-          <Text style={type.small}>Remove a message by pressing and holding it in the chat, or remove a member below.</Text>
+          <Text style={type.small}>{tr('Remove a message by pressing and holding it in the chat, or remove a member below.')}</Text>
         </Card>
       )}
 
@@ -119,9 +130,9 @@ export function GroupSection() {
                 accessibilityState={{ expanded: open === m.id }}
               >
                 <Avatar member={m} size={32} />
-                <Text style={[type.bodyStrong, { flex: 1 }]}>{isMe ? 'You' : m.name}</Text>
-                {m.role === 'admin' && <Chip label="Admin" color={colors.violetSoft} />}
-                {isBlocked && <Chip label="Blocked" color={colors.tintRed} />}
+                <Text style={[type.bodyStrong, { flex: 1 }]}>{isMe ? tr('You') : m.name}</Text>
+                {m.role === 'admin' && <Chip label={tr('Admin')} color={colors.violetSoft} />}
+                {isBlocked && <Chip label={tr('Blocked')} color={colors.tintRed} />}
               </Pressable>
               {open === m.id && !isMe && (
                 <View style={{ gap: 8, paddingLeft: 42, paddingBottom: 8 }}>
@@ -130,29 +141,29 @@ export function GroupSection() {
                   ) : (
                     <View style={styles.wrap}>
                       <Button
-                        label={isBlocked ? 'Unblock' : 'Block'}
+                        label={isBlocked ? tr('Unblock') : tr('Block')}
                         small
                         variant="secondary"
                         disabled={busy}
                         onPress={() => block(m.id, !isBlocked)}
                       />
-                      <Button label="Report" small variant="secondary" onPress={() => setReporting(m.id)} />
+                      <Button label={tr('Report')} small variant="secondary" onPress={() => setReporting(m.id)} />
                       {isAdmin && m.role !== 'admin' && (
-                        <Button label="Make admin" small variant="secondary" disabled={busy} onPress={() => makeAdmin(m.id)} />
+                        <Button label={tr('Make admin')} small variant="secondary" disabled={busy} onPress={() => makeAdmin(m.id)} />
                       )}
                       {isAdmin && m.role !== 'admin' && (
-                        <Button label="Remove" small variant="secondary" disabled={busy} onPress={() => removeMember(m.id)} />
+                        <Button label={tr('Remove')} small variant="secondary" disabled={busy} onPress={() => removeMember(m.id)} />
                       )}
                     </View>
                   )}
-                  {isBlocked && <Text style={type.small}>You don’t see their messages or photos, and their messages don’t notify you.</Text>}
+                  {isBlocked && <Text style={type.small}>{tr('You don’t see their messages or photos, and their messages don’t notify you.')}</Text>}
                 </View>
               )}
             </View>
           );
         })}
       </Card>
-      <Text style={type.small}>Tap a friend to block or report them{isAdmin ? ', or to remove them from the group' : ''}.</Text>
+      <Text style={type.small}>{tr('Tap a friend to block or report them{0}.', isAdmin ? tr(', or to remove them from the group') : '')}</Text>
     </View>
   );
 }

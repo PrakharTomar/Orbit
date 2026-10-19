@@ -1,6 +1,7 @@
 // Meet in the middle: finds the metro station that's fairest for everyone (the longest trip is as short
 // as possible), and each person's route there.
 import { CHANGE_MINUTES, LINES, LineId, WALKS } from '../data/metro';
+import { tr } from './i18n';
 
 export type Leg =
   | { kind: 'ride'; line: LineId; from: string; to: string; stops: number; minutes: number }
@@ -200,14 +201,14 @@ export function mapsLink(from: string, to: string): string {
 
 /** "Yellow Line to Rajiv Chowk, then Blue Line" style summary. */
 export function routeSummary(route: Route, lineName: (id: LineId) => string): string {
-  if (route.legs.length === 0) return 'You’re already there';
+  if (route.legs.length === 0) return tr('You’re already there');
   return route.legs
     .map((l, i) =>
       l.kind === 'walk'
-        ? `walk to ${l.to} (${l.minutes} min)`
-        : `${lineName(l.line)} ${l.stops} stop${l.stops === 1 ? '' : 's'}${i < route.legs.length - 1 ? ` to ${l.to}` : ''}`
+        ? tr('walk to {0} ({1} min)', l.to, l.minutes)
+        : tr('{0} {1} stop{2}{3}', lineName(l.line), l.stops, l.stops === 1 ? '' : 's', i < route.legs.length - 1 ? tr(' to {0}', l.to) : '')
     )
-    .join(', then ');
+    .join(tr(', then '));
 }
 
 /** The longest of everyone's trips to one station, in minutes (null if nobody has a station). */

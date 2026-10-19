@@ -8,6 +8,7 @@ import { UNKNOWN_MEMBER, Wrapped, WrappedPerson } from '../state/types';
 import { addDays } from '../lib/daily';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 import { Avatar, Button } from './ui';
+import { tr } from '../lib/i18n';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1];
@@ -17,13 +18,13 @@ const lastMonthDay = (today: string) => addDays(`${today.slice(0, 8)}01`, -1);
 
 type Award = { title: string; key: keyof WrappedPerson; unit: (n: number) => string };
 const AWARDS: Award[] = [
-  { title: 'MVP', key: 'points', unit: (n) => `${n} points` },
-  { title: 'Shutterbug', key: 'photos', unit: (n) => `${n} daily photos` },
-  { title: 'Longest streak', key: 'bestRun', unit: (n) => `${n} days in a row` },
-  { title: 'Chatterbox', key: 'messages', unit: (n) => `${n} messages` },
-  { title: 'Voice of the group', key: 'voiceNotes', unit: (n) => `${n} voice notes` },
-  { title: 'Game master', key: 'games', unit: (n) => `${n} games played` },
-  { title: 'Promise keeper', key: 'pledgesKept', unit: (n) => `${n} pledge${n === 1 ? '' : 's'} kept` },
+  { title: tr('MVP'), key: 'points', unit: (n) => tr('{0} points', n) },
+  { title: tr('Shutterbug'), key: 'photos', unit: (n) => tr('{0} daily photos', n) },
+  { title: tr('Longest streak'), key: 'bestRun', unit: (n) => tr('{0} days in a row', n) },
+  { title: tr('Chatterbox'), key: 'messages', unit: (n) => tr('{0} messages', n) },
+  { title: tr('Voice of the group'), key: 'voiceNotes', unit: (n) => tr('{0} voice notes', n) },
+  { title: tr('Game master'), key: 'games', unit: (n) => tr('{0} games played', n) },
+  { title: tr('Promise keeper'), key: 'pledgesKept', unit: (n) => tr('{0} pledge{1} kept', n, n === 1 ? '' : 's') },
 ];
 
 export function WrappedSection() {
@@ -56,14 +57,14 @@ export function WrappedSection() {
             accessibilityRole="button"
             accessibilityState={{ selected: which === k }}
           >
-            <Text style={[styles.segText, which === k && { color: onBright }]}>{k === 'this' ? `${thisName} so far` : lastName}</Text>
+            <Text style={[styles.segText, which === k && { color: onBright }]}>{k === 'this' ? tr('{0} so far', thisName) : lastName}</Text>
           </Pressable>
         ))}
       </View>
       {data === 'loading' ? (
         <ActivityIndicator color={colors.violet} style={{ marginVertical: 24 }} />
       ) : !data || data.days === 0 ? (
-        <Text style={type.body}>Nothing to show for this month.</Text>
+        <Text style={type.body}>{tr('Nothing to show for this month.')}</Text>
       ) : (
         <WrappedCard w={data} partial={which === 'this'} />
       )}
@@ -85,14 +86,14 @@ function WrappedCard({ w, partial }: { w: Wrapped; partial: boolean }) {
 
   const voiceMin = Math.round(w.voiceMs / 60000);
   const stats: [string, string][] = [
-    [String(w.photos), 'daily photos'],
-    [String(w.fullHouseDays), w.fullHouseDays === 1 ? 'day everyone posted' : 'days everyone posted'],
-    [`${w.plansLocked}/${w.plans}`, 'plans locked in'],
-    [String(w.messages), 'messages'],
-    [String(w.games), 'games played'],
-    [voiceMin ? `${voiceMin} min` : String(w.voiceNotes), voiceMin ? 'of voice notes' : 'voice notes'],
+    [String(w.photos), tr('daily photos')],
+    [String(w.fullHouseDays), w.fullHouseDays === 1 ? tr('day everyone posted') : tr('days everyone posted')],
+    [`${w.plansLocked}/${w.plans}`, tr('plans locked in')],
+    [String(w.messages), tr('messages')],
+    [String(w.games), tr('games played')],
+    [voiceMin ? tr('{0} min', voiceMin) : String(w.voiceNotes), voiceMin ? tr('of voice notes') : tr('voice notes')],
   ];
-  if (w.pledges) stats.push([`${w.pledgesKept}/${w.pledges}`, 'pledges kept']);
+  if (w.pledges) stats.push([`${w.pledgesKept}/${w.pledges}`, tr('pledges kept')]);
 
   async function share() {
     setSharing(true);
@@ -109,10 +110,10 @@ function WrappedCard({ w, partial }: { w: Wrapped; partial: boolean }) {
   return (
     <View style={{ gap: 12 }}>
       <View ref={card} collapsable={false} style={[styles.card, sticker(5)]}>
-        <Text style={styles.kicker}>{group?.name ?? 'Your group'} · Orbit Wrapped</Text>
+        <Text style={styles.kicker}>{tr('{0} · Orbit Wrapped', group?.name ?? tr('Your group'))}</Text>
         <Text style={styles.month}>
           {monthName(w.month)}
-          {partial ? ' so far' : ''}
+          {partial ? tr(' so far') : ''}
         </Text>
         <View style={styles.statGrid}>
           {stats.map(([n, label]) => (
@@ -124,7 +125,7 @@ function WrappedCard({ w, partial }: { w: Wrapped; partial: boolean }) {
         </View>
         {awards.length > 0 && (
           <View style={{ gap: 8, marginTop: 6 }}>
-            <Text style={styles.awardsHead}>Awards</Text>
+            <Text style={styles.awardsHead}>{tr('Awards')}</Text>
             {awards.map((a) => (
               <View key={a.title} style={styles.award}>
                 <Avatar member={byId(a.who)} size={34} />
@@ -138,11 +139,11 @@ function WrappedCard({ w, partial }: { w: Wrapped; partial: boolean }) {
             ))}
           </View>
         )}
-        <Text style={styles.footer}>{partial ? `${w.days} days in. Keep it going.` : 'See you next month.'}</Text>
+        <Text style={styles.footer}>{partial ? tr('{0} days in. Keep it going.', w.days) : tr('See you next month.')}</Text>
       </View>
       {Platform.OS !== 'web' && (
         <Button
-          label={sharing ? 'Getting it ready…' : 'Share as image'}
+          label={sharing ? tr('Getting it ready…') : tr('Share as image')}
           small
           variant="sun"
           disabled={sharing}

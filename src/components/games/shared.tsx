@@ -6,6 +6,7 @@ import { Member, UNKNOWN_MEMBER } from '../../state/types';
 import { TodayGame } from '../../lib/daily';
 import { colors, fonts, onBright, outline } from '../../theme';
 import { Avatar } from '../ui';
+import { tr } from '../../lib/i18n';
 
 export function useMembers() {
   const { members, me } = useStore();
@@ -53,23 +54,23 @@ export function MemberPicker({
 export function gameDescription(game: TodayGame): string {
   switch (game.id) {
     case 'color-hunt':
-      return `Today’s colour is ${game.colorName}. Find 9 things in it.`;
+      return tr('Today’s colour is {0}. Find 9 things in it.', game.colorName);
     case 'photo-bingo':
-      return 'Snap a photo for all 9 prompts on today’s card.';
+      return tr('Snap a photo for all 9 prompts on today’s card.');
     case 'most-likely':
       return game.prompt;
     case 'caption-it':
-      return 'Write the best caption for a photo from the group, then vote.';
+      return tr('Write the best caption for a photo from the group, then vote.');
     case 'same-shot':
-      return 'At 5 pm everyone photographs the same thing. Then vote for the best shot.';
+      return tr('At 5 pm everyone photographs the same thing. Then vote for the best shot.');
     case 'whose-photo':
-      return 'Guess whose photo each zoomed-in close-up is from.';
+      return tr('Guess whose photo each zoomed-in close-up is from.');
     case 'know-me':
-      return 'Pick a friend’s real answer from their past daily questions.';
+      return tr('Pick a friend’s real answer from their past daily questions.');
     case 'two-truths':
-      return 'Post two truths and a lie about your week. Spot everyone else’s lie.';
+      return tr('Post two truths and a lie about your week. Spot everyone else’s lie.');
     case 'hum-it':
-      return 'Hum a song in a voice note. Guess what everyone else hummed.';
+      return tr('Hum a song in a voice note. Guess what everyone else hummed.');
   }
 }
 

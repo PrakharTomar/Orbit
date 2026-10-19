@@ -6,6 +6,7 @@ import { UNKNOWN_MEMBER } from '../state/types';
 import { shortDate, weekdayShort } from '../lib/dates';
 import { colors, fonts, outline, sticker, textOn, type } from '../theme';
 import { Button } from './ui';
+import { tr } from '../lib/i18n';
 
 export function ThrowbackCard() {
   const { throwback, members, me, blocked } = useStore();
@@ -20,7 +21,13 @@ export function ThrowbackCard() {
     <View style={[styles.card, sticker(4)]}>
       <Text style={type.heading}>📸 {throwback.label}</Text>
       <Text style={type.small}>
-        {weekdayShort(throwback.day)} {shortDate(throwback.day)} · {photos.length} {photos.length === 1 ? 'photo' : 'photos'} from the group
+        {tr(
+          '{0} {1} · {2} {3} from the group',
+          weekdayShort(throwback.day),
+          shortDate(throwback.day),
+          photos.length,
+          photos.length === 1 ? tr('photo') : tr('photos')
+        )}
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 12 }}>
         {photos.map((p) => (
@@ -46,7 +53,7 @@ export function ThrowbackCard() {
               <Text style={[type.bodyStrong, { color: colors.onAccent, textAlign: 'center' }]}>
                 {open.name} · {throwback.label}
               </Text>
-              <Button label="Close" small variant="secondary" onPress={() => setOpen(null)} style={{ alignSelf: 'center' }} />
+              <Button label={tr('Close')} small variant="secondary" onPress={() => setOpen(null)} style={{ alignSelf: 'center' }} />
             </View>
           )}
         </Pressable>

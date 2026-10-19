@@ -3,6 +3,7 @@
 import { ImageSourcePropType } from 'react-native';
 import { TodayGame, WeeklyGame } from '../lib/daily';
 import { NotifyPrefs } from '../lib/notifyPrefs';
+import { tr } from '../lib/i18n';
 
 export const REACTIONS = ['❤️', '😂', '🔥', '😮', '😢', '👏'] as const;
 export type Emoji = (typeof REACTIONS)[number];
@@ -364,4 +365,4 @@ export type Store = {
   toggleFree: (day: string, slot: FreeSlot) => Promise<void>;
 };
 
-export const UNKNOWN_MEMBER: Member = { id: 'unknown', name: 'Former member', color: '#D9D3F5', points: 0, total: 0, streak: 0 };
+export const UNKNOWN_MEMBER: Member = { id: 'unknown', name: tr('Former member'), color: '#D9D3F5', points: 0, total: 0, streak: 0 };

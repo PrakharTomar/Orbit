@@ -9,6 +9,7 @@ import { fairestStations, isStation, linesOf, longestTripTo, mapsLink, routeSumm
 import { Idea, weeklyIdeas } from '../data/ideas';
 import { colors, fonts, onBright, outline, type } from '../theme';
 import { Avatar, Button, Card } from './ui';
+import { tr } from '../lib/i18n';
 
 const lineName = (id: LineId) => LINES.find((l) => l.id === id)?.name ?? id;
 const lineColor = (id: LineId) => LINES.find((l) => l.id === id)?.color ?? colors.inkSoft;
@@ -36,7 +37,7 @@ export function StationPicker({ value, onChange, placeholder }: { value: string 
         <LineDots station={value} />
         <Text style={[type.bodyStrong, { flex: 1 }]}>{value}</Text>
         <Pressable onPress={() => setEditing(true)} accessibilityRole="button" accessibilityLabel={`Change ${placeholder}`}>
-          <Text style={styles.link}>Change</Text>
+          <Text style={styles.link}>{tr('Change')}</Text>
         </Pressable>
       </View>
     );
@@ -71,10 +72,10 @@ export function StationPicker({ value, onChange, placeholder }: { value: string 
           ))}
         </View>
       )}
-      {text.length > 1 && matches.length === 0 && <Text style={type.small}>No station by that name.</Text>}
+      {text.length > 1 && matches.length === 0 && <Text style={type.small}>{tr('No station by that name.')}</Text>}
       {value && (
         <Pressable onPress={() => setEditing(false)} accessibilityRole="button">
-          <Text style={styles.link}>Keep {value}</Text>
+          <Text style={styles.link}>{tr('Keep {0}', value)}</Text>
         </Pressable>
       )}
     </View>
@@ -89,14 +90,14 @@ export function MyStations() {
   const changed = home !== (me.homeStation ?? null) || work !== (me.workStation ?? null);
   return (
     <Card style={{ gap: 10 }}>
-      <Text style={type.small}>Orbit uses these to find the fairest place to meet. Friends in your group can see them.</Text>
-      <Text style={type.bodyStrong}>Nearest to home</Text>
-      <StationPicker value={home} onChange={setHome} placeholder="Home station, e.g. Saket" />
-      <Text style={type.bodyStrong}>Nearest to work or college</Text>
-      <StationPicker value={work} onChange={setWork} placeholder="Work station, e.g. Cyber City" />
+      <Text style={type.small}>{tr('Orbit uses these to find the fairest place to meet. Friends in your group can see them.')}</Text>
+      <Text style={type.bodyStrong}>{tr('Nearest to home')}</Text>
+      <StationPicker value={home} onChange={setHome} placeholder={tr('Home station, e.g. Saket')} />
+      <Text style={type.bodyStrong}>{tr('Nearest to work or college')}</Text>
+      <StationPicker value={work} onChange={setWork} placeholder={tr('Work station, e.g. Cyber City')} />
       {changed && (
         <Button
-          label={busy ? 'Saving…' : 'Save stations'}
+          label={busy ? tr('Saving…') : tr('Save stations')}
           small
           disabled={busy}
           onPress={() => setStations(home, work)}
@@ -131,17 +132,17 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
   if (!isStation(me.homeStation)) {
     return (
       <Card tint={colors.tintSky} style={{ gap: 10 }}>
-        <Text style={type.heading}>Meet in the middle</Text>
-        <Text style={type.body}>Add the metro station nearest your home. Orbit then finds the fairest place for the group to meet.</Text>
-        <StationPicker value={null} onChange={(s) => s && setStations(s, me.workStation ?? null)} placeholder="Your home station, e.g. Saket" />
-        {busy && <Text style={type.small}>Saving…</Text>}
+        <Text style={type.heading}>{tr('Meet in the middle')}</Text>
+        <Text style={type.body}>{tr('Add the metro station nearest your home. Orbit then finds the fairest place for the group to meet.')}</Text>
+        <StationPicker value={null} onChange={(s) => s && setStations(s, me.workStation ?? null)} placeholder={tr('Your home station, e.g. Saket')} />
+        {busy && <Text style={type.small}>{tr('Saving…')}</Text>}
       </Card>
     );
   }
 
   return (
     <Card tint={colors.tintSky} style={{ gap: 12 }}>
-      <Text style={type.heading}>Meet in the middle</Text>
+      <Text style={type.heading}>{tr('Meet in the middle')}</Text>
       <View style={styles.segment}>
         {(['home', 'work'] as From[]).map((f, i) => (
           <Pressable
@@ -154,13 +155,13 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
             accessibilityRole="button"
             accessibilityState={{ selected: from === f }}
           >
-            <Text style={[styles.segText, from === f && { color: onBright }]}>{f === 'home' ? 'From home' : 'From work'}</Text>
+            <Text style={[styles.segText, from === f && { color: onBright }]}>{f === 'home' ? tr('From home') : tr('From work')}</Text>
           </Pressable>
         ))}
       </View>
 
       <View>
-        <Text style={[type.small, { marginBottom: 6 }]}>Who’s coming? Tap to leave someone out.</Text>
+        <Text style={[type.small, { marginBottom: 6 }]}>{tr('Who’s coming? Tap to leave someone out.')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {withStation.map((m) => {
             const out = left.has(m.id);
@@ -183,7 +184,7 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
               >
                 <Avatar member={m} size={38} />
                 <Text style={styles.tiny} numberOfLines={1}>
-                  {m.id === me.id ? 'You' : m.name}
+                  {m.id === me.id ? tr('You') : m.name}
                 </Text>
               </Pressable>
             );
@@ -191,22 +192,26 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
         </View>
         {missing.length > 0 && (
           <Text style={[type.small, { marginTop: 6 }]}>
-            {missing.map((m) => (m.id === me.id ? 'You' : m.name)).join(', ')} {missing.length === 1 ? 'hasn’t' : 'haven’t'} added a {from} station
-            yet (Us tab).
+            {tr(
+              '{0} {1} added a {2} station yet (Us tab).',
+              missing.map((m) => (m.id === me.id ? 'You' : m.name)).join(', '),
+              missing.length === 1 ? tr('hasn’t') : tr('haven’t'),
+              from
+            )}
           </Text>
         )}
       </View>
 
       {!meet ? (
-        <Text style={type.body}>Pick at least two people with a station to find a meeting point.</Text>
+        <Text style={type.body}>{tr('Pick at least two people with a station to find a meeting point.')}</Text>
       ) : (
         <View style={styles.result}>
-          <Text style={type.small}>Fairest station</Text>
+          <Text style={type.small}>{tr('Fairest station')}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <LineDots station={meet.station} />
             <Text style={[type.title, { flex: 1 }]}>{meet.station}</Text>
           </View>
-          <Text style={type.body}>Everyone’s there within about {meet.longest} minutes.</Text>
+          <Text style={type.body}>{tr('Everyone’s there within about {0} minutes.', meet.longest)}</Text>
           <View style={{ gap: 10, marginTop: 4 }}>
             {coming.map((m) => {
               const r = meet.routes[m.id];
@@ -215,15 +220,11 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
                 <View key={m.id} style={{ flexDirection: 'row', gap: 10 }}>
                   <Avatar member={m} size={30} />
                   <View style={{ flex: 1 }}>
-                    <Text style={type.bodyStrong}>
-                      {m.id === me.id ? 'You' : m.name}, {r.minutes} min
-                    </Text>
-                    <Text style={type.small}>
-                      From {r.from}: {routeSummary(r, lineName)}
-                    </Text>
+                    <Text style={type.bodyStrong}>{tr('{0}, {1} min', m.id === me.id ? tr('You') : m.name, r.minutes)}</Text>
+                    <Text style={type.small}>{tr('From {0}: {1}', r.from, routeSummary(r, lineName))}</Text>
                     {r.legs.length > 0 && (
                       <Pressable onPress={() => Linking.openURL(mapsLink(r.from, meet.station))} accessibilityRole="link">
-                        <Text style={styles.link}>Route in Google Maps</Text>
+                        <Text style={styles.link}>{tr('Route in Google Maps')}</Text>
                       </Pressable>
                     )}
                   </View>
@@ -233,19 +234,17 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
           </View>
           {options.length > 1 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 4 }}>
-              <Text style={type.small}>Also fair:</Text>
+              <Text style={type.small}>{tr('Also fair:')}</Text>
               {options.map((o, i) =>
                 o.station === meet.station ? null : (
                   <Pressable key={o.station} onPress={() => setPick(i)} style={styles.alt} accessibilityRole="button">
-                    <Text style={styles.altText}>
-                      {o.station}, {o.longest} min
-                    </Text>
+                    <Text style={styles.altText}>{tr('{0}, {1} min', o.station, o.longest)}</Text>
                   </Pressable>
                 )
               )}
             </View>
           )}
-          <Button label="Plan something here" small onPress={() => onPlan(meet.station)} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
+          <Button label={tr('Plan something here')} small onPress={() => onPlan(meet.station)} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
         </View>
       )}
     </Card>
@@ -304,22 +303,21 @@ export function IdeasCard({ onPlan }: { onPlan: (idea: Idea) => void }) {
   const homes = members.map((m) => m.homeStation).filter((s): s is string => isStation(s));
   return (
     <Card tint={colors.tintCream} style={{ gap: 12 }}>
-      <Text style={type.heading}>Ideas for this week</Text>
+      <Text style={type.heading}>{tr('Ideas for this week')}</Text>
       {ideas.map((idea) => {
         const far = longestTripTo(homes, idea.station);
         return (
           <View key={idea.title} style={styles.idea}>
             <Text style={type.small}>
-              {idea.kind}, near {idea.station}
-              {far !== null && homes.length > 1 ? `. Furthest of you: about ${far} min` : ''}
+              {tr('{0}, near {1}{2}', idea.kind, idea.station, far !== null && homes.length > 1 ? tr('. Furthest of you: about {0} min', far) : '')}
             </Text>
             <Text style={type.bodyStrong}>{idea.title}</Text>
             <Text style={type.body}>{idea.blurb}</Text>
-            <Button label="Plan it" small variant="secondary" onPress={() => onPlan(idea)} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
+            <Button label={tr('Plan it')} small variant="secondary" onPress={() => onPlan(idea)} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
           </View>
         );
       })}
-      <Text style={type.small}>New ideas every Monday.</Text>
+      <Text style={type.small}>{tr('New ideas every Monday.')}</Text>
     </Card>
   );
 }

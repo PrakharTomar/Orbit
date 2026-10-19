@@ -26,6 +26,7 @@ import { installGlobalErrorReporting } from './src/lib/errors';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
+import { tr } from './src/lib/i18n';
 
 installGlobalErrorReporting();
 
@@ -61,7 +62,7 @@ function Main() {
     body = (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.violet} />
-        <Text style={type.small}>Loading your group…</Text>
+        <Text style={type.small}>{tr('Loading your group…')}</Text>
       </View>
     );
   } else if (status === 'signedOut') {

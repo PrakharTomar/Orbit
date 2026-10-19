@@ -6,6 +6,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Member } from '../state/types';
 import { colors, fonts, onBright, outline } from '../theme';
 import { Avatar } from './ui';
+import { tr } from '../lib/i18n';
 
 const SIZE = 300;
 const RING = 112; // radius of the orbit path
@@ -36,7 +37,7 @@ export function OrbitRing({ members, meId }: { members: Member[]; meId: string }
         <Text style={styles.count}>
           {posted}/{members.length}
         </Text>
-        <Text style={styles.caption}>posted today</Text>
+        <Text style={styles.caption}>{tr('posted today')}</Text>
       </View>
 
       {members.map((m, i) => {
@@ -50,7 +51,7 @@ export function OrbitRing({ members, meId }: { members: Member[]; meId: string }
             {isMe ? <Animated.View style={{ transform: [{ scale: pop }] }}>{node}</Animated.View> : node}
             {showNames && (
               <Text style={[styles.name, isMe && { fontFamily: fonts.bodyBold, color: colors.ink }]} numberOfLines={1}>
-                {isMe ? 'You' : m.name}
+                {isMe ? tr('You') : m.name}
               </Text>
             )}
           </View>

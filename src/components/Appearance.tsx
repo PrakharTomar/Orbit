@@ -1,42 +1,59 @@
-// Us → Appearance: Light, Dark or System (follow the phone).
+// Us → Appearance: colours (Light, Dark or System) and language (English or Hinglish).
+// Both are read when the app starts, so switching reloads the screens for a second.
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { applyThemePref, ThemePref } from '../lib/themePref';
+import { applyLang, Lang, lang, tr } from '../lib/i18n';
 import { colors, fonts, themePref, type } from '../theme';
 import { Card } from './ui';
 
-const OPTIONS: { key: ThemePref; label: string }[] = [
-  { key: 'light', label: 'Light' },
-  { key: 'dark', label: 'Dark' },
-  { key: 'system', label: 'System' },
+const THEMES: { key: ThemePref; label: string }[] = [
+  { key: 'light', label: tr('Light') },
+  { key: 'dark', label: tr('Dark') },
+  { key: 'system', label: tr('System') },
 ];
+// Each language is named in itself, so you can find yours whichever one is showing.
+const LANGS: { key: Lang; label: string }[] = [
+  { key: 'en', label: 'English' },
+  { key: 'hinglish', label: 'Hinglish' },
+];
+
+function Segmented<K extends string>({ options, value, onPick }: { options: { key: K; label: string }[]; value: K; onPick: (k: K) => void }) {
+  return (
+    <View style={styles.row} accessibilityRole="radiogroup">
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            onPress={() => !on && onPick(o.key)}
+            style={[styles.option, on && styles.optionOn]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+          >
+            <Text style={[styles.label, on && { color: colors.onAccent }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export function AppearanceCard() {
   const [note, setNote] = useState<string | null>(null);
+  const switching = async (apply: () => Promise<boolean>) => {
+    setNote(tr('Switching…'));
+    if (!(await apply())) setNote(tr('Saved. Close and reopen Orbit to see it.'));
+  };
   return (
     <Card style={{ gap: 10 }}>
-      <View style={styles.row} accessibilityRole="radiogroup">
-        {OPTIONS.map((o) => {
-          const on = o.key === themePref;
-          return (
-            <Pressable
-              key={o.key}
-              onPress={async () => {
-                if (on) return;
-                setNote('Switching…');
-                if (!(await applyThemePref(o.key))) setNote('Saved. Close and reopen Orbit to see it.');
-              }}
-              style={[styles.option, on && styles.optionOn]}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-            >
-              <Text style={[styles.label, on && { color: colors.onAccent }]}>{o.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Text style={type.small}>{tr('Colours')}</Text>
+      <Segmented options={THEMES} value={themePref} onPick={(k) => switching(() => applyThemePref(k))} />
+      <Text style={[type.small, { marginTop: 4 }]}>{tr('Language')}</Text>
+      <Segmented options={LANGS} value={lang} onPick={(k) => switching(() => applyLang(k))} />
       <Text style={type.small}>
-        {note ?? (themePref === 'system' ? 'Follows your phone’s light or dark setting.' : 'The app reloads for a second when you switch.')}
+        {note ??
+          (themePref === 'system' ? tr('Colours follow your phone’s light or dark setting.') : tr('The app reloads for a second when you switch.'))}
       </Text>
     </Card>
   );

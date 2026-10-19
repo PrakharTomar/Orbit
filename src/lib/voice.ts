@@ -3,6 +3,7 @@ import { File } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
 import { createAudioPlayer, AudioPlayer, RecordingOptions, RecordingPresets, setAudioModeAsync } from 'expo-audio';
 import { db } from './supabase';
+import { tr } from './i18n';
 
 export const MAX_VOICE_MS = 60_000;
 
@@ -27,7 +28,7 @@ export async function uploadVoice(uri: string, groupId: string, userId: string, 
   const bytes = await new File(uri).arrayBuffer();
   const path = `${groupId}/${userId}/${day}-${Crypto.randomUUID().slice(0, 8)}.m4a`;
   const { error } = await db().storage.from('voice').upload(path, bytes, { contentType: 'audio/mp4', upsert: false });
-  if (error) throw new Error(`Voice note upload failed: ${error.message}`);
+  if (error) throw new Error(tr('Voice note upload failed: {0}', error.message));
   return path;
 }
 

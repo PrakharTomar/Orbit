@@ -51,6 +51,7 @@ import {
 } from './types';
 import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreContext } from './context';
+import { lang, tr, trMessage } from '../lib/i18n';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -91,8 +92,9 @@ const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points
 
 function friendly(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
-  if (/network|fetch/i.test(msg)) return 'No internet connection. Check it and try again.';
-  return msg;
+  if (/network|fetch/i.test(msg)) return tr('No internet connection. Check it and try again.');
+  // Messages from the database ("Pick at least one friend") are translated here too.
+  return trMessage(msg);
 }
 
 function toSplit(s: any): BillSplit | null {
@@ -431,7 +433,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
     let replyTo: ReplyRef | undefined;
     if (m.reply_to)
-      replyTo = { kind: 'message', id: String(m.reply_to), memberId: m.rt?.user_id ?? 'unknown', text: m.rt?.body ?? 'Deleted message' };
+      replyTo = { kind: 'message', id: String(m.reply_to), memberId: m.rt?.user_id ?? 'unknown', text: m.rt?.body ?? tr('Deleted message') };
     else if (m.reply_post)
       replyTo = {
         kind: 'post',
@@ -638,7 +640,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           kind: 'message',
           id: String(row.reply_to),
           memberId: orig?.memberId ?? 'unknown',
-          text: orig?.type === 'text' ? orig.text : 'Earlier message',
+          text: orig?.type === 'text' ? orig.text : tr('Earlier message'),
         };
       } else if (!replyTo && row.reply_post) {
         const owner = d.members.find((m) => m.postId === row.reply_post);
@@ -760,6 +762,16 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
   }, [data, group, today, uid, prefs]);
 
+  // Tell the server which language your notifications should be in (Us → Appearance).
+  useEffect(() => {
+    if (!uid) return;
+    db()
+      .from('profiles')
+      .update({ lang })
+      .eq('id', uid)
+      .then(() => {});
+  }, [uid]);
+
   // Tell the server where to send chat pushes for this phone (only on app builds that support it).
   const pushRef = useRef<string | null>(null);
   useEffect(() => {
@@ -863,7 +875,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const res = await WebBrowser.openAuthSessionAsync(d?.url ?? '', redirectTo);
           if (res.type !== 'success') return;
           const params = authParams(res.url);
-          if (params.error) throw new Error(`Google sign-in failed: ${params.error_description ?? params.error}. Try again.`);
+          if (params.error) throw new Error(tr('Google sign-in failed: {0}. Try again.', params.error_description ?? params.error));
           if (params.code) {
             const { error: e2 } = await db().auth.exchangeCodeForSession(params.code);
             if (e2) throw e2;
@@ -922,7 +934,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
             .upsert({ group_id: gid, user_id: uid, day: today, photo_path: path }, { onConflict: 'group_id,user_id,day' });
           if (error) throw error;
           if (data?.myPhotoPath) await db().storage.from('photos').remove([data.myPhotoPath]);
-          if (first) show('+10  Photo posted. Streak saved!', 'points');
+          if (first) show(tr('+10  Photo posted. Streak saved!'), 'points');
         }),
 
       gameState: data?.gameState ?? {
@@ -938,7 +950,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       fillCell: async (index, uri) => {
         const before = data?.gameState.myCells.filter(Boolean).length ?? 0;
         const had = data?.gameState.myCells[index];
-        await playEntry({ gameId: game.id, cell: index, photoUri: uri, toast: before === 8 && !had ? `+10  ${game.name} done!` : undefined });
+        await playEntry({ gameId: game.id, cell: index, photoUri: uri, toast: before === 8 && !had ? tr('+10  {0} done!', game.name) : undefined });
       },
       playValue: async (value) => {
         const first = !data?.gameState.myValue;
@@ -946,7 +958,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           gameId: game.id,
           cell: 0,
           value,
-          toast: first ? (game.id === 'most-likely' ? '+10  Vote in!' : '+10  Caption in!') : undefined,
+          toast: first ? (game.id === 'most-likely' ? tr('+10  Vote in!') : tr('+10  Caption in!')) : undefined,
         });
       },
       weekly: data?.weekly ?? { game: weeklyGame(today), entries: [], mission: null, reveal: [] },
@@ -966,7 +978,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         act(async () => {
           const { error } = await db().from('daily_answers').insert({ group_id: gid, user_id: uid, day: today, body: text });
           if (error) throw error;
-          show('+5  Answer in. Here’s what everyone said.', 'points');
+          show(tr('+5  Answer in. Here’s what everyone said.'), 'points');
         }),
 
       voiceSupported: Platform.OS !== 'web',
@@ -981,7 +993,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
             .upsert({ group_id: gid, user_id: uid, day: today, audio_path: path, duration_ms: ms }, { onConflict: 'group_id,user_id,day' });
           if (error) throw error;
           if (data?.myVoicePath) await db().storage.from('voice').remove([data.myVoicePath]);
-          if (first) show('+5  Voice note posted!', 'points');
+          if (first) show(tr('+5  Voice note posted!'), 'points');
         }),
 
       // Messages from people you've blocked are hidden (plan and pledge cards stay).
@@ -1020,7 +1032,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         act(async () => {
           const { error } = await db().rpc('reset_invite', { gid });
           if (error) throw error;
-          show('New invite code ready. The old one no longer works.', 'points');
+          show(tr('New invite code ready. The old one no longer works.'), 'points');
         }, 'groups'),
       removeMember: (memberId) =>
         act(async () => {
@@ -1047,13 +1059,13 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
             ? await db().from('blocks').insert({ user_id: uid, blocked_id: memberId })
             : await db().from('blocks').delete().match({ user_id: uid, blocked_id: memberId });
           if (error) throw error;
-          show(on ? 'Blocked. You won’t see their messages or photos.' : 'Unblocked.', 'points');
+          show(on ? tr('Blocked. You won’t see their messages or photos.') : tr('Unblocked.'), 'points');
         }),
       report: (kind, targetId, reason) =>
         act(async () => {
           const { error } = await db().from('reports').insert({ group_id: gid, target_kind: kind, target_id: targetId, reason });
           if (error) throw error;
-          show('Thanks. The group admins have been told.', 'points');
+          show(tr('Thanks. The group admins have been told.'), 'points');
         }),
       reports: data?.reports ?? [],
       resolveReport: (id) =>
@@ -1078,7 +1090,11 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (error) throw error;
           ok = true;
           show(
-            item === 'freeze' ? 'Streak freeze ready ❄️' : item === 'title' ? `You’re now “${arg}”` : 'Tomorrow’s game is yours to pick. Done!',
+            item === 'freeze'
+              ? tr('Streak freeze ready ❄️')
+              : item === 'title'
+                ? tr('You’re now “{0}”', arg)
+                : tr('Tomorrow’s game is yours to pick. Done!'),
             'points'
           );
         });
@@ -1112,7 +1128,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db()
             .from('plan_rsvps')
             .upsert({ plan_id: planId, user_id: uid, value, updated_at: new Date().toISOString() }, { onConflict: 'plan_id,user_id' });
-          if (error) throw new Error('This plan has burned, so RSVPs are closed.');
+          if (error) throw new Error(tr('This plan has burned, so RSVPs are closed.'));
         }),
       proposePlan: (p) =>
         act(async () => {
@@ -1146,7 +1162,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const path = await uploadPhoto(uri, gid, uid!, today);
           const { error } = await db().from('plan_photos').insert({ plan_id: planId, user_id: uid, photo_path: path });
           if (error) throw error;
-          if (first) show('+5  Added to the photo dump!', 'points');
+          if (first) show(tr('+5  Added to the photo dump!'), 'points');
         }),
       splitBill: async (planId, total, people, upiId) => {
         let ok = false;
@@ -1154,7 +1170,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db().rpc('split_bill', { pid: planId, amount: total, people, upi: upiId.trim() || null });
           if (error) throw error;
           ok = true;
-          show('Bill split. Everyone’s been told their share.', 'points');
+          show(tr('Bill split. Everyone’s been told their share.'), 'points');
         });
         return ok;
       },
@@ -1170,19 +1186,19 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         act(async () => {
           const { error } = await db().from('pledges').insert({ group_id: gid, user_id: uid, body, deadline });
           if (error) throw error;
-          show('Pledge posted. Friends can bet on you now.', 'points');
+          show(tr('Pledge posted. Friends can bet on you now.'), 'points');
         }),
       predict: (pledgeId, willHappen, stake) =>
         act(async () => {
           const { error } = await db().rpc('predict', { p_pledge: pledgeId, p_yes: willHappen, p_stake: stake });
           if (error) throw error;
-          show(`Bet placed: ${stake} points on “${willHappen ? 'it’ll happen' : 'no chance'}”.`, 'points');
+          show(tr('Bet placed: {0} points on “{1}”.', stake, willHappen ? tr('it’ll happen') : tr('no chance')), 'points');
         }),
       resolvePledge: (pledgeId, done) =>
         act(async () => {
           const { error } = await db().rpc('resolve_pledge', { p_pledge: pledgeId, p_done: done });
           if (error) throw error;
-          show(done ? '+25  Pledge kept!' : 'Pledge closed. The doubters win this one.', 'points');
+          show(done ? tr('+25  Pledge kept!') : tr('Pledge closed. The doubters win this one.'), 'points');
         }),
 
       loadWrapped: async (day) => {
@@ -1224,7 +1240,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
             .update({ birth_month: b?.month ?? null, birth_day: b?.day ?? null })
             .eq('id', uid);
           if (error) throw error;
-          show(b ? 'Birthday saved 🎂' : 'Birthday removed', 'points');
+          show(b ? tr('Birthday saved 🎂') : tr('Birthday removed'), 'points');
         }),
       throwback: data?.throwback ?? null,
       dropIns: data?.dropIns ?? [],
@@ -1234,7 +1250,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         await act(async () => {
           const { error } = await db().rpc('send_talk_signal', { gid, people, kind, note });
           if (error) throw error;
-          show('Sent. Only they can see it 💜', 'points');
+          show(tr('Sent. Only they can see it 💜'), 'points');
           ok = true;
         });
         return ok;
@@ -1254,7 +1270,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         await act(async () => {
           const { error } = await db().rpc('start_drop_in', { gid, place, note, minutes });
           if (error) throw error;
-          show('Dropped in. The group knows 📍', 'points');
+          show(tr('Dropped in. The group knows 📍'), 'points');
           ok = true;
         });
         return ok;
@@ -1275,7 +1291,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         await act(async () => {
           const { error } = await db().rpc('start_gift_pool', { gid, who: forId, idea, upi: upiId.trim() || null });
           if (error) throw error;
-          show('Gift pool started. Shh! 🎁', 'points');
+          show(tr('Gift pool started. Shh! 🎁'), 'points');
           ok = true;
         });
         return ok;
@@ -1294,7 +1310,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         act(async () => {
           const { error } = await db().from('profiles').update({ home_station: home, work_station: work }).eq('id', uid);
           if (error) throw error;
-          show('Stations saved', 'points');
+          show(tr('Stations saved'), 'points');
         }),
       freeTimes: data?.freeTimes ?? [],
       toggleFree: (day, slot) =>

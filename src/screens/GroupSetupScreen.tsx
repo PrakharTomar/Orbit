@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 import { Button, Card } from '../components/ui';
 import { useStore } from '../state/store';
 import { colors, fonts, type } from '../theme';
+import { tr } from '../lib/i18n';
 
 export function GroupSetupScreen({ onDone, onCancel, initialCode }: { onDone?: () => void; onCancel?: () => void; initialCode?: string }) {
   const { createGroup, joinGroup, busy, signOut, mode } = useStore();
@@ -13,13 +14,13 @@ export function GroupSetupScreen({ onDone, onCancel, initialCode }: { onDone?: (
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-        <Text style={type.hero}>Find your orbit</Text>
+        <Text style={type.hero}>{tr('Find your orbit')}</Text>
         <Text style={[type.body, { color: colors.inkSoft, marginTop: 6 }]}>
-          A group is up to 15 friends. Start one and share the code, or join with a code a friend sent you.
+          {tr('A group is up to 15 friends. Start one and share the code, or join with a code a friend sent you.')}
         </Text>
 
         <Card style={styles.card} tint={colors.tintCream}>
-          <Text style={type.heading}>Join a group</Text>
+          <Text style={type.heading}>{tr('Join a group')}</Text>
           <TextInput
             value={code}
             onChangeText={(t) =>
@@ -30,14 +31,14 @@ export function GroupSetupScreen({ onDone, onCancel, initialCode }: { onDone?: (
                   .slice(0, 6)
               )
             }
-            placeholder="6-letter invite code"
+            placeholder={tr('6-letter invite code')}
             placeholderTextColor={colors.inkSoft}
             autoCapitalize="characters"
             autoCorrect={false}
             style={[styles.input, styles.codeInput]}
           />
           <Button
-            label={busy ? 'Joining…' : 'Join group'}
+            label={busy ? tr('Joining…') : tr('Join group')}
             disabled={busy || code.length !== 6}
             onPress={async () => {
               await joinGroup(code);
@@ -47,17 +48,17 @@ export function GroupSetupScreen({ onDone, onCancel, initialCode }: { onDone?: (
         </Card>
 
         <Card style={styles.card}>
-          <Text style={type.heading}>Start a new group</Text>
+          <Text style={type.heading}>{tr('Start a new group')}</Text>
           <TextInput
             value={name}
             onChangeText={setName}
             maxLength={40}
-            placeholder="Group name, e.g. The Gang"
+            placeholder={tr('Group name, e.g. The Gang')}
             placeholderTextColor={colors.inkSoft}
             style={styles.input}
           />
           <Button
-            label={busy ? 'Creating…' : 'Create group'}
+            label={busy ? tr('Creating…') : tr('Create group')}
             variant="sun"
             disabled={busy || !name.trim()}
             onPress={async () => {
@@ -65,12 +66,12 @@ export function GroupSetupScreen({ onDone, onCancel, initialCode }: { onDone?: (
               onDone?.();
             }}
           />
-          <Text style={[type.small, { marginTop: 10 }]}>You’ll get an invite code to send to your friends.</Text>
+          <Text style={[type.small, { marginTop: 10 }]}>{tr('You’ll get an invite code to send to your friends.')}</Text>
         </Card>
 
         <View style={{ marginTop: 20, gap: 10 }}>
-          {onCancel && <Button label="Back" variant="secondary" small onPress={onCancel} />}
-          {!onCancel && mode === 'live' && <Button label="Sign out" variant="secondary" small onPress={signOut} />}
+          {onCancel && <Button label={tr('Back')} variant="secondary" small onPress={onCancel} />}
+          {!onCancel && mode === 'live' && <Button label={tr('Sign out')} variant="secondary" small onPress={signOut} />}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

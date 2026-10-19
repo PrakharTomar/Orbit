@@ -6,24 +6,25 @@ import { useStore } from '../state/store';
 import { TalkKind, TalkReply, TalkSignal, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, type } from '../theme';
 import { Avatar, Button } from './ui';
+import { tr } from '../lib/i18n';
 
 const KINDS: { key: TalkKind; label: string; hint: string }[] = [
-  { key: 'call', label: '📞 Can you call me?', hint: 'A quick call would help' },
-  { key: 'vent', label: '💬 Need to vent', hint: 'Someone to listen' },
-  { key: 'company', label: '🫂 Just want company', hint: 'Chai, a walk, anything' },
+  { key: 'call', label: tr('📞 Can you call me?'), hint: tr('A quick call would help') },
+  { key: 'vent', label: tr('💬 Need to vent'), hint: tr('Someone to listen') },
+  { key: 'company', label: tr('🫂 Just want company'), hint: tr('Chai, a walk, anything') },
 ];
 const REPLIES: { key: TalkReply; label: string; said: string }[] = [
-  { key: 'calling', label: '📞 Calling you now', said: 'Calling now' },
-  { key: 'free', label: '💬 I’m free to talk', said: 'Free to talk' },
-  { key: 'later', label: 'Later today', said: 'Later today' },
+  { key: 'calling', label: tr('📞 Calling you now'), said: tr('Calling now') },
+  { key: 'free', label: tr('💬 I’m free to talk'), said: tr('Free to talk') },
+  { key: 'later', label: tr('Later today'), said: tr('Later today') },
 ];
 
 const titleFor = (kind: TalkKind, name: string) =>
   kind === 'call'
-    ? `${name} asked if you can call 📞`
+    ? tr('{0} asked if you can call 📞', name)
     : kind === 'vent'
-      ? `${name} could use someone to talk to 💬`
-      : `${name} would love some company 🫂`;
+      ? tr('{0} could use someone to talk to 💬', name)
+      : tr('{0} would love some company 🫂', name);
 
 function names(list: string[]): string {
   return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
@@ -52,7 +53,7 @@ export function TalkSection() {
       ) : (
         !mine && (
           <Pressable onPress={() => setOpen(true)} style={styles.starter} accessibilityRole="button">
-            <Text style={styles.starterText}>💬 Need to talk?</Text>
+            <Text style={styles.starterText}>{tr('💬 Need to talk?')}</Text>
           </Pressable>
         )
       )}
@@ -72,7 +73,9 @@ function Incoming({ signal }: { signal: TalkSignal }) {
         <Text style={[type.bodyStrong, { flex: 1 }]}>{titleFor(signal.kind, from.name)}</Text>
       </View>
       {signal.note && <Text style={[type.body, { marginTop: 8 }]}>“{signal.note}”</Text>}
-      <Text style={[type.small, { marginTop: 6 }]}>🔒 Only you{others ? ` and ${others} other friend${others === 1 ? '' : 's'}` : ''} got this.</Text>
+      <Text style={[type.small, { marginTop: 6 }]}>
+        {tr('🔒 Only you{0} got this.', others ? tr(' and {0} other friend{1}', others, others === 1 ? '' : 's') : '')}
+      </Text>
       <View style={[styles.wrap, { marginTop: 10 }]}>
         {REPLIES.map((r) => (
           <Pressable
@@ -87,7 +90,7 @@ function Incoming({ signal }: { signal: TalkSignal }) {
           </Pressable>
         ))}
       </View>
-      {myReply && <Text style={[type.small, { marginTop: 8 }]}>{from.name} has been told. 💜</Text>}
+      {myReply && <Text style={[type.small, { marginTop: 8 }]}>{tr('{0} has been told. 💜', from.name)}</Text>}
     </View>
   );
 }
@@ -97,19 +100,19 @@ function Mine({ signal }: { signal: TalkSignal }) {
   const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
   return (
     <View style={styles.card}>
-      <Text style={type.bodyStrong}>You reached out to {names(signal.to.map((r) => byId(r.memberId).name))}</Text>
+      <Text style={type.bodyStrong}>{tr('You reached out to {0}', names(signal.to.map((r) => byId(r.memberId).name)))}</Text>
       <View style={{ gap: 6, marginTop: 8 }}>
         {signal.to.map((r) => (
           <View key={r.memberId} style={styles.row}>
             <Avatar member={byId(r.memberId)} size={26} />
             <Text style={[type.body, { flex: 1 }]}>
-              {byId(r.memberId).name}: {r.reply ? REPLIES.find((x) => x.key === r.reply)!.said : 'no reply yet'}
+              {byId(r.memberId).name}: {r.reply ? REPLIES.find((x) => x.key === r.reply)!.said : tr('no reply yet')}
             </Text>
           </View>
         ))}
       </View>
       <Button
-        label="I’m okay now"
+        label={tr('I’m okay now')}
         small
         variant="secondary"
         disabled={busy}
@@ -130,7 +133,7 @@ function SendForm({ onDone }: { onDone: () => void }) {
 
   return (
     <View style={[styles.card, { gap: 10 }]}>
-      <Text style={type.bodyStrong}>What would help?</Text>
+      <Text style={type.bodyStrong}>{tr('What would help?')}</Text>
       <View style={{ gap: 8 }}>
         {KINDS.map((k) => (
           <Pressable
@@ -145,7 +148,7 @@ function SendForm({ onDone }: { onDone: () => void }) {
           </Pressable>
         ))}
       </View>
-      <Text style={type.bodyStrong}>Who? (up to 3)</Text>
+      <Text style={type.bodyStrong}>{tr('Who? (up to 3)')}</Text>
       <View style={styles.wrap}>
         {friends.map((m) => {
           const on = people.includes(m.id);
@@ -168,29 +171,29 @@ function SendForm({ onDone }: { onDone: () => void }) {
         value={note}
         onChangeText={setNote}
         maxLength={140}
-        placeholder="Want to add anything? (optional)"
+        placeholder={tr('Want to add anything? (optional)')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
         accessibilityLabel="Note"
       />
-      <Text style={type.small}>🔒 Only the friends you pick are told. Nobody else in the group sees it, not even admins.</Text>
+      <Text style={type.small}>{tr('🔒 Only the friends you pick are told. Nobody else in the group sees it, not even admins.')}</Text>
       <View style={styles.row}>
         <Button
-          label={busy ? 'Sending…' : 'Send quietly'}
+          label={busy ? tr('Sending…') : tr('Send quietly')}
           small
           disabled={busy || !kind || people.length === 0}
           onPress={async () => {
             if (await sendTalk(people, kind!, note)) onDone();
           }}
         />
-        <Button label="Cancel" small variant="secondary" onPress={onDone} />
+        <Button label={tr('Cancel')} small variant="secondary" onPress={onDone} />
       </View>
       <Text style={type.small}>
-        If it’s urgent or you don’t feel safe, Tele-MANAS is free and open 24×7:{' '}
+        {tr('If it’s urgent or you don’t feel safe, Tele-MANAS is free and open 24×7:')}{' '}
         <Text style={styles.tel} onPress={() => Linking.openURL('tel:14416')} accessibilityRole="link">
           14416
         </Text>
-        . Emergency:{' '}
+        {tr('. Emergency:')}{' '}
         <Text style={styles.tel} onPress={() => Linking.openURL('tel:112')} accessibilityRole="link">
           112
         </Text>

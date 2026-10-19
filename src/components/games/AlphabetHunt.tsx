@@ -8,6 +8,7 @@ import { colors, fonts, type } from '../../theme';
 import { Avatar } from '../ui';
 import { Grid } from '../Grid';
 import { gameStyles, useMembers } from './shared';
+import { tr } from '../../lib/i18n';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -20,7 +21,7 @@ export function AlphabetHunt() {
   async function onLetter(i: number) {
     if (busy) return;
     const uri = await pickPhoto();
-    if (uri) await playEntry({ gameId: 'alphabet-hunt', cell: i, photoUri: uri, toast: started ? undefined : '+10  Alphabet Hunt started!' });
+    if (uri) await playEntry({ gameId: 'alphabet-hunt', cell: i, photoUri: uri, toast: started ? undefined : tr('+10  Alphabet Hunt started!') });
   }
 
   const board = members
@@ -32,7 +33,7 @@ export function AlphabetHunt() {
   return (
     <View style={{ marginTop: 6, gap: 12 }}>
       <Text style={type.body}>
-        One photo for every letter, by Sunday midnight. Tap a letter to add something that starts with it. You have {mine.size}/26.
+        {tr('One photo for every letter, by Sunday midnight. Tap a letter to add something that starts with it. You have {0}/26.', mine.size)}
       </Text>
       <Grid columns={6} gap={6}>
         {LETTERS.map((L, i) => {
@@ -53,7 +54,7 @@ export function AlphabetHunt() {
       </Grid>
       {board.length > 0 && (
         <View style={{ gap: 6 }}>
-          <Text style={type.small}>Who’s ahead</Text>
+          <Text style={type.small}>{tr('Who’s ahead')}</Text>
           {board.map(({ m, n }) => (
             <View key={m.id} style={gameStyles.row}>
               <Avatar member={m} size={26} />

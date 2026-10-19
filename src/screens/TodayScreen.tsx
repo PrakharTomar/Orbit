@@ -23,6 +23,7 @@ import { daysUntil } from '../lib/dates';
 import { useStore } from '../state/store';
 import { Member, planStatus, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, type } from '../theme';
+import { tr } from '../lib/i18n';
 
 function todayLabel() {
   return new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -63,7 +64,7 @@ export function TodayScreen() {
         onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
       >
         <Text style={type.small}>{todayLabel()}</Text>
-        <Text style={[type.hero, { marginTop: 2 }]}>{posted ? 'You’re in orbit today' : 'Your tile is still empty'}</Text>
+        <Text style={[type.hero, { marginTop: 2 }]}>{posted ? tr('You’re in orbit today') : tr('Your tile is still empty')}</Text>
         <BirthdayBanner />
         <DropInsSection />
         <TalkSection />
@@ -75,7 +76,7 @@ export function TodayScreen() {
         </View>
 
         <Button
-          label={busy ? 'Uploading…' : posted ? 'Change today’s photo' : 'Post today’s photo'}
+          label={busy ? tr('Uploading…') : posted ? tr('Change today’s photo') : tr('Post today’s photo')}
           variant={posted ? 'secondary' : 'primary'}
           icon={<CameraIcon color={posted ? colors.ink : colors.onAccent} />}
           onPress={onPost}
@@ -83,27 +84,27 @@ export function TodayScreen() {
         />
         <Text style={[type.small, styles.center]}>
           {posted
-            ? `Posted at ${me.postedAt}. The collage builds itself at midnight.`
+            ? tr('Posted at {0}. The collage builds itself at midnight.', me.postedAt)
             : me.streak
-              ? `Post before midnight to keep your ${me.streak}-day streak.`
-              : 'Post before midnight to start your streak.'}
+              ? tr('Post before midnight to keep your {0}-day streak.', me.streak)
+              : tr('Post before midnight to start your streak.')}
         </Text>
 
         <View style={styles.section} ref={spots.photo} collapsable={false}>
-          <SectionTitle title="Today’s photos" />
-          {!posted && members.length > 1 && <Text style={[type.body, { marginBottom: 12 }]}>Post yours to unblur everyone else’s.</Text>}
+          <SectionTitle title={tr('Today’s photos')} />
+          {!posted && members.length > 1 && <Text style={[type.body, { marginBottom: 12 }]}>{tr('Post yours to unblur everyone else’s.')}</Text>}
           <Grid columns={2} gap={10} aspect={5 / 4}>
             {members.map((m) => (
               <PhotoTile key={m.id} member={m} isMe={m.id === me.id} locked={!posted && m.id !== me.id} onOpen={() => setViewing(m)} />
             ))}
           </Grid>
-          {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>Invite friends from the Us tab to fill this grid.</Text>}
+          {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>{tr('Invite friends from the Us tab to fill this grid.')}</Text>}
         </View>
 
         <ThrowbackCard />
 
         <View style={styles.section} ref={spots.game} collapsable={false}>
-          <SectionTitle title="Game of the day" action={<GameChip />} />
+          <SectionTitle title={tr('Game of the day')} action={<GameChip />} />
           <GameCard key={gameState.game.id} />
         </View>
 
@@ -112,7 +113,7 @@ export function TodayScreen() {
         </View>
 
         <View style={styles.section}>
-          <SectionTitle title="Voice diary" />
+          <SectionTitle title={tr('Voice diary')} />
           {isSunday(today) && (
             <View style={{ marginBottom: 12 }}>
               <EpisodeCard sunday />
@@ -123,7 +124,7 @@ export function TodayScreen() {
 
         {/* Less urgent things fold away so Today stays short. */}
         <Pressable onPress={() => setMore((m) => !m)} style={styles.more} accessibilityRole="button" accessibilityState={{ expanded: more }}>
-          <Text style={type.bodyStrong}>{more ? 'Show less' : 'Yesterday’s collage and coming up'}</Text>
+          <Text style={type.bodyStrong}>{more ? tr('Show less') : tr('Yesterday’s collage and coming up')}</Text>
           <View style={{ transform: [{ rotate: more ? '180deg' : '0deg' }] }}>
             <ChevronDown />
           </View>
@@ -134,16 +135,16 @@ export function TodayScreen() {
             <Countdowns />
             {yesterday.length > 0 ? (
               <View style={styles.section}>
-                <SectionTitle title="Yesterday" />
+                <SectionTitle title={tr('Yesterday')} />
                 <Card style={{ padding: 10 }}>
                   <Collage photos={yesterday} />
                   <Text style={[type.small, { marginTop: 8, marginLeft: 4 }]}>
-                    {yesterday.length} of {members.length} posted.{yesterday.length === members.length ? ' Full house!' : ''}
+                    {tr('{0} of {1} posted.{2}', yesterday.length, members.length, yesterday.length === members.length ? tr(' Full house!') : '')}
                   </Text>
                 </Card>
               </View>
             ) : (
-              <Text style={[type.small, { marginTop: 12 }]}>No collage from yesterday.</Text>
+              <Text style={[type.small, { marginTop: 12 }]}>{tr('No collage from yesterday.')}</Text>
             )}
           </>
         )}
@@ -158,7 +159,7 @@ function GameChip() {
   const { gameState, me } = useStore();
   if (isGridGame(gameState.game.id)) return <Chip label={`${gameState.myCells.filter(Boolean).length}/9`} color={colors.sun} />;
   const played = hasPlayed(gameState.game, gameState.progress, me.id);
-  return <Chip label={played ? 'Played' : 'Not played'} color={played ? colors.mint : colors.card} />;
+  return <Chip label={played ? tr('Played') : tr('Not played')} color={played ? colors.mint : colors.card} />;
 }
 
 function PhotoTile({ member, isMe, locked, onOpen }: { member: Member; isMe: boolean; locked: boolean; onOpen: () => void }) {
@@ -166,7 +167,7 @@ function PhotoTile({ member, isMe, locked, onOpen }: { member: Member; isMe: boo
   if (blocked.includes(member.id)) {
     return (
       <View style={[styles.tile, styles.tileEmpty]}>
-        <Text style={[type.small, { textAlign: 'center' }]}>Hidden (you blocked {member.name})</Text>
+        <Text style={[type.small, { textAlign: 'center' }]}>{tr('Hidden (you blocked {0})', member.name)}</Text>
         <Chip label={member.name} color={member.color} style={styles.tileChip} />
       </View>
     );
@@ -174,8 +175,8 @@ function PhotoTile({ member, isMe, locked, onOpen }: { member: Member; isMe: boo
   if (!member.photo) {
     return (
       <View style={[styles.tile, styles.tileEmpty]}>
-        <Text style={[type.small, { textAlign: 'center' }]}>{isMe ? 'Your photo goes here' : `${member.name} hasn’t posted yet`}</Text>
-        <Chip label={isMe ? 'You' : member.name} color={member.color} style={styles.tileChip} />
+        <Text style={[type.small, { textAlign: 'center' }]}>{isMe ? tr('Your photo goes here') : tr('{0} hasn’t posted yet', member.name)}</Text>
+        <Chip label={isMe ? tr('You') : member.name} color={member.color} style={styles.tileChip} />
       </View>
     );
   }
@@ -188,7 +189,7 @@ function PhotoTile({ member, isMe, locked, onOpen }: { member: Member; isMe: boo
       accessibilityLabel={locked ? `${member.name}'s photo, blurred until you post` : `Open ${isMe ? 'your' : `${member.name}'s`} photo`}
     >
       <Image source={member.photo} style={styles.tileImg} blurRadius={locked ? 22 : 0} />
-      <Chip label={isMe ? 'You' : member.name} color={member.color} style={styles.tileChip} />
+      <Chip label={isMe ? tr('You') : member.name} color={member.color} style={styles.tileChip} />
       {!locked && <Text style={styles.tileTime}>{member.postedAt}</Text>}
       {!locked && member.postId && (
         <View style={styles.tileReacts}>
@@ -206,22 +207,22 @@ function DailyQuestion() {
 
   return (
     <View style={styles.section}>
-      <SectionTitle title="Daily question" />
+      <SectionTitle title={tr('Daily question')} />
       <Card tint={colors.violetSoft}>
         <Text style={type.heading}>{question}</Text>
         {answer === null ? (
           <>
-            <Text style={[type.small, { marginTop: 6 }]}>Answer to see what everyone said.</Text>
+            <Text style={[type.small, { marginTop: 6 }]}>{tr('Answer to see what everyone said.')}</Text>
             <TextInput
               value={draft}
               onChangeText={setDraft}
               maxLength={280}
-              placeholder="Your answer"
+              placeholder={tr('Your answer')}
               placeholderTextColor={colors.inkSoft}
               style={styles.input}
             />
             <Button
-              label="Send answer"
+              label={tr('Send answer')}
               small
               disabled={busy || !draft.trim()}
               onPress={() => answerQuestion(draft.trim())}
@@ -234,12 +235,12 @@ function DailyQuestion() {
               <View key={a.memberId} style={styles.answerRow}>
                 <Avatar member={byId(a.memberId)} size={32} />
                 <View style={{ flex: 1 }}>
-                  <Text style={type.bodyStrong}>{a.memberId === me.id ? 'You' : byId(a.memberId).name}</Text>
+                  <Text style={type.bodyStrong}>{a.memberId === me.id ? tr('You') : byId(a.memberId).name}</Text>
                   <Text style={type.body}>{a.text}</Text>
                 </View>
               </View>
             ))}
-            {answers.length === 1 && <Text style={type.small}>Nobody else has answered yet. Their answers appear here as they come in.</Text>}
+            {answers.length === 1 && <Text style={type.small}>{tr('Nobody else has answered yet. Their answers appear here as they come in.')}</Text>}
           </View>
         )}
       </Card>
@@ -261,7 +262,7 @@ function Countdowns() {
   if (!items.length) return null;
   return (
     <View style={styles.section}>
-      <SectionTitle title="Coming up" />
+      <SectionTitle title={tr('Coming up')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }}>
         {items.map((it) => (
           <Chip key={it.id} label={it.label} color={it.hot ? colors.pink : colors.card} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />

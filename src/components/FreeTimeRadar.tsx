@@ -7,6 +7,7 @@ import { FreeSlot, UNKNOWN_MEMBER } from '../state/types';
 import { dayIST, dayName, weekdayShort } from '../lib/dates';
 import { colors, fonts, outline, type } from '../theme';
 import { Button, Card } from './ui';
+import { tr } from '../lib/i18n';
 
 const SLOTS: { key: FreeSlot; label: string }[] = [
   { key: 'lunch', label: 'Lunch' },
@@ -15,16 +16,16 @@ const SLOTS: { key: FreeSlot; label: string }[] = [
 
 export function slotPhrase(day: string, slot: FreeSlot): string {
   const name = dayName(day);
-  if (name === 'Today') return slot === 'evening' ? 'Tonight' : 'Today, lunch';
-  return `${name} ${slot === 'evening' ? 'evening' : 'lunch'}`;
+  if (name === 'Today') return slot === 'evening' ? tr('Tonight') : tr('Today, lunch');
+  return slot === 'evening' ? tr('{0} evening', tr(name)) : tr('{0} lunch', tr(name));
 }
 
 /** The same moment, worded to sit inside a sentence: "tonight", "tomorrow evening", "Saturday lunch". */
 function slotInSentence(day: string, slot: FreeSlot): string {
   const name = dayName(day);
-  if (name === 'Today') return slot === 'evening' ? 'tonight' : 'at lunch today';
-  if (name === 'Tomorrow') return `tomorrow ${slot === 'evening' ? 'evening' : 'at lunch'}`;
-  return `${name} ${slot === 'evening' ? 'evening' : 'at lunch'}`;
+  if (name === 'Today') return slot === 'evening' ? tr('tonight') : tr('at lunch today');
+  if (name === 'Tomorrow') return tr('tomorrow {0}', slot === 'evening' ? tr('evening') : tr('at lunch'));
+  return slot === 'evening' ? tr('{0} evening', tr(name)) : tr('{0} at lunch', tr(name));
 }
 
 function joinNames(names: string[]): string {
@@ -53,8 +54,8 @@ export function FreeTimeRadar({ onPlan }: { onPlan: (when: string, day: string, 
 
   return (
     <Card style={{ gap: 12 }}>
-      <Text style={type.heading}>When are you free?</Text>
-      <Text style={type.small}>Tap the times you’re free this week. Numbers show how many of the group are free then.</Text>
+      <Text style={type.heading}>{tr('When are you free?')}</Text>
+      <Text style={type.small}>{tr('Tap the times you’re free this week. Numbers show how many of the group are free then.')}</Text>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
         <View style={styles.labels}>
@@ -68,7 +69,7 @@ export function FreeTimeRadar({ onPlan }: { onPlan: (when: string, day: string, 
         {days.map((day, i) => (
           <View key={day} style={styles.column}>
             <View style={styles.dayHead}>
-              <Text style={styles.dayName}>{i === 0 ? 'Today' : weekdayShort(day)}</Text>
+              <Text style={styles.dayName}>{i === 0 ? tr('Today') : weekdayShort(day)}</Text>
               <Text style={type.small}>{Number(day.slice(8))}</Text>
             </View>
             {SLOTS.map(({ key }) => {
@@ -85,7 +86,7 @@ export function FreeTimeRadar({ onPlan }: { onPlan: (when: string, day: string, 
                   accessibilityLabel={`${slotPhrase(day, key)}: ${ids.length} free${mine ? ', including you' : ''}`}
                 >
                   <Text style={[styles.count, mine && { color: colors.onAccent }]}>{ids.length || ''}</Text>
-                  {mine && <Text style={styles.you}>you</Text>}
+                  {mine && <Text style={styles.you}>{tr('you')}</Text>}
                 </Pressable>
               );
             })}
@@ -96,18 +97,22 @@ export function FreeTimeRadar({ onPlan }: { onPlan: (when: string, day: string, 
       {best ? (
         <View style={styles.match}>
           <Text style={type.bodyStrong}>
-            {joinNames(bestNames.map((n, i) => (i === 0 ? n[0].toUpperCase() + n.slice(1) : n)))} {bestNames.length > 1 ? 'are' : 'is'} free{' '}
-            {slotInSentence(best.day, best.slot)}.
+            {tr(
+              '{0} {1} free {2}.',
+              joinNames(bestNames.map((n, i) => (i === 0 ? n[0].toUpperCase() + n.slice(1) : n))),
+              bestNames.length > 1 ? tr('are') : tr('is'),
+              slotInSentence(best.day, best.slot)
+            )}
           </Text>
           <Button
-            label="Plan it"
+            label={tr('Plan it')}
             small
             onPress={() => onPlan(slotPhrase(best!.day, best!.slot), best!.day, best!.slot)}
             style={{ alignSelf: 'flex-start' }}
           />
         </View>
       ) : (
-        <Text style={type.small}>When two or more of you are free at the same time, Orbit suggests a plan here.</Text>
+        <Text style={type.small}>{tr('When two or more of you are free at the same time, Orbit suggests a plan here.')}</Text>
       )}
     </Card>
   );

@@ -11,6 +11,7 @@ import { timeWords } from '../lib/notifications';
 import { useStore } from '../state/store';
 import { NewPlan, Plan, planStatus, Rsvp, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, sticker, textOn, type } from '../theme';
+import { tr } from '../lib/i18n';
 
 const FUSE = 48 * 60 * 60 * 1000;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -33,7 +34,7 @@ function formatLeft(ms: number) {
 }
 
 type Shown = Rsvp | 'waiting';
-const RSVP_LABEL: Record<Shown, string> = { in: 'In', maybe: 'Maybe', out: 'Out', waiting: 'Waiting' };
+const RSVP_LABEL: Record<Shown, string> = { in: tr('In'), maybe: tr('Maybe'), out: tr('Out'), waiting: tr('Waiting') };
 const RSVP_COLOR: Record<Shown, string> = { in: colors.mint, maybe: colors.sun, out: colors.tintRed, waiting: colors.card };
 
 export function PlansScreen() {
@@ -65,15 +66,15 @@ export function PlansScreen() {
 
   return (
     <ScrollView ref={scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <Text style={type.hero}>Plans</Text>
+      <Text style={type.hero}>{tr('Plans')}</Text>
 
       {captain && (
         <Card style={styles.captain} tint={iAmCaptain ? colors.tintGold : undefined}>
           <Avatar member={captain} size={48} />
           <View style={{ flex: 1 }}>
-            <Text style={type.heading}>{iAmCaptain ? 'You’re captain this week' : `${captain.name} is captain this week`}</Text>
+            <Text style={type.heading}>{iAmCaptain ? tr('You’re captain this week') : tr('{0} is captain this week', captain.name)}</Text>
             <Text style={type.small}>
-              {iAmCaptain ? 'Your job: propose one plan for the group.' : 'They propose this week’s plan. Anyone can add more.'}
+              {iAmCaptain ? tr('Your job: propose one plan for the group.') : tr('They propose this week’s plan. Anyone can add more.')}
             </Text>
           </View>
         </Card>
@@ -96,7 +97,7 @@ export function PlansScreen() {
       ))}
       {active.length === 0 && proposing === null && (
         <Text style={[type.body, { color: colors.inkSoft, marginBottom: 4 }]}>
-          No plan on the table. Plans that don’t happen burn after 48 hours, so start one.
+          {tr('No plan on the table. Plans that don’t happen burn after 48 hours, so start one.')}
         </Text>
       )}
 
@@ -114,7 +115,7 @@ export function PlansScreen() {
           />
         ) : (
           <Button
-            label="Propose a plan"
+            label={tr('Propose a plan')}
             variant="sun"
             icon={<PlusIcon />}
             onPress={() => openForm({ title: '', when: '', where: '' })}
@@ -125,12 +126,12 @@ export function PlansScreen() {
 
       {past.length > 0 && (
         <View style={{ marginTop: 32 }}>
-          <SectionTitle title="Earlier" />
+          <SectionTitle title={tr('Earlier')} />
           <View style={{ gap: 10 }}>
             {past.map((p) => {
               const locked = planStatus(p, now) === 'locked';
               const ins = Object.values(p.rsvps).filter((v) => v === 'in').length;
-              const extras = [p.photos?.length ? `${p.photos.length} photos` : '', p.split ? 'bill split' : ''].filter(Boolean).join(' · ');
+              const extras = [p.photos?.length ? tr('{0} photos', p.photos.length) : '', p.split ? tr('bill split') : ''].filter(Boolean).join(' · ');
               return (
                 <Card key={p.id}>
                   <Pressable
@@ -148,11 +149,11 @@ export function PlansScreen() {
                       </Text>
                     </View>
                     {locked ? (
-                      <Chip label={`Locked in, ${ins} going`} color={colors.mint} />
+                      <Chip label={tr('Locked in, {0} going', ins)} color={colors.mint} />
                     ) : (
                       <View style={styles.burned}>
                         <FlameIcon size={15} />
-                        <Text style={styles.burnedText}>Burned</Text>
+                        <Text style={styles.burnedText}>{tr('Burned')}</Text>
                       </View>
                     )}
                   </Pressable>
@@ -178,16 +179,14 @@ function ActivePlan({ plan, now }: { plan: Plan; now: number }) {
 
   return (
     <View style={[styles.plan, sticker(5)]}>
-      <Text style={type.small}>{plan.captainId === me.id ? 'Your plan' : `${captain.name}’s plan`}</Text>
+      <Text style={type.small}>{plan.captainId === me.id ? tr('Your plan') : tr('{0}’s plan', captain.name)}</Text>
       <Text style={type.title}>{plan.title}</Text>
-      <Text style={[type.body, { marginTop: 2 }]}>
-        {plan.when}, meet at {plan.where}
-      </Text>
+      <Text style={[type.body, { marginTop: 2 }]}>{tr('{0}, meet at {1}', plan.when, plan.where)}</Text>
 
       {locked ? (
         <>
           <View style={styles.lockedBanner}>
-            <Text style={styles.lockedText}>Locked in. {ins} of you are going!</Text>
+            <Text style={styles.lockedText}>{tr('Locked in. {0} of you are going!', ins)}</Text>
           </View>
           <PlanFollowThrough plan={plan} />
         </>
@@ -195,14 +194,12 @@ function ActivePlan({ plan, now }: { plan: Plan; now: number }) {
         <View style={{ marginTop: 16 }}>
           <View style={styles.fuseRow}>
             <FlameIcon />
-            <Text style={styles.fuseText}>Burns in {formatLeft(left)}</Text>
+            <Text style={styles.fuseText}>{tr('Burns in {0}', formatLeft(left))}</Text>
           </View>
           <View style={styles.fuseTrack}>
             <View style={[styles.fuseFill, { width: `${share * 100}%` }]} />
           </View>
-          <Text style={[type.small, { marginTop: 6 }]}>
-            {ins} of {plan.needed} in. It locks when {plan.needed} people say in.
-          </Text>
+          <Text style={[type.small, { marginTop: 6 }]}>{tr('{0} of {1} in. It locks when {2} people say in.', ins, plan.needed, plan.needed)}</Text>
         </View>
       )}
 
@@ -223,7 +220,7 @@ function ActivePlan({ plan, now }: { plan: Plan; now: number }) {
         })}
       </View>
 
-      <Text style={[type.bodyStrong, { marginTop: 16, marginBottom: 8 }]}>Are you coming?</Text>
+      <Text style={[type.bodyStrong, { marginTop: 16, marginBottom: 8 }]}>{tr('Are you coming?')}</Text>
       <View style={styles.segment}>
         {(['in', 'maybe', 'out'] as Rsvp[]).map((v, i) => {
           const on = mine === v;
@@ -279,17 +276,17 @@ function ProposeForm({
   const ready = title.trim() && when.trim() && where.trim();
   return (
     <Card style={{ marginTop: 20 }} tint={colors.tintCream}>
-      <Text style={type.heading}>New plan</Text>
-      <Text style={[type.small, { marginTop: 2 }]}>The group gets 48 hours to lock it in.</Text>
+      <Text style={type.heading}>{tr('New plan')}</Text>
+      <Text style={[type.small, { marginTop: 2 }]}>{tr('The group gets 48 hours to lock it in.')}</Text>
       <TextInput
         value={title}
         onChangeText={setTitle}
         maxLength={80}
-        placeholder="What? e.g. Chole bhature in Kamla Nagar"
+        placeholder={tr('What? e.g. Chole bhature in Kamla Nagar')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
-      <Text style={[type.small, { marginTop: 12 }]}>When? Pick a day so everyone gets a reminder on the day.</Text>
+      <Text style={[type.small, { marginTop: 12 }]}>{tr('When? Pick a day so everyone gets a reminder on the day.')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 6 }}>
         {days.map((d) => (
           <Pressable
@@ -300,7 +297,7 @@ function ProposeForm({
             accessibilityState={{ selected: day === d }}
           >
             <Text style={[styles.pickText, day === d && { color: onBright }]}>
-              {dayName(d) === 'Today' || dayName(d) === 'Tomorrow' ? dayName(d) : weekdayShort(d)}
+              {dayName(d) === 'Today' || dayName(d) === 'Tomorrow' ? tr(dayName(d)) : weekdayShort(d)}
             </Text>
           </Pressable>
         ))}
@@ -322,7 +319,7 @@ function ProposeForm({
         value={when}
         onChangeText={setWhen}
         maxLength={60}
-        placeholder="When? e.g. Sunday, 1 pm"
+        placeholder={tr('When? e.g. Sunday, 1 pm')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
@@ -330,18 +327,18 @@ function ProposeForm({
         value={where}
         onChangeText={setWhere}
         maxLength={60}
-        placeholder="Meet at which metro station?"
+        placeholder={tr('Meet at which metro station?')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
         <Button
-          label={busy ? 'Sending…' : 'Send to group'}
+          label={busy ? tr('Sending…') : tr('Send to group')}
           small
           disabled={!ready || busy}
           onPress={() => onSubmit({ title: title.trim(), when: when.trim(), where: where.trim(), happensOn: day, startsAt: day ? time : null })}
         />
-        <Button label="Cancel" small variant="secondary" onPress={onCancel} />
+        <Button label={tr('Cancel')} small variant="secondary" onPress={onCancel} />
       </View>
     </Card>
   );

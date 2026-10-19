@@ -7,19 +7,20 @@ import { useStore } from '../state/store';
 import { hasPlayed } from '../state/gameDerive';
 import { success, tap } from '../lib/haptics';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
+import { tr } from '../lib/i18n';
 
 export type TodaySection = 'photo' | 'game' | 'question';
 
 export function useTodayProgress() {
   const { me, gameState, answer } = useStore();
   const items: { key: TodaySection; label: string; done: boolean }[] = [
-    { key: 'photo', label: 'Post your photo', done: Boolean(me.photo) },
+    { key: 'photo', label: tr('Post your photo'), done: Boolean(me.photo) },
     {
       key: 'game',
-      label: `Play ${gameState.game.name}`,
+      label: tr('Play {0}', gameState.game.name),
       done: hasPlayed(gameState.game, gameState.progress, me.id),
     },
-    { key: 'question', label: 'Answer the question', done: answer !== null },
+    { key: 'question', label: tr('Answer the question'), done: answer !== null },
   ];
   return { items, done: items.filter((i) => i.done).length };
 }
@@ -83,9 +84,9 @@ export function TodayChecklist({ onJump, onAllDone }: { onJump: (s: TodaySection
     <View style={[styles.card, all && { backgroundColor: colors.tintMint }, sticker(4)]}>
       <Ring done={done} total={items.length} />
       <View style={{ flex: 1, gap: 6 }}>
-        <Text style={type.heading}>{all ? 'All done. Legend.' : 'Today: 3 things'}</Text>
+        <Text style={type.heading}>{all ? tr('All done. Legend.') : tr('Today: 3 things')}</Text>
         {all ? (
-          <Text style={type.small}>See you tomorrow. Meanwhile, the chat misses you.</Text>
+          <Text style={type.small}>{tr('See you tomorrow. Meanwhile, the chat misses you.')}</Text>
         ) : (
           items.map((i) => (
             <Pressable

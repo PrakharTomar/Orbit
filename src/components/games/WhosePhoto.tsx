@@ -7,6 +7,7 @@ import { weekdayShort } from '../../lib/dates';
 import { colors, outline, type } from '../../theme';
 import { Avatar } from '../ui';
 import { gameStyles, MemberPicker, useMembers } from './shared';
+import { tr } from '../../lib/i18n';
 
 const ROUNDS = 3;
 const ZOOM = 2.8;
@@ -32,7 +33,9 @@ export function WhosePhoto() {
 
   if (rounds.length === 0) {
     return (
-      <Text style={[type.body, { marginTop: 6 }]}>Not enough photos from last week yet. Keep posting your daily photo and this game gets going.</Text>
+      <Text style={[type.body, { marginTop: 6 }]}>
+        {tr('Not enough photos from last week yet. Keep posting your daily photo and this game gets going.')}
+      </Text>
     );
   }
 
@@ -46,9 +49,7 @@ export function WhosePhoto() {
     <View style={{ marginTop: 6, gap: 12 }}>
       {current >= 0 ? (
         <>
-          <Text style={type.body}>
-            Close-up {current + 1} of {rounds.length}. Whose photo is this from?
-          </Text>
+          <Text style={type.body}>{tr('Close-up {0} of {1}. Whose photo is this from?', current + 1, rounds.length)}</Text>
           <View style={{ width: '100%', aspectRatio: 1, borderRadius: 18, borderWidth: outline, borderColor: colors.ink, overflow: 'hidden' }}>
             <Image
               source={rounds[current].photo}
@@ -66,13 +67,13 @@ export function WhosePhoto() {
             members={choices}
             verb="Guess"
             disabled={busy}
-            onPick={(id) => playEntry({ gameId: 'whose-photo', cell: current, value: id, toast: guesses.size === 0 ? '+10  Guess in!' : undefined })}
+            onPick={(id) =>
+              playEntry({ gameId: 'whose-photo', cell: current, value: id, toast: guesses.size === 0 ? tr('+10  Guess in!') : undefined })
+            }
           />
         </>
       ) : (
-        <Text style={gameStyles.big}>
-          You got {right} of {rounds.length} right.
-        </Text>
+        <Text style={gameStyles.big}>{tr('You got {0} of {1} right.', right, rounds.length)}</Text>
       )}
       {rounds.map((r, i) =>
         guesses.has(i) ? (
@@ -82,10 +83,9 @@ export function WhosePhoto() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={type.bodyStrong}>
-                {guesses.get(i) === r.ownerId ? 'Right! ' : 'Nope. '}
-                {byId(r.ownerId).name}’s, from {weekdayShort(r.day)}
+                {tr('{0}{1}’s, from {2}', guesses.get(i) === r.ownerId ? tr('Right! ') : tr('Nope. '), byId(r.ownerId).name, weekdayShort(r.day))}
               </Text>
-              {guesses.get(i) !== r.ownerId && <Text style={type.small}>You said {nameOf(guesses.get(i) ?? '')}.</Text>}
+              {guesses.get(i) !== r.ownerId && <Text style={type.small}>{tr('You said {0}.', nameOf(guesses.get(i) ?? ''))}</Text>}
             </View>
             <Avatar member={byId(r.ownerId)} size={30} />
           </View>

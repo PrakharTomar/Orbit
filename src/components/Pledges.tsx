@@ -6,25 +6,26 @@ import { Pledge, UNKNOWN_MEMBER } from '../state/types';
 import { dayIST, daysUntil, shortDate, weekdayIndex, weekdayShort } from '../lib/dates';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 import { Avatar, Button, Card, Chip } from './ui';
+import { tr } from '../lib/i18n';
 
 const STAKES = [10, 25, 50];
 
 function deadlineOptions(): { label: string; day: string }[] {
   const toSunday = (7 - weekdayIndex(dayIST(0))) % 7;
   const opts = [
-    { label: 'Today', day: dayIST(0) },
-    { label: 'Tomorrow', day: dayIST(1) },
-    { label: toSunday >= 2 ? 'This Sunday' : 'Next Sunday', day: dayIST(toSunday >= 2 ? toSunday : toSunday + 7) },
-    { label: 'In 2 weeks', day: dayIST(14) },
+    { label: tr('Today'), day: dayIST(0) },
+    { label: tr('Tomorrow'), day: dayIST(1) },
+    { label: toSunday >= 2 ? tr('This Sunday') : tr('Next Sunday'), day: dayIST(toSunday >= 2 ? toSunday : toSunday + 7) },
+    { label: tr('In 2 weeks'), day: dayIST(14) },
   ];
   return opts.filter((o, i) => opts.findIndex((x) => x.day === o.day) === i);
 }
 
 export function byLabel(day: string) {
   const d = daysUntil(day);
-  if (d === 0) return 'by tonight';
-  if (d === 1) return 'by tomorrow';
-  return `by ${weekdayShort(day)} ${shortDate(day)}`;
+  if (d === 0) return tr('by tonight');
+  if (d === 1) return tr('by tomorrow');
+  return tr('by {0} {1}', weekdayShort(day), shortDate(day));
 }
 
 export function PledgesSection() {
@@ -35,19 +36,19 @@ export function PledgesSection() {
 
   return (
     <View style={{ gap: 12 }}>
-      <Text style={type.body}>Say what you’ll do and by when. Friends bet points on whether you will. Right bets pay double.</Text>
+      <Text style={type.body}>{tr('Say what you’ll do and by when. Friends bet points on whether you will. Right bets pay double.')}</Text>
       {composing ? (
         <PledgeComposer onDone={() => setComposing(false)} />
       ) : (
-        <Button label="Make a pledge" variant="sun" onPress={() => setComposing(true)} />
+        <Button label={tr('Make a pledge')} variant="sun" onPress={() => setComposing(true)} />
       )}
       {open.map((p) => (
         <PledgeCard key={p.id} pledge={p} />
       ))}
-      {open.length === 0 && !composing && <Text style={type.small}>No open pledges right now.</Text>}
+      {open.length === 0 && !composing && <Text style={type.small}>{tr('No open pledges right now.')}</Text>}
       {settled.length > 0 && (
         <View style={{ gap: 8, marginTop: 6 }}>
-          <Text style={type.bodyStrong}>Recently settled</Text>
+          <Text style={type.bodyStrong}>{tr('Recently settled')}</Text>
           {settled.map((p) => (
             <SettledRow key={p.id} pledge={p} />
           ))}
@@ -66,16 +67,16 @@ function PledgeComposer({ onDone }: { onDone: () => void }) {
 
   return (
     <Card tint={colors.tintCream} style={{ gap: 10 }}>
-      <Text style={type.heading}>I will…</Text>
+      <Text style={type.heading}>{tr('I will…')}</Text>
       <TextInput
         value={body}
         onChangeText={setBody}
         maxLength={120}
-        placeholder="e.g. Go to the gym 4 times"
+        placeholder={tr('e.g. Go to the gym 4 times')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
-      <Text style={type.bodyStrong}>By</Text>
+      <Text style={type.bodyStrong}>{tr('By')}</Text>
       <View style={styles.chipRow}>
         {options.map((o) => {
           const on = o.day === day;
@@ -92,10 +93,10 @@ function PledgeComposer({ onDone }: { onDone: () => void }) {
           );
         })}
       </View>
-      <Text style={type.small}>You’ll have until the end of the next day to mark it done.</Text>
+      <Text style={type.small}>{tr('You’ll have until the end of the next day to mark it done.')}</Text>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button
-          label={busy ? 'Posting…' : 'Post pledge'}
+          label={busy ? tr('Posting…') : tr('Post pledge')}
           small
           disabled={!ready || busy}
           onPress={async () => {
@@ -103,7 +104,7 @@ function PledgeComposer({ onDone }: { onDone: () => void }) {
             onDone();
           }}
         />
-        <Button label="Cancel" small variant="secondary" onPress={onDone} />
+        <Button label={tr('Cancel')} small variant="secondary" onPress={onDone} />
       </View>
     </Card>
   );
@@ -126,7 +127,7 @@ export function PledgeCard({ pledge }: { pledge: Pledge }) {
       <View style={styles.head}>
         <Avatar member={doer} size={34} />
         <View style={{ flex: 1 }}>
-          <Text style={type.small}>{mineToDo ? 'You pledged' : `${doer.name} pledged`}</Text>
+          <Text style={type.small}>{mineToDo ? tr('You pledged') : tr('{0} pledged', doer.name)}</Text>
           <Text style={type.small}>{byLabel(pledge.deadline)}</Text>
         </View>
       </View>
@@ -143,26 +144,22 @@ export function PledgeCard({ pledge }: { pledge: Pledge }) {
         )}
       </View>
       <View style={styles.tallyRow}>
-        <Text style={type.small}>
-          {yes.length} say it’ll happen ({yesPts} pts)
-        </Text>
-        <Text style={type.small}>
-          {no.length} say no chance ({noPts} pts)
-        </Text>
+        <Text style={type.small}>{tr('{0} say it’ll happen ({1} pts)', yes.length, yesPts)}</Text>
+        <Text style={type.small}>{tr('{0} say no chance ({1} pts)', no.length, noPts)}</Text>
       </View>
 
       {mineToDo ? (
         <DoerActions pledge={pledge} />
       ) : myBet ? (
         <Chip
-          label={`You bet ${myBet.stake} on “${myBet.willHappen ? 'it’ll happen' : 'no chance'}”`}
+          label={tr('You bet {0} on “{1}”', myBet.stake, myBet.willHappen ? tr('it’ll happen') : tr('no chance'))}
           color={myBet.willHappen ? colors.mint : colors.tintRed}
           style={{ marginTop: 4 }}
         />
       ) : betsOpen ? (
         <BetPicker pledgeId={pledge.id} />
       ) : (
-        <Text style={type.small}>Betting has closed. Waiting for {doer.name} to mark it.</Text>
+        <Text style={type.small}>{tr('Betting has closed. Waiting for {0} to mark it.', doer.name)}</Text>
       )}
     </View>
   );
@@ -183,7 +180,7 @@ function BetPicker({ pledgeId }: { pledgeId: string }) {
           accessibilityRole="button"
           accessibilityState={{ selected: side === true }}
         >
-          <Text style={[styles.sideText, side === true && { color: onBright }]}>It’ll happen</Text>
+          <Text style={[styles.sideText, side === true && { color: onBright }]}>{tr('It’ll happen')}</Text>
         </Pressable>
         <Pressable
           onPress={() => setSide(false)}
@@ -191,7 +188,7 @@ function BetPicker({ pledgeId }: { pledgeId: string }) {
           accessibilityRole="button"
           accessibilityState={{ selected: side === false }}
         >
-          <Text style={styles.sideText}>No chance</Text>
+          <Text style={styles.sideText}>{tr('No chance')}</Text>
         </Pressable>
       </View>
       {side !== null && (
@@ -209,21 +206,19 @@ function BetPicker({ pledgeId }: { pledgeId: string }) {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on, disabled: !ok }}
                 >
-                  <Text style={[styles.optionText, on && { color: colors.onAccent }]}>{s} pts</Text>
+                  <Text style={[styles.optionText, on && { color: colors.onAccent }]}>{tr('{0} pts', s)}</Text>
                 </Pressable>
               );
             })}
           </View>
           <Button
-            label={busy ? 'Placing…' : `Bet ${stake} points`}
+            label={busy ? tr('Placing…') : tr('Bet {0} points', stake)}
             small
             disabled={busy || !canAfford(stake)}
             onPress={() => predict(pledgeId, side, stake)}
             style={{ alignSelf: 'flex-start' }}
           />
-          <Text style={type.small}>
-            You have {me.total} points. Win and you get {stake * 2} back.
-          </Text>
+          <Text style={type.small}>{tr('You have {0} points. Win and you get {1} back.', me.total, stake * 2)}</Text>
         </>
       )}
     </View>
@@ -238,25 +233,25 @@ function DoerActions({ pledge }: { pledge: Pledge }) {
   if (confirm) {
     return (
       <View style={{ gap: 8, marginTop: 4 }}>
-        <Text style={type.bodyStrong}>{confirm === 'done' ? 'Did you really do it? Friends are watching.' : 'Give up on this pledge?'}</Text>
+        <Text style={type.bodyStrong}>{confirm === 'done' ? tr('Did you really do it? Friends are watching.') : tr('Give up on this pledge?')}</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button
-            label={confirm === 'done' ? 'Yes, I did it' : 'Give up'}
+            label={confirm === 'done' ? tr('Yes, I did it') : tr('Give up')}
             small
             disabled={busy}
             onPress={() => resolvePledge(pledge.id, confirm === 'done')}
           />
-          <Button label="Back" small variant="secondary" onPress={() => setConfirm(null)} />
+          <Button label={tr('Back')} small variant="secondary" onPress={() => setConfirm(null)} />
         </View>
       </View>
     );
   }
   return (
     <View style={{ gap: 6, marginTop: 4 }}>
-      {lateness === 1 && <Text style={[type.small, { color: colors.danger }]}>Deadline passed. Mark it today or it fails at midnight.</Text>}
+      {lateness === 1 && <Text style={[type.small, { color: colors.danger }]}>{tr('Deadline passed. Mark it today or it fails at midnight.')}</Text>}
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label="I did it" small onPress={() => setConfirm('done')} />
-        <Button label="Give up" small variant="secondary" onPress={() => setConfirm('quit')} />
+        <Button label={tr('I did it')} small onPress={() => setConfirm('done')} />
+        <Button label={tr('Give up')} small variant="secondary" onPress={() => setConfirm('quit')} />
       </View>
     </View>
   );
@@ -273,11 +268,11 @@ function SettledRow({ pledge }: { pledge: Pledge }) {
       <Avatar member={doer} size={30} />
       <View style={{ flex: 1 }}>
         <Text style={type.bodyStrong} numberOfLines={2}>
-          {pledge.memberId === me.id ? 'You' : doer.name}: {pledge.body}
+          {pledge.memberId === me.id ? tr('You') : doer.name}: {pledge.body}
         </Text>
-        {won !== null && <Text style={type.small}>{won ? `You won ${myBet!.stake * 2} points` : `You lost ${myBet!.stake} points`}</Text>}
+        {won !== null && <Text style={type.small}>{won ? tr('You won {0} points', myBet!.stake * 2) : tr('You lost {0} points', myBet!.stake)}</Text>}
       </View>
-      <Chip label={done ? 'Kept' : 'Broken'} color={done ? colors.mint : colors.tintRed} />
+      <Chip label={done ? tr('Kept') : tr('Broken')} color={done ? colors.mint : colors.tintRed} />
     </Card>
   );
 }

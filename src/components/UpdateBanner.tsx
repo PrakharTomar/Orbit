@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Updates from 'expo-updates';
 import { colors, fonts, onBright, outline, sticker } from '../theme';
+import { tr } from '../lib/i18n';
 
 export function UpdateBanner() {
   const [ready, setReady] = useState(false);
@@ -34,9 +35,9 @@ export function UpdateBanner() {
   if (!ready) return null;
   return (
     <View style={[styles.banner, sticker(3)]} accessibilityLiveRegion="polite">
-      <Text style={styles.text}>A new version of Orbit is ready.</Text>
+      <Text style={styles.text}>{tr('A new version of Orbit is ready.')}</Text>
       <Pressable onPress={() => Updates.reloadAsync()} style={styles.button} accessibilityRole="button">
-        <Text style={styles.buttonText}>Restart</Text>
+        <Text style={styles.buttonText}>{tr('Restart')}</Text>
       </Pressable>
     </View>
   );

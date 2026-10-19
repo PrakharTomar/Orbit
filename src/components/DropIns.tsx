@@ -7,20 +7,21 @@ import { DropIn, UNKNOWN_MEMBER } from '../state/types';
 import { timeLabel } from '../lib/dates';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 import { Avatar, Button } from './ui';
+import { tr } from '../lib/i18n';
 
 const DURATIONS: [number, string][] = [
-  [30, '30 min'],
-  [60, '1 hour'],
-  [120, '2 hours'],
-  [180, '3 hours'],
+  [30, tr('30 min')],
+  [60, tr('1 hour')],
+  [120, tr('2 hours')],
+  [180, tr('3 hours')],
 ];
 
 function left(ms: number): string {
   const mins = Math.max(1, Math.round(ms / 60_000));
-  if (mins < 60) return `${mins} min left`;
+  if (mins < 60) return tr('{0} min left', mins);
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return m ? `${h}h ${m}m left` : `${h}h left`;
+  return m ? tr('{0}h {1}m left', h, m) : tr('{0}h left', h);
 }
 
 // "Kabir", "Kabir and you", "Kabir, Zoya and you" (capitalised at the start).
@@ -53,7 +54,7 @@ export function DropInsSection() {
       ) : (
         !mineLive && (
           <Pressable onPress={() => setStarting(true)} style={styles.starter} accessibilityRole="button">
-            <Text style={styles.starterText}>📍 Out somewhere? Drop in</Text>
+            <Text style={styles.starterText}>{tr('📍 Out somewhere? Drop in')}</Text>
           </Pressable>
         )
       )}
@@ -76,27 +77,29 @@ function DropInCard({ drop, now }: { drop: DropIn; now: number }) {
         <Avatar member={who} size={36} />
         <View style={{ flex: 1 }}>
           <Text style={type.bodyStrong}>
-            {mine ? 'You’re' : `${who.name} is`} at{' '}
+            {mine ? tr('You’re') : tr('{0} is', who.name)} {tr('at')}{' '}
             <Text style={styles.place} onPress={() => Linking.openURL(mapsSearch(drop.place))} accessibilityRole="link">
               {drop.place}
             </Text>
           </Text>
-          <Text style={type.small}>
-            Till {timeLabel(new Date(drop.until).toISOString())} · {left(drop.until - now)}
-          </Text>
+          <Text style={type.small}>{tr('Till {0} · {1}', timeLabel(new Date(drop.until).toISOString()), left(drop.until - now))}</Text>
         </View>
       </View>
       {drop.note && <Text style={[type.body, { marginTop: 8 }]}>“{drop.note}”</Text>}
       <Text style={[type.small, { marginTop: 8 }]}>
         {coming.length === 0
           ? mine
-            ? 'Nobody’s said they’re coming yet.'
-            : 'Be the first to go.'
-          : `${names(coming.map((m) => (m.id === me.id ? 'you' : m.name)))} ${coming.length === 1 && coming[0].id !== me.id ? 'is' : 'are'} coming.`}
+            ? tr('Nobody’s said they’re coming yet.')
+            : tr('Be the first to go.')
+          : tr(
+              '{0} {1} coming.',
+              names(coming.map((m) => (m.id === me.id ? 'you' : m.name))),
+              coming.length === 1 && coming[0].id !== me.id ? tr('is') : tr('are')
+            )}
       </Text>
       <View style={[styles.row, { marginTop: 10 }]}>
         {mine ? (
-          <Button label="End it" small variant="secondary" disabled={busy} onPress={() => endDropIn(drop.id)} />
+          <Button label={tr('End it')} small variant="secondary" disabled={busy} onPress={() => endDropIn(drop.id)} />
         ) : (
           <>
             <Pressable
@@ -106,7 +109,7 @@ function DropInCard({ drop, now }: { drop: DropIn; now: number }) {
               accessibilityRole="button"
               accessibilityState={{ selected: iAmComing }}
             >
-              <Text style={[styles.choiceText, iAmComing && { color: onBright }]}>🏃 I’m coming</Text>
+              <Text style={[styles.choiceText, iAmComing && { color: onBright }]}>{tr('🏃 I’m coming')}</Text>
             </Pressable>
             <Pressable
               disabled={busy}
@@ -115,7 +118,7 @@ function DropInCard({ drop, now }: { drop: DropIn; now: number }) {
               accessibilityRole="button"
               accessibilityState={{ selected: iCant }}
             >
-              <Text style={styles.choiceText}>Can’t</Text>
+              <Text style={styles.choiceText}>{tr('Can’t')}</Text>
             </Pressable>
           </>
         )}
@@ -133,12 +136,12 @@ function StartDropIn({ onDone }: { onDone: () => void }) {
 
   return (
     <View style={[styles.card, { gap: 10 }]}>
-      <Text style={type.bodyStrong}>Where are you?</Text>
+      <Text style={type.bodyStrong}>{tr('Where are you?')}</Text>
       <TextInput
         value={place}
         onChangeText={setPlace}
         maxLength={60}
-        placeholder="e.g. Hauz Khas Village"
+        placeholder={tr('e.g. Hauz Khas Village')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
         accessibilityLabel="Where you are"
@@ -156,12 +159,12 @@ function StartDropIn({ onDone }: { onDone: () => void }) {
         value={note}
         onChangeText={setNote}
         maxLength={100}
-        placeholder="Anything to add? (optional)"
+        placeholder={tr('Anything to add? (optional)')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
         accessibilityLabel="Note"
       />
-      <Text style={type.small}>Free for</Text>
+      <Text style={type.small}>{tr('Free for')}</Text>
       <View style={styles.wrap}>
         {DURATIONS.map(([m, label]) => (
           <Pressable
@@ -175,17 +178,17 @@ function StartDropIn({ onDone }: { onDone: () => void }) {
           </Pressable>
         ))}
       </View>
-      <Text style={type.small}>Everyone in the group gets a notification. It disappears when the time’s up.</Text>
+      <Text style={type.small}>{tr('Everyone in the group gets a notification. It disappears when the time’s up.')}</Text>
       <View style={styles.row}>
         <Button
-          label={busy ? 'Dropping in…' : 'Drop in'}
+          label={busy ? tr('Dropping in…') : tr('Drop in')}
           small
           disabled={busy || !place.trim()}
           onPress={async () => {
             if (await startDropIn(place.trim(), note, minutes)) onDone();
           }}
         />
-        <Button label="Cancel" small variant="secondary" onPress={onDone} />
+        <Button label={tr('Cancel')} small variant="secondary" onPress={onDone} />
       </View>
     </View>
   );

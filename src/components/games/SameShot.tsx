@@ -8,6 +8,7 @@ import { colors, type } from '../../theme';
 import { Button, Chip } from '../ui';
 import { Grid } from '../Grid';
 import { gameStyles, useMembers } from './shared';
+import { tr } from '../../lib/i18n';
 
 export function SameShot() {
   const { gameState, me, playEntry, busy, practice, today } = useStore();
@@ -31,26 +32,26 @@ export function SameShot() {
   if (!open) {
     return (
       <View style={{ marginTop: 6, gap: 10 }}>
-        <Text style={type.body}>At 5 pm everyone gets the same thing to photograph. The prompt stays a secret till then.</Text>
-        <Chip label="Opens at 5 pm" color={colors.sun} />
+        <Text style={type.body}>{tr('At 5 pm everyone gets the same thing to photograph. The prompt stays a secret till then.')}</Text>
+        <Chip label={tr('Opens at 5 pm')} color={colors.sun} />
       </View>
     );
   }
 
   async function shoot() {
     const uri = await pickPhoto();
-    if (uri) await playEntry({ gameId: 'same-shot', photoUri: uri, toast: mine ? undefined : '+10  Shot posted!' });
+    if (uri) await playEntry({ gameId: 'same-shot', photoUri: uri, toast: mine ? undefined : tr('+10  Shot posted!') });
   }
 
   if (!mine) {
     const others = shots.length;
     return (
       <View style={{ marginTop: 6, gap: 12 }}>
-        <Text style={type.small}>Everyone shoots this now:</Text>
+        <Text style={type.small}>{tr('Everyone shoots this now:')}</Text>
         <Text style={gameStyles.big}>{game.prompt}</Text>
-        <Button label={busy ? 'Posting…' : 'Add your shot'} disabled={busy} onPress={shoot} style={{ alignSelf: 'flex-start' }} />
+        <Button label={busy ? tr('Posting…') : tr('Add your shot')} disabled={busy} onPress={shoot} style={{ alignSelf: 'flex-start' }} />
         <Text style={type.small}>
-          {others ? `${others} friend${others === 1 ? '' : 's'} already shot it. Post yours to see theirs.` : 'Be the first to shoot it.'}
+          {others ? tr('{0} friend{1} already shot it. Post yours to see theirs.', others, others === 1 ? '' : 's') : tr('Be the first to shoot it.')}
         </Text>
       </View>
     );
@@ -59,7 +60,9 @@ export function SameShot() {
   return (
     <View style={{ marginTop: 6, gap: 10 }}>
       <Text style={gameStyles.big}>{game.prompt}</Text>
-      <Text style={type.body}>{myVote ? `You voted for ${nameOf(myVote)}’s shot.` : 'Tap the best shot to vote. You can’t vote for your own.'}</Text>
+      <Text style={type.body}>
+        {myVote ? tr('You voted for {0}’s shot.', nameOf(myVote)) : tr('Tap the best shot to vote. You can’t vote for your own.')}
+      </Text>
       <Grid columns={2} gap={8}>
         {shots.map((s) => {
           const own = s.memberId === me.id;
@@ -82,9 +85,9 @@ export function SameShot() {
           );
         })}
       </Grid>
-      {myVote && leader && count(leader.memberId) > 0 && <Text style={type.bodyStrong}>Leading: {nameOf(leader.memberId)}</Text>}
+      {myVote && leader && count(leader.memberId) > 0 && <Text style={type.bodyStrong}>{tr('Leading: {0}', nameOf(leader.memberId))}</Text>}
       <Pressable onPress={shoot} accessibilityRole="button" disabled={busy}>
-        <Text style={gameStyles.link}>Change your shot</Text>
+        <Text style={gameStyles.link}>{tr('Change your shot')}</Text>
       </Pressable>
     </View>
   );

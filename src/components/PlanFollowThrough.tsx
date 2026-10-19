@@ -8,6 +8,7 @@ import { pickPhoto } from '../lib/pickPhoto';
 import { colors, fonts, onBright, type } from '../theme';
 import { Avatar, Button } from './ui';
 import { Grid } from './Grid';
+import { tr } from '../lib/i18n';
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -31,7 +32,7 @@ function OnTheDay({ plan }: { plan: Plan }) {
   const set = (s: CheckIn) => checkIn(plan.id, mine === s ? null : s);
   return (
     <View style={styles.box}>
-      <Text style={type.bodyStrong}>On the day</Text>
+      <Text style={type.bodyStrong}>{tr('On the day')}</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pressable
           disabled={busy}
@@ -40,7 +41,7 @@ function OnTheDay({ plan }: { plan: Plan }) {
           accessibilityRole="button"
           accessibilityState={{ selected: mine === 'on_way' }}
         >
-          <Text style={[styles.toggleText, mine === 'on_way' && { color: onBright }]}>🚇 On my way</Text>
+          <Text style={[styles.toggleText, mine === 'on_way' && { color: onBright }]}>{tr('🚇 On my way')}</Text>
         </Pressable>
         <Pressable
           disabled={busy}
@@ -49,7 +50,7 @@ function OnTheDay({ plan }: { plan: Plan }) {
           accessibilityRole="button"
           accessibilityState={{ selected: mine === 'arrived' }}
         >
-          <Text style={[styles.toggleText, mine === 'arrived' && { color: onBright }]}>📍 I’m here</Text>
+          <Text style={[styles.toggleText, mine === 'arrived' && { color: onBright }]}>{tr('📍 I’m here')}</Text>
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -59,7 +60,7 @@ function OnTheDay({ plan }: { plan: Plan }) {
             <View key={m.id} style={{ alignItems: 'center', width: 56 }}>
               <Avatar member={m} size={34} />
               <Text style={styles.tiny} numberOfLines={1}>
-                {s === 'arrived' ? '📍 here' : s === 'on_way' ? '🚇 coming' : m.id === me.id ? 'You' : m.name}
+                {s === 'arrived' ? tr('📍 here') : s === 'on_way' ? tr('🚇 coming') : m.id === me.id ? tr('You') : m.name}
               </Text>
             </View>
           );
@@ -77,9 +78,9 @@ function PhotoDump({ plan }: { plan: Plan }) {
   return (
     <View style={styles.box}>
       <View style={styles.rowBetween}>
-        <Text style={type.bodyStrong}>Photo dump{list.length ? ` (${list.length})` : ''}</Text>
+        <Text style={type.bodyStrong}>{tr('Photo dump{0}', list.length ? ` (${list.length})` : '')}</Text>
         <Button
-          label={busy ? 'Adding…' : '+ Add'}
+          label={busy ? tr('Adding…') : tr('+ Add')}
           small
           variant="secondary"
           disabled={busy}
@@ -90,7 +91,7 @@ function PhotoDump({ plan }: { plan: Plan }) {
         />
       </View>
       {list.length === 0 ? (
-        <Text style={type.small}>Everyone drops their photos from the day here. First one gets +5.</Text>
+        <Text style={type.small}>{tr('Everyone drops their photos from the day here. First one gets +5.')}</Text>
       ) : (
         <Grid columns={4} gap={6}>
           {list.map((ph, i) => (
@@ -105,7 +106,10 @@ function PhotoDump({ plan }: { plan: Plan }) {
           {shown && <Image source={shown.photo} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
           {shown && (
             <Text style={[type.bodyStrong, { color: colors.onAccent }]}>
-              From {shown.memberId === me.id ? 'you' : (members.find((m) => m.id === shown.memberId) ?? UNKNOWN_MEMBER).name} · tap to close
+              {tr(
+                'From {0} · tap to close',
+                shown.memberId === me.id ? tr('you') : (members.find((m) => m.id === shown.memberId) ?? UNKNOWN_MEMBER).name
+              )}
             </Text>
           )}
         </Pressable>
@@ -129,10 +133,8 @@ function BillSplitBox({ plan }: { plan: Plan }) {
     const owed = split.shares.filter((s) => !s.paid).length;
     return (
       <View style={styles.box}>
-        <Text style={type.bodyStrong}>
-          💸 {nameOf(split.payerId)} paid {rupees(split.total)} · {rupees(each)} each
-        </Text>
-        <Text style={type.small}>{owed === 0 ? 'Everyone’s settled up. Nice.' : `${owed} still to pay back.`}</Text>
+        <Text style={type.bodyStrong}>{tr('💸 {0} paid {1} · {2} each', nameOf(split.payerId), rupees(split.total), rupees(each))}</Text>
+        <Text style={type.small}>{owed === 0 ? tr('Everyone’s settled up. Nice.') : tr('{0} still to pay back.', owed)}</Text>
         {split.shares
           .filter((s) => s.memberId !== split.payerId)
           .map((s) => {
@@ -145,29 +147,29 @@ function BillSplitBox({ plan }: { plan: Plan }) {
                 </Text>
                 {s.paid ? (
                   <Pressable disabled={!canTick || busy} onPress={() => markPaid(plan.id, s.memberId, false)} accessibilityRole="button">
-                    <Text style={styles.paid}>Paid ✓</Text>
+                    <Text style={styles.paid}>{tr('Paid ✓')}</Text>
                   </Pressable>
                 ) : (
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     {mine && split.upiId && (
                       <Button
-                        label={`Pay ${rupees(s.amount)}`}
+                        label={tr('Pay {0}', rupees(s.amount))}
                         small
                         onPress={() => payByUpi(split.upiId!, payer.name, s.amount, `Orbit: ${plan.title}`)}
                       />
                     )}
                     {canTick && (
-                      <Button label="Mark paid" small variant="secondary" disabled={busy} onPress={() => markPaid(plan.id, s.memberId, true)} />
+                      <Button label={tr('Mark paid')} small variant="secondary" disabled={busy} onPress={() => markPaid(plan.id, s.memberId, true)} />
                     )}
                   </View>
                 )}
               </View>
             );
           })}
-        {split.upiId && <Text style={type.small}>UPI: {split.upiId}</Text>}
+        {split.upiId && <Text style={type.small}>{tr('UPI: {0}', split.upiId)}</Text>}
         {split.payerId === me.id && (
           <Pressable onPress={() => setForm(true)} accessibilityRole="button">
-            <Text style={styles.link}>Change the split</Text>
+            <Text style={styles.link}>{tr('Change the split')}</Text>
           </Pressable>
         )}
       </View>
@@ -177,8 +179,8 @@ function BillSplitBox({ plan }: { plan: Plan }) {
   if (!form) {
     return (
       <Pressable onPress={() => setForm(true)} style={[styles.box, styles.rowBetween]} accessibilityRole="button">
-        <Text style={type.bodyStrong}>💸 Paid for everyone? Split the bill</Text>
-        <Text style={styles.link}>Split</Text>
+        <Text style={type.bodyStrong}>{tr('💸 Paid for everyone? Split the bill')}</Text>
+        <Text style={styles.link}>{tr('Split')}</Text>
       </Pressable>
     );
   }
@@ -187,16 +189,16 @@ function BillSplitBox({ plan }: { plan: Plan }) {
   const count = people.length + 1;
   return (
     <View style={styles.box}>
-      <Text style={type.bodyStrong}>Split the bill</Text>
+      <Text style={type.bodyStrong}>{tr('Split the bill')}</Text>
       <TextInput
         value={amount}
         onChangeText={setAmount}
         keyboardType="decimal-pad"
-        placeholder="Total you paid, e.g. 1800"
+        placeholder={tr('Total you paid, e.g. 1800')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
-      <Text style={type.small}>Who’s in on it (you’re included)</Text>
+      <Text style={type.small}>{tr('Who’s in on it (you’re included)')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {members
           .filter((m) => m.id !== me.id)
@@ -219,25 +221,23 @@ function BillSplitBox({ plan }: { plan: Plan }) {
         value={upi}
         onChangeText={setUpi}
         autoCapitalize="none"
-        placeholder="Your UPI ID, e.g. name@okaxis"
+        placeholder={tr('Your UPI ID, e.g. name@okaxis')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
       {total > 0 && count > 1 && (
-        <Text style={type.bodyStrong}>
-          {rupees(Math.round((total / count) * 100) / 100)} each, for {count} people
-        </Text>
+        <Text style={type.bodyStrong}>{tr('{0} each, for {1} people', rupees(Math.round((total / count) * 100) / 100), count)}</Text>
       )}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button
-          label={busy ? 'Splitting…' : 'Split it'}
+          label={busy ? tr('Splitting…') : tr('Split it')}
           small
           disabled={busy || !(total > 0) || people.length === 0 || (upi.trim() !== '' && !upi.includes('@'))}
           onPress={async () => (await splitBill(plan.id, total, people, upi)) && setForm(false)}
         />
-        <Button label="Cancel" small variant="secondary" onPress={() => setForm(false)} />
+        <Button label={tr('Cancel')} small variant="secondary" onPress={() => setForm(false)} />
       </View>
-      <Text style={type.small}>Friends get a “Pay” button that opens their UPI app with your ID and the amount filled in.</Text>
+      <Text style={type.small}>{tr('Friends get a “Pay” button that opens their UPI app with your ID and the amount filled in.')}</Text>
     </View>
   );
 }

@@ -9,6 +9,7 @@ import { tap } from '../lib/haptics';
 import { colors, fonts, outline, type } from '../theme';
 import { Avatar, Button } from './ui';
 import { ReportPanel } from './Safety';
+import { tr } from '../lib/i18n';
 
 /** The six emojis to pick from. Tapping your current one removes it. */
 export function ReactionBar({ mine, onPick }: { mine: Emoji | null; onPick: (e: Emoji | null) => void }) {
@@ -71,10 +72,10 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
         <View style={styles.sheetHead}>
           <Avatar member={member} size={34} />
           <View style={{ flex: 1 }}>
-            <Text style={[type.bodyStrong, { color: colors.onAccent }]}>{isMe ? 'Your photo' : `${member.name}’s photo`}</Text>
-            {member.postedAt && <Text style={[type.small, { color: colors.onAccentSoft }]}>Posted at {member.postedAt}</Text>}
+            <Text style={[type.bodyStrong, { color: colors.onAccent }]}>{isMe ? tr('Your photo') : tr('{0}’s photo', member.name)}</Text>
+            {member.postedAt && <Text style={[type.small, { color: colors.onAccentSoft }]}>{tr('Posted at {0}', member.postedAt)}</Text>}
           </View>
-          <Button label="Close" small variant="secondary" onPress={onClose} />
+          <Button label={tr('Close')} small variant="secondary" onPress={onClose} />
         </View>
         <View style={styles.photoWrap}>
           <Image source={member.photo} style={styles.photo} resizeMode="contain" />
@@ -94,25 +95,25 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
             ) : (
               <Pressable onPress={() => setReporting(true)} accessibilityRole="button">
                 <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center', textDecorationLine: 'underline' }]}>
-                  Report this photo
+                  {tr('Report this photo')}
                 </Text>
               </Pressable>
             ))}
           {!isMe &&
             (sent ? (
-              <Text style={[type.bodyStrong, { color: colors.onAccent, textAlign: 'center' }]}>Sent to the chat ✓</Text>
+              <Text style={[type.bodyStrong, { color: colors.onAccent, textAlign: 'center' }]}>{tr('Sent to the chat ✓')}</Text>
             ) : (
               <View style={styles.replyRow}>
                 <TextInput
                   value={draft}
                   onChangeText={setDraft}
                   maxLength={2000}
-                  placeholder={`Reply to ${member.name}’s photo`}
+                  placeholder={tr('Reply to {0}’s photo', member.name)}
                   placeholderTextColor={colors.inkSoft}
                   style={styles.replyInput}
                 />
                 <Button
-                  label="Send"
+                  label={tr('Send')}
                   small
                   variant="sun"
                   disabled={!draft.trim()}

@@ -8,6 +8,7 @@ import { colors, type } from '../../theme';
 import { Avatar, Button, Chip } from '../ui';
 import { PlayButton, Recorder } from '../Voice';
 import { gameStyles, useMembers } from './shared';
+import { tr } from '../../lib/i18n';
 
 const MAX_HUM_MS = 15_000;
 
@@ -32,25 +33,25 @@ export function HumIt() {
   return (
     <View style={{ marginTop: 6, gap: 12 }}>
       {!voiceSupported ? (
-        <Text style={type.body}>Humming works in the Orbit app on your phone. You can still guess friends’ hums there too.</Text>
+        <Text style={type.body}>{tr('Humming works in the Orbit app on your phone. You can still guess friends’ hums there too.')}</Text>
       ) : mine && !again ? (
         <View style={gameStyles.row}>
-          <PlayButton playKey={`hum-${me.id}`} url={mine.audioUrl} label="your hum" />
+          <PlayButton playKey={`hum-${me.id}`} url={mine.audioUrl} label={tr('your hum')} />
           <View style={{ flex: 1 }}>
-            <Text style={type.bodyStrong}>Your hum is in</Text>
-            <Text style={type.small}>{revealed[key(me.id)] ? `Song: ${revealed[key(me.id)]}` : 'Friends are guessing.'}</Text>
+            <Text style={type.bodyStrong}>{tr('Your hum is in')}</Text>
+            <Text style={type.small}>{revealed[key(me.id)] ? tr('Song: {0}', revealed[key(me.id)]) : tr('Friends are guessing.')}</Text>
           </View>
-          <Button label="Redo" small variant="secondary" onPress={() => setAgain(true)} />
+          <Button label={tr('Redo')} small variant="secondary" onPress={() => setAgain(true)} />
         </View>
       ) : (
         <Recorder
           maxMs={MAX_HUM_MS}
-          intro="Hum any song for up to 15 seconds. No words allowed!"
-          sendLabel="Send hum"
+          intro={tr('Hum any song for up to 15 seconds. No words allowed!')}
+          sendLabel={tr('Send hum')}
           canSend={song.trim().length > 0}
           onCancel={mine ? () => setAgain(false) : undefined}
           onSend={async (uri, ms) => {
-            const ok = await playEntry({ gameId: 'hum-it', audio: { uri, ms }, secret: song.trim(), toast: mine ? undefined : '+10  Hum sent!' });
+            const ok = await playEntry({ gameId: 'hum-it', audio: { uri, ms }, secret: song.trim(), toast: mine ? undefined : tr('+10  Hum sent!') });
             if (ok) {
               setAgain(false);
               setSong('');
@@ -61,7 +62,7 @@ export function HumIt() {
             value={song}
             onChangeText={setSong}
             maxLength={80}
-            placeholder="Which song was it? (only you see this)"
+            placeholder={tr('Which song was it? (only you see this)')}
             placeholderTextColor={colors.inkSoft}
             style={gameStyles.input}
           />
@@ -69,10 +70,10 @@ export function HumIt() {
       )}
 
       {others.length === 0 ? (
-        <Text style={type.small}>No hums from friends yet.</Text>
+        <Text style={type.small}>{tr('No hums from friends yet.')}</Text>
       ) : (
         <>
-          <Text style={type.small}>Guess the song</Text>
+          <Text style={type.small}>{tr('Guess the song')}</Text>
           {others.map((h) => (
             <HumRow key={h.memberId} hum={h} />
           ))}
@@ -97,9 +98,9 @@ function HumRow({ hum }: { hum: GameEntry }) {
         <Avatar member={author} size={30} />
         <View style={{ flex: 1 }}>
           <Text style={type.bodyStrong}>{author.name}</Text>
-          {practice && !hum.audioUrl && <Text style={type.small}>Practice hum, no sound</Text>}
+          {practice && !hum.audioUrl && <Text style={type.small}>{tr('Practice hum, no sound')}</Text>}
         </View>
-        <PlayButton playKey={`hum-${hum.memberId}`} url={hum.audioUrl} label={`${author.name}'s hum`} />
+        <PlayButton playKey={`hum-${hum.memberId}`} url={hum.audioUrl} label={tr("{0}'s hum", author.name)} />
       </View>
       {myGuess === null ? (
         <View style={gameStyles.row}>
@@ -107,12 +108,12 @@ function HumRow({ hum }: { hum: GameEntry }) {
             value={draft}
             onChangeText={setDraft}
             maxLength={80}
-            placeholder="Song name"
+            placeholder={tr('Song name')}
             placeholderTextColor={colors.inkSoft}
             style={[gameStyles.input, { flex: 1 }]}
           />
           <Button
-            label="Guess"
+            label={tr('Guess')}
             small
             disabled={busy || !draft.trim()}
             onPress={async () => {
@@ -122,10 +123,8 @@ function HumRow({ hum }: { hum: GameEntry }) {
         </View>
       ) : (
         <View style={gameStyles.row}>
-          <Text style={[type.body, { flex: 1 }]}>
-            You said “{myGuess}”.{answer ? ` It was ${answer}.` : ''}
-          </Text>
-          {right !== null && <Chip label={right ? 'Got it!' : 'Nope'} color={right ? colors.mint : colors.tintRed} />}
+          <Text style={[type.body, { flex: 1 }]}>{tr('You said “{0}”.{1}', myGuess, answer ? tr(' It was {0}.', answer) : '')}</Text>
+          {right !== null && <Chip label={right ? tr('Got it!') : tr('Nope')} color={right ? colors.mint : colors.tintRed} />}
         </View>
       )}
     </View>

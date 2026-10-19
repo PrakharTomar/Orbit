@@ -8,6 +8,7 @@ import { UNKNOWN_MEMBER, VoiceNote } from '../state/types';
 import { enableRecording, formatDuration, MAX_VOICE_MS, onPlayingChange, play, stopPlayback, VOICE_RECORDING } from '../lib/voice';
 import { colors, fonts, onBright, onBrightFill, outline, type } from '../theme';
 import { Avatar, Button, Card } from './ui';
+import { tr } from '../lib/i18n';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const weekday = (day: string) => WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()];
@@ -63,7 +64,7 @@ function NoteRow({ note }: { note: VoiceNote }) {
           {formatDuration(note.durationMs)}, {note.time}
         </Text>
       </View>
-      <PlayButton playKey={note.id} url={note.url} label={`${name}'s voice note`} />
+      <PlayButton playKey={note.id} url={note.url} label={tr("{0}'s voice note", name)} />
     </View>
   );
 }
@@ -78,16 +79,18 @@ export function VoiceDiaryCard() {
 
   return (
     <Card tint={colors.tintSky}>
-      <Text style={type.heading}>How was your day?</Text>
+      <Text style={type.heading}>{tr('How was your day?')}</Text>
       {!voiceSupported ? (
         <Text style={[type.body, { marginTop: 6 }]}>
-          Voice notes work in the Orbit app on your phone. Record up to a minute about your day, and on Sunday the week plays back as one episode.
+          {tr(
+            'Voice notes work in the Orbit app on your phone. Record up to a minute about your day, and on Sunday the week plays back as one episode.'
+          )}
         </Text>
       ) : mine && !rerecord ? (
         <View style={{ marginTop: 10, gap: 10 }}>
           <NoteRow note={mine} />
           <Pressable onPress={() => setRerecord(true)} accessibilityRole="button">
-            <Text style={styles.link}>Record it again</Text>
+            <Text style={styles.link}>{tr('Record it again')}</Text>
           </Pressable>
         </View>
       ) : (
@@ -101,7 +104,7 @@ export function VoiceDiaryCard() {
       )}
       {others.length > 0 && (
         <View style={{ marginTop: 14, gap: 10 }}>
-          <Text style={type.small}>{others.length === 1 ? '1 friend recorded today' : `${others.length} friends recorded today`}</Text>
+          <Text style={type.small}>{others.length === 1 ? tr('1 friend recorded today') : tr('{0} friends recorded today', others.length)}</Text>
           {others.map((n) => (
             <NoteRow key={n.id} note={n} />
           ))}
@@ -116,8 +119,8 @@ export function Recorder({
   onSend,
   onCancel,
   maxMs = MAX_VOICE_MS,
-  intro = 'Tap the button and talk for up to a minute.',
-  sendLabel = 'Send to group',
+  intro = tr('Tap the button and talk for up to a minute.'),
+  sendLabel = tr('Send to group'),
   canSend = true,
   children,
 }: {
@@ -140,7 +143,7 @@ export function Recorder({
     setProblem(null);
     const perm = await requestRecordingPermissionsAsync();
     if (!perm.granted) {
-      setProblem('Orbit needs microphone access to record. Allow it in your phone’s settings for Orbit, then try again.');
+      setProblem(tr('Orbit needs microphone access to record. Allow it in your phone’s settings for Orbit, then try again.'));
       return;
     }
     stopPlayback();
@@ -156,7 +159,7 @@ export function Recorder({
     await recorder.stop();
     stopping.current = false;
     if (!recorder.uri || ms < 1000) {
-      setProblem('That was too short. Hold on for at least a second.');
+      setProblem(tr('That was too short. Hold on for at least a second.'));
       return;
     }
     setReview({ uri: recorder.uri, ms });
@@ -172,13 +175,13 @@ export function Recorder({
     return (
       <View style={{ marginTop: 10, gap: 12 }}>
         <View style={styles.noteRow}>
-          <PlayButton playKey="preview" url={review.uri} label="your recording" />
-          <Text style={[type.body, { flex: 1 }]}>Your note, {formatDuration(review.ms)}</Text>
+          <PlayButton playKey="preview" url={review.uri} label={tr('your recording')} />
+          <Text style={[type.body, { flex: 1 }]}>{tr('Your note, {0}', formatDuration(review.ms))}</Text>
         </View>
         {children}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button
-            label={busy ? 'Sending…' : sendLabel}
+            label={busy ? tr('Sending…') : sendLabel}
             small
             disabled={busy || !canSend}
             onPress={async () => {
@@ -187,7 +190,7 @@ export function Recorder({
               setReview(null);
             }}
           />
-          <Button label="Record again" small variant="secondary" onPress={() => setReview(null)} />
+          <Button label={tr('Record again')} small variant="secondary" onPress={() => setReview(null)} />
         </View>
       </View>
     );
@@ -197,7 +200,7 @@ export function Recorder({
   const left = Math.max(0, maxMs - state.durationMillis);
   return (
     <View style={{ marginTop: 10, gap: 10 }}>
-      <Text style={type.body}>{recording ? 'Recording… tap to stop.' : intro}</Text>
+      <Text style={type.body}>{recording ? tr('Recording… tap to stop.') : intro}</Text>
       <View style={styles.recordRow}>
         <Pressable
           onPress={recording ? stop : start}
@@ -209,9 +212,9 @@ export function Recorder({
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.timer}>{formatDuration(state.durationMillis)}</Text>
-          {recording && <Text style={type.small}>{Math.ceil(left / 1000)} seconds left</Text>}
+          {recording && <Text style={type.small}>{tr('{0} seconds left', Math.ceil(left / 1000))}</Text>}
         </View>
-        {onCancel && !recording && <Button label="Cancel" small variant="secondary" onPress={onCancel} />}
+        {onCancel && !recording && <Button label={tr('Cancel')} small variant="secondary" onPress={onCancel} />}
       </View>
       {problem && <Text style={[type.small, { color: colors.danger }]}>{problem}</Text>}
     </View>
@@ -248,30 +251,36 @@ export function EpisodeCard({ sunday }: { sunday?: boolean }) {
 
   return (
     <Card tint={colors.tintLilac} style={{ gap: 8 }}>
-      <Text style={type.heading}>{sunday ? 'The Sunday episode is ready' : 'This week’s episode'}</Text>
+      <Text style={type.heading}>{sunday ? tr('The Sunday episode is ready') : tr('This week’s episode')}</Text>
       {playable.length === 0 ? (
-        <Text style={type.body}>No voice notes this week yet. Record one on the Today tab and it becomes part of Sunday’s episode.</Text>
+        <Text style={type.body}>{tr('No voice notes this week yet. Record one on the Today tab and it becomes part of Sunday’s episode.')}</Text>
       ) : (
         <>
           <Text style={type.body}>
-            {playable.length} note{playable.length === 1 ? '' : 's'} from {speakers} {speakers === 1 ? 'person' : 'people'}, {formatDuration(totalMs)}{' '}
-            in all.
+            {tr(
+              '{0} note{1} from {2} {3}, {4} in all.',
+              playable.length,
+              playable.length === 1 ? '' : 's',
+              speakers,
+              speakers === 1 ? tr('person') : tr('people'),
+              formatDuration(totalMs)
+            )}
           </Text>
           {now && nowMember && (
             <View style={styles.noteRow}>
               <Avatar member={nowMember} size={34} />
               <Text style={[type.bodyStrong, { flex: 1 }]}>
-                {nowMember.id === me.id ? 'You' : nowMember.name}, {weekday(now.day)} ({index! + 1} of {playable.length})
+                {tr('{0}, {1} ({2} of {3})', nowMember.id === me.id ? tr('You') : nowMember.name, weekday(now.day), index! + 1, playable.length)}
               </Text>
             </View>
           )}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {now ? (
-              <Button label="Stop" small variant="secondary" onPress={stopPlayback} />
+              <Button label={tr('Stop')} small variant="secondary" onPress={stopPlayback} />
             ) : (
-              <Button label="Play episode" small onPress={() => playFrom(0)} />
+              <Button label={tr('Play episode')} small onPress={() => playFrom(0)} />
             )}
-            {now && index! + 1 < playable.length && <Button label="Skip" small variant="secondary" onPress={() => playFrom(index! + 1)} />}
+            {now && index! + 1 < playable.length && <Button label={tr('Skip')} small variant="secondary" onPress={() => playFrom(index! + 1)} />}
           </View>
         </>
       )}
@@ -281,12 +290,12 @@ export function EpisodeCard({ sunday }: { sunday?: boolean }) {
 
 /** Voice note card inside the chat. */
 export function VoiceBubble({ note, mine }: { note: VoiceNote | undefined; mine: boolean }) {
-  if (!note) return <Text style={type.small}>Voice note</Text>;
+  if (!note) return <Text style={type.small}>{tr('Voice note')}</Text>;
   return (
     <View style={styles.bubbleRow}>
-      <PlayButton playKey={`chat-${note.id}`} url={note.url} label="voice note" />
+      <PlayButton playKey={`chat-${note.id}`} url={note.url} label={tr('voice note')} />
       <View>
-        <Text style={[type.bodyStrong, mine && { color: colors.onAccent }]}>Voice diary, {weekday(note.day)}</Text>
+        <Text style={[type.bodyStrong, mine && { color: colors.onAccent }]}>{tr('Voice diary, {0}', weekday(note.day))}</Text>
         <Text style={[type.small, mine && { color: colors.onAccentSoft }]}>{formatDuration(note.durationMs)}</Text>
       </View>
     </View>

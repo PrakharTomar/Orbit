@@ -7,15 +7,16 @@ import { Toast } from '../state/types';
 import { useStore } from '../state/store';
 import { Button } from './ui';
 import { GroupSetupScreen } from '../screens/GroupSetupScreen';
+import { tr } from '../lib/i18n';
 
 export type TabKey = 'today' | 'chat' | 'plans' | 'play' | 'us';
 
 const TABS: { key: TabKey; label: string; color: string; Icon: typeof SunIcon }[] = [
-  { key: 'today', label: 'Today', color: colors.sun, Icon: SunIcon },
-  { key: 'chat', label: 'Chat', color: colors.sky, Icon: ChatIcon },
-  { key: 'plans', label: 'Plans', color: colors.pink, Icon: PinIcon },
-  { key: 'play', label: 'Play', color: colors.mint, Icon: DiceIcon },
-  { key: 'us', label: 'Us', color: colors.violetSoft, Icon: UsIcon },
+  { key: 'today', label: tr('Today'), color: colors.sun, Icon: SunIcon },
+  { key: 'chat', label: tr('Chat'), color: colors.sky, Icon: ChatIcon },
+  { key: 'plans', label: tr('Plans'), color: colors.pink, Icon: PinIcon },
+  { key: 'play', label: tr('Play'), color: colors.mint, Icon: DiceIcon },
+  { key: 'us', label: tr('Us'), color: colors.violetSoft, Icon: UsIcon },
 ];
 
 export function Header() {
@@ -28,7 +29,7 @@ export function Header() {
       <Pressable style={styles.groupPill} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Switch group">
         <View style={styles.groupDot} />
         <Text style={styles.groupName} numberOfLines={1}>
-          {group?.name ?? 'Orbit'}
+          {group?.name ?? tr('Orbit')}
         </Text>
         <ChevronDown />
       </Pressable>
@@ -38,7 +39,7 @@ export function Header() {
           <Text style={styles.statText}>{me.streak}</Text>
         </View>
         <View style={[styles.stat, { backgroundColor: colors.sun }]} accessibilityLabel={`${me.points} points this week`}>
-          <Text style={[styles.statText, { color: onBright }]}>{me.points} pts</Text>
+          <Text style={[styles.statText, { color: onBright }]}>{tr('{0} pts', me.points)}</Text>
         </View>
       </View>
 
@@ -57,7 +58,7 @@ export function Header() {
             </View>
           ) : (
             <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
-              <Text style={type.title}>Your groups</Text>
+              <Text style={type.title}>{tr('Your groups')}</Text>
               {groups.map((g) => {
                 const on = g.id === group?.id;
                 return (
@@ -72,11 +73,11 @@ export function Header() {
                     accessibilityState={{ selected: on }}
                   >
                     <Text style={type.bodyStrong}>{g.name}</Text>
-                    <Text style={type.small}>{on ? 'Open now' : `Code ${g.inviteCode}`}</Text>
+                    <Text style={type.small}>{on ? tr('Open now') : tr('Code {0}', g.inviteCode)}</Text>
                   </Pressable>
                 );
               })}
-              <Button label="Start or join another group" variant="sun" icon={<PlusIcon />} onPress={() => setAdding(true)} />
+              <Button label={tr('Start or join another group')} variant="sun" icon={<PlusIcon />} onPress={() => setAdding(true)} />
             </ScrollView>
           )}
         </View>

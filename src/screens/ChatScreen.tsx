@@ -24,6 +24,7 @@ import { tap } from '../lib/haptics';
 import { useStore } from '../state/store';
 import { Message, planStatus, ReplyRef, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, type } from '../theme';
+import { tr } from '../lib/i18n';
 
 export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
@@ -53,18 +54,16 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
       const status = planStatus(plan);
       return (
         <Card key={msg.id} tint={colors.tintPink} style={styles.systemCard}>
-          <Text style={type.small}>{msg.memberId === me.id ? 'You' : byId(msg.memberId).name} proposed a plan</Text>
+          <Text style={type.small}>{tr('{0} proposed a plan', msg.memberId === me.id ? tr('You') : byId(msg.memberId).name)}</Text>
           <Text style={type.heading}>{plan.title}</Text>
-          <Text style={type.body}>
-            {plan.when}, near {plan.where}
-          </Text>
+          <Text style={type.body}>{tr('{0}, near {1}', plan.when, plan.where)}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
             <Chip
-              label={status === 'locked' ? 'Locked in' : status === 'burned' ? 'Burned' : `${ins} of ${plan.needed} in`}
+              label={status === 'locked' ? tr('Locked in') : status === 'burned' ? tr('Burned') : tr('{0} of {1} in', ins, plan.needed)}
               color={status === 'locked' ? colors.mint : colors.card}
             />
             <Pressable onPress={onOpenPlans} accessibilityRole="button">
-              <Text style={styles.link}>Open plan</Text>
+              <Text style={styles.link}>{tr('Open plan')}</Text>
             </Pressable>
           </View>
         </Card>
@@ -78,13 +77,13 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
       return (
         <Card key={msg.id} tint={colors.tintCream} style={styles.systemCard}>
           <Text style={type.small}>
-            {msg.memberId === me.id ? 'You' : byId(msg.memberId).name} pledged, {byLabel(pledge.deadline)}
+            {tr('{0} pledged, {1}', msg.memberId === me.id ? tr('You') : byId(msg.memberId).name, byLabel(pledge.deadline))}
           </Text>
           <Text style={type.heading}>{pledge.body}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
             <Chip label={status} color={pledge.status === 'done' ? colors.mint : pledge.status === 'failed' ? colors.tintRed : colors.card} />
             <Pressable onPress={onOpenPlay} accessibilityRole="button">
-              <Text style={styles.link}>{pledge.status === 'open' && msg.memberId !== me.id ? 'Place a bet' : 'Open'}</Text>
+              <Text style={styles.link}>{pledge.status === 'open' && msg.memberId !== me.id ? tr('Place a bet') : tr('Open')}</Text>
             </Pressable>
           </View>
         </Card>
@@ -139,24 +138,24 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
       >
         {yesterday.length > 0 && (
           <Card style={styles.systemCard}>
-            <Text style={type.heading}>Yesterday’s collage</Text>
+            <Text style={type.heading}>{tr('Yesterday’s collage')}</Text>
             <View style={{ marginVertical: 8 }}>
               <Collage photos={yesterday} gap={5} radius={10} />
             </View>
-            <Text style={type.small}>
-              {yesterday.length} of {members.length} posted.
-            </Text>
+            <Text style={type.small}>{tr('{0} of {1} posted.', yesterday.length, members.length)}</Text>
           </Card>
         )}
         {messages.length === 0 && (
-          <Text style={[type.small, { textAlign: 'center', marginTop: 24 }]}>No messages yet. Say hi to {group?.name ?? 'the group'}.</Text>
+          <Text style={[type.small, { textAlign: 'center', marginTop: 24 }]}>
+            {tr('No messages yet. Say hi to {0}.', group?.name ?? tr('the group'))}
+          </Text>
         )}
         {messages.map((m, i) => render(m, messages[i - 1]))}
       </ScrollView>
       {picked && (picked.type === 'text' || picked.type === 'voice') && (
         <View style={styles.actions}>
           <Text style={type.small} numberOfLines={1}>
-            {picked.memberId === me.id ? 'You' : byId(picked.memberId).name}: {picked.type === 'text' ? picked.text : 'Voice note'}
+            {picked.memberId === me.id ? tr('You') : byId(picked.memberId).name}: {picked.type === 'text' ? picked.text : tr('Voice note')}
           </Text>
           <ReactionBar
             mine={reactions[`message:${picked.id}`]?.find((r) => r.memberId === me.id)?.emoji ?? null}
@@ -168,14 +167,19 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Pressable
               onPress={() => {
-                setReplyTo({ kind: 'message', id: picked.id, memberId: picked.memberId, text: picked.type === 'text' ? picked.text : 'Voice note' });
+                setReplyTo({
+                  kind: 'message',
+                  id: picked.id,
+                  memberId: picked.memberId,
+                  text: picked.type === 'text' ? picked.text : tr('Voice note'),
+                });
                 setPicked(null);
                 setTimeout(() => input.current?.focus(), 50);
               }}
               style={styles.actionBtn}
               accessibilityRole="button"
             >
-              <Text style={type.bodyStrong}>↩ Reply</Text>
+              <Text style={type.bodyStrong}>{tr('↩ Reply')}</Text>
             </Pressable>
             {(picked.memberId === me.id || isAdmin) && !picked.id.startsWith('tmp-') && (
               <Pressable
@@ -186,16 +190,16 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
                 style={styles.actionBtn}
                 accessibilityRole="button"
               >
-                <Text style={[type.bodyStrong, { color: colors.danger }]}>Delete</Text>
+                <Text style={[type.bodyStrong, { color: colors.danger }]}>{tr('Delete')}</Text>
               </Pressable>
             )}
             {picked.memberId !== me.id && (
               <Pressable onPress={() => setReporting(picked.id)} style={styles.actionBtn} accessibilityRole="button">
-                <Text style={type.bodyStrong}>Report</Text>
+                <Text style={type.bodyStrong}>{tr('Report')}</Text>
               </Pressable>
             )}
             <Pressable onPress={() => setPicked(null)} style={styles.actionBtn} accessibilityRole="button">
-              <Text style={type.bodyStrong}>Cancel</Text>
+              <Text style={type.bodyStrong}>{tr('Cancel')}</Text>
             </Pressable>
           </View>
           {reporting === picked.id && (
@@ -226,7 +230,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
           value={draft}
           onChangeText={setDraft}
           maxLength={2000}
-          placeholder={`Message ${group?.name ?? 'the group'}`}
+          placeholder={tr('Message {0}', group?.name ?? tr('the group'))}
           placeholderTextColor={colors.inkSoft}
           style={styles.input}
           onSubmitEditing={send}
@@ -243,14 +247,15 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
 /** The bit of the original shown above a reply: a line of their message, or a thumbnail of their photo. */
 function Quote({ reply, mine }: { reply: ReplyRef; mine: boolean }) {
   const { members, me } = useStore();
-  const who = reply.memberId === me.id ? 'You' : (members.find((m) => m.id === reply.memberId) ?? UNKNOWN_MEMBER).name;
+  const isMe = reply.memberId === me.id;
+  const who = isMe ? tr('You') : (members.find((m) => m.id === reply.memberId) ?? UNKNOWN_MEMBER).name;
   const ink = mine ? colors.onAccent : colors.ink;
   return (
     <View style={[styles.quote, { borderLeftColor: mine ? colors.sun : colors.violet }]}>
       {reply.kind === 'post' && reply.photo && <Image source={reply.photo} style={styles.quoteThumb} />}
       <View style={{ flexShrink: 1 }}>
         <Text style={[styles.sender, { color: ink, marginBottom: 0 }]}>
-          {reply.kind === 'post' ? `${who === 'You' ? 'Your' : `${who}’s`} photo` : who}
+          {reply.kind === 'post' ? (isMe ? tr('Your photo') : tr('{0}’s photo', who)) : who}
         </Text>
         {reply.kind === 'message' && (
           <Text style={[type.small, { color: mine ? colors.onAccentSoft : colors.inkSoft }]} numberOfLines={2}>

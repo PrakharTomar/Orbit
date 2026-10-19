@@ -5,6 +5,7 @@ import * as Updates from 'expo-updates';
 import { reportError } from '../lib/errors';
 import { colors, type } from '../theme';
 import { Button } from './ui';
+import { tr } from '../lib/i18n';
 
 type State = { failed: boolean };
 
@@ -23,10 +24,10 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     if (!this.state.failed) return this.props.children;
     return (
       <View style={styles.wrap}>
-        <Text style={type.title}>Oops, Orbit tripped</Text>
-        <Text style={[type.body, { textAlign: 'center' }]}>We’ve been told about it. Restart and you’ll be back where you were.</Text>
+        <Text style={type.title}>{tr('Oops, Orbit tripped')}</Text>
+        <Text style={[type.body, { textAlign: 'center' }]}>{tr('We’ve been told about it. Restart and you’ll be back where you were.')}</Text>
         <Button
-          label="Restart Orbit"
+          label={tr('Restart Orbit')}
           onPress={() =>
             Platform.OS === 'web' ? this.setState({ failed: false }) : Updates.reloadAsync().catch(() => this.setState({ failed: false }))
           }

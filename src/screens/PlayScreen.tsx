@@ -12,6 +12,7 @@ import { SampleStoreProvider } from '../state/sampleStore';
 import { hasPlayed } from '../state/gameDerive';
 import { GAME_LIBRARY, GameId, isGridGame, WeeklyGameId } from '../lib/daily';
 import { colors, fonts, outline, sticker, type } from '../theme';
+import { tr } from '../lib/i18n';
 
 const TILE_TINTS = [colors.tintPeach, colors.tintLilac, colors.tintMint, colors.tintPink, colors.tintSky, colors.tintCream];
 
@@ -27,12 +28,12 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
 
   return (
     <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <Text style={type.hero}>Play</Text>
+      <Text style={type.hero}>{tr('Play')}</Text>
 
       <View style={[styles.today, sticker(5)]}>
-        <Text style={type.small}>Game of the day, picked at 8 am</Text>
+        <Text style={type.small}>{tr('Game of the day, picked at 8 am')}</Text>
         <Text style={type.title}>{game.name}</Text>
-        <Text style={[type.body, { marginTop: 2 }]}>{gameDescription(game)} Everyone plays before midnight.</Text>
+        <Text style={[type.body, { marginTop: 2 }]}>{tr('{0} Everyone plays before midnight.', gameDescription(game))}</Text>
         <View style={{ gap: 8, marginTop: 14 }}>
           {rows.map(({ m, n }) => (
             <View key={m.id} style={styles.progressRow}>
@@ -46,40 +47,41 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
                 </>
               ) : (
                 <>
-                  <Text style={[type.body, { flex: 1 }]}>{m.id === me.id ? 'You' : m.name}</Text>
-                  <Chip label={n ? 'Played' : 'Not yet'} color={n ? colors.mint : colors.card} />
+                  <Text style={[type.body, { flex: 1 }]}>{m.id === me.id ? tr('You') : m.name}</Text>
+                  <Chip label={n ? tr('Played') : tr('Not yet')} color={n ? colors.mint : colors.card} />
                 </>
               )}
             </View>
           ))}
         </View>
-        <Button label={myDone ? 'You’ve played today' : 'Play now'} onPress={onPlay} style={{ marginTop: 16 }} disabled={myDone} />
+        <Button label={myDone ? tr('You’ve played today') : tr('Play now')} onPress={onPlay} style={{ marginTop: 16 }} disabled={myDone} />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="This week" />
+        <SectionTitle title={tr('This week')} />
         <WeeklyCard />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Pledges" />
+        <SectionTitle title={tr('Pledges')} />
         <PledgesSection />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="All games" action={<Chip label={`${GAME_LIBRARY.length} games`} color={colors.card} />} />
+        <SectionTitle title={tr('All games')} action={<Chip label={tr('{0} games', GAME_LIBRARY.length)} color={colors.card} />} />
         <Text style={[type.small, { marginBottom: 12 }]}>
-          One game is picked each day, and a game never repeats within a week. Secret Mission and Alphabet Hunt take turns as the weekly game. Tap
-          “Try it” for a practice round with a pretend group.
+          {tr(
+            'One game is picked each day, and a game never repeats within a week. Secret Mission and Alphabet Hunt take turns as the weekly game. Tap “Try it” for a practice round with a pretend group.'
+          )}
         </Text>
         <View style={styles.library}>
           {GAME_LIBRARY.map((g, i) => (
             <View key={g.id} style={[styles.gameTile, { backgroundColor: TILE_TINTS[i % TILE_TINTS.length] }]}>
               <Text style={styles.gameName}>{g.name}</Text>
               <Text style={styles.gameBlurb}>{g.blurb}</Text>
-              {(g.weekly || g.history) && <Text style={styles.note}>{g.weekly ? 'Weekly' : 'Joins once the group is 2 weeks old'}</Text>}
+              {(g.weekly || g.history) && <Text style={styles.note}>{g.weekly ? tr('Weekly') : tr('Joins once the group is 2 weeks old')}</Text>}
               <Button
-                label="Try it"
+                label={tr('Try it')}
                 small
                 variant="secondary"
                 onPress={() => setPractice(g)}
@@ -104,13 +106,13 @@ function PracticeRound({ game, onClose }: { game: PracticeGame; onClose: () => v
       <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
         <View style={styles.modalHead}>
           <View style={{ flex: 1 }}>
-            <Text style={type.small}>Practice round</Text>
+            <Text style={type.small}>{tr('Practice round')}</Text>
             <Text style={type.title}>{game.name}</Text>
           </View>
-          <Button label="Done" small onPress={onClose} />
+          <Button label={tr('Done')} small onPress={onClose} />
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }} keyboardShouldPersistTaps="handled">
-          <Text style={type.small}>You’re playing with a pretend group. Nothing is shared and no points are given.</Text>
+          <Text style={type.small}>{tr('You’re playing with a pretend group. Nothing is shared and no points are given.')}</Text>
           {game.weekly ? <WeeklyCard /> : <GameCard />}
         </ScrollView>
         <PracticeToast />

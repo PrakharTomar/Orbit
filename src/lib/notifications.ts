@@ -9,6 +9,7 @@ import { Linking, Platform } from 'react-native';
 import { dayIST, dayNumber, istMoment, weekdayIndex } from './dates';
 import { DEFAULT_PREFS, inQuietHours, NotifyPrefs } from './notifyPrefs';
 import { GameId, gameOfTheDay, questionOfTheDay, SAME_SHOT_OPENS, weeklyGame } from './daily';
+import { tr } from './i18n';
 
 export type ReminderLike = { title: string; dueDate: string; repeat: 'once' | 'daily' | 'weekly'; time: string };
 export type TapData = { tab?: 'today' | 'chat' | 'plans' | 'play' | 'us'; groupId?: string; kind?: string };
@@ -27,8 +28,11 @@ export function prepareNotifications(): Promise<boolean> {
         },
       });
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', { name: 'Reminders and games', importance: Notifications.AndroidImportance.HIGH });
-        await Notifications.setNotificationChannelAsync('chat', { name: 'Chat messages', importance: Notifications.AndroidImportance.HIGH });
+        await Notifications.setNotificationChannelAsync('default', {
+          name: tr('Reminders and games'),
+          importance: Notifications.AndroidImportance.HIGH,
+        });
+        await Notifications.setNotificationChannelAsync('chat', { name: tr('Chat messages'), importance: Notifications.AndroidImportance.HIGH });
       }
       const current = await Notifications.getPermissionsAsync();
       if (current.granted) return true;
@@ -59,7 +63,7 @@ export async function turnOnNotifications(): Promise<boolean> {
 export async function sendTest(): Promise<boolean> {
   if (!(await prepareNotifications())) return false;
   await Notifications.scheduleNotificationAsync({
-    content: { title: '🪐 Orbit says hi', body: 'Notifications work. Your friends can’t escape you now.', data: { tab: 'us' } },
+    content: { title: tr('🪐 Orbit says hi'), body: tr('Notifications work. Your friends can’t escape you now.'), data: { tab: 'us' } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: 'default' },
   });
   return true;
@@ -95,18 +99,18 @@ export async function pushToken(): Promise<string | null> {
 const pick = <T>(list: T[], day: string, salt: number) => list[(dayNumber(day) + salt) % list.length];
 
 const GAME_LINES = [
-  'Five minutes, tops. Beat {group} to it.',
-  'Your thumbs need a warm-up. Play before midnight.',
-  'Today’s bragging rights are up for grabs.',
-  'Someone in {group} is already winning. Fix that.',
+  tr('Five minutes, tops. Beat {group} to it.'),
+  tr('Your thumbs need a warm-up. Play before midnight.'),
+  tr('Today’s bragging rights are up for grabs.'),
+  tr('Someone in {group} is already winning. Fix that.'),
 ];
-const PHOTO_TITLES = ['📸 Lunch-break photo?', '📸 Your tile is still empty', '📸 Snap something. Anything.'];
+const PHOTO_TITLES = [tr('📸 Lunch-break photo?'), tr('📸 Your tile is still empty'), tr('📸 Snap something. Anything.')];
 const PHOTO_LINES = [
-  'One photo and your tile stops looking lonely.',
-  'Everyone else’s photos are blurred until you post yours.',
-  'Your streak is watching you.',
+  tr('One photo and your tile stops looking lonely.'),
+  tr('Everyone else’s photos are blurred until you post yours.'),
+  tr('Your streak is watching you.'),
 ];
-const LAST_CALL = ['⏰ Last call, {group}', '⏰ Midnight is coming', '⏰ 2½ hours to go'];
+const LAST_CALL = [tr('⏰ Last call, {group}'), tr('⏰ Midnight is coming'), tr('⏰ 2½ hours to go')];
 
 const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
 
@@ -145,7 +149,7 @@ export async function scheduleWeek(opts: {
 
     planned.push({
       at: istMoment(day, '08:00'),
-      title: `🎲 Today’s game: ${game.name}`,
+      title: tr('🎲 Today’s game: {0}', game.name),
       body: g(pick(GAME_LINES, day, 0)),
       tab: 'today',
       kind: 'game',
@@ -155,8 +159,8 @@ export async function scheduleWeek(opts: {
     if (game.id === 'same-shot' && !played) {
       planned.push({
         at: istMoment(day, SAME_SHOT_OPENS),
-        title: `📷 Same Shot: ${game.prompt}`,
-        body: 'Everyone shoots it now. Best shot wins the vote.',
+        title: tr('📷 Same Shot: {0}', game.prompt),
+        body: tr('Everyone shoots it now. Best shot wins the vote.'),
         tab: 'today',
         kind: 'game',
       });
@@ -164,18 +168,20 @@ export async function scheduleWeek(opts: {
     if (!answered)
       planned.push({
         at: istMoment(day, '20:00'),
-        title: '🤔 Tonight’s question is up',
+        title: tr('🤔 Tonight’s question is up'),
         body: questionOfTheDay(opts.groupId, day),
         tab: 'today',
         kind: 'question',
       });
 
-    const left = [!posted && 'your photo', !played && 'today’s game'].filter(Boolean) as string[];
+    const left = [!posted && tr('your photo'), !played && tr('today’s game')].filter(Boolean) as string[];
     if (left.length) {
       planned.push({
         at: istMoment(day, '21:30'),
         title: g(pick(LAST_CALL, day, 3)),
-        body: `${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still waiting. Don’t break the streak.`.replace(/^./, (c) => c.toUpperCase()),
+        body: tr('{0} {1} still waiting. Don’t break the streak.', left.join(' and '), left.length > 1 ? tr('are') : tr('is')).replace(/^./, (c) =>
+          c.toUpperCase()
+        ),
         tab: 'today',
         kind: 'lastCall',
       });
@@ -186,8 +192,8 @@ export async function scheduleWeek(opts: {
       const wk = weeklyGame(day);
       planned.push({
         at: istMoment(day, '09:00'),
-        title: `🗓️ This week: ${wk.name}`,
-        body: wk.id === 'secret-mission' ? 'Your secret target is waiting on the Play tab. Shh.' : '26 letters, 7 days. A to Z, go.',
+        title: tr('🗓️ This week: {0}', wk.name),
+        body: wk.id === 'secret-mission' ? tr('Your secret target is waiting on the Play tab. Shh.') : tr('26 letters, 7 days. A to Z, go.'),
         tab: 'play',
         kind: 'weekly',
       });
@@ -195,8 +201,8 @@ export async function scheduleWeek(opts: {
     if (weekday === 0) {
       planned.push({
         at: istMoment(day, '19:00'),
-        title: '🎧 The Sunday episode is ready',
-        body: 'Hear everyone’s week in their own voice.',
+        title: tr('🎧 The Sunday episode is ready'),
+        body: tr('Hear everyone’s week in their own voice.'),
         tab: 'us',
         kind: 'weekly',
       });
@@ -204,11 +210,11 @@ export async function scheduleWeek(opts: {
 
     for (const p of opts.plans ?? []) {
       if (p.happensOn !== day) continue;
-      const time = p.startsAt ? ` at ${timeWords(p.startsAt)}` : '';
+      const time = p.startsAt ? tr(' at {0}', timeWords(p.startsAt)) : '';
       planned.push({
         at: istMoment(day, '09:00'),
-        title: `📍 Today: ${p.title}`,
-        body: `${p.where}${time}. Tap “On my way” when you leave.`,
+        title: tr('📍 Today: {0}', p.title),
+        body: tr('{0}{1}. Tap “On my way” when you leave.', p.where, time),
         tab: 'plans',
         kind: 'plans',
       });
@@ -218,8 +224,8 @@ export async function scheduleWeek(opts: {
         if (before > 9 * 60) {
           planned.push({
             at: istMoment(day, `${String(Math.floor(before / 60)).padStart(2, '0')}:${String(before % 60).padStart(2, '0')}`),
-            title: `⏰ ${p.title} in an hour`,
-            body: `Meet at ${p.where}. Leaving soon?`,
+            title: tr('⏰ {0} in an hour', p.title),
+            body: tr('Meet at {0}. Leaving soon?', p.where),
             tab: 'plans',
             kind: 'plans',
           });

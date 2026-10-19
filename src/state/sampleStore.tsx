@@ -44,6 +44,7 @@ import {
 import { StoreContext } from './context';
 import { deriveGame } from './gameDerive';
 import { DEFAULT_PREFS, NotifyPrefs } from '../lib/notifyPrefs';
+import { tr } from '../lib/i18n';
 
 function timeNow() {
   const d = new Date();
@@ -126,7 +127,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     (points: number, text: string) => {
       key.current += 1;
       if (isPractice) {
-        setToast({ key: key.current, text: 'Nice! Practice rounds don’t give points.', kind: 'points' });
+        setToast({ key: key.current, text: tr('Nice! Practice rounds don’t give points.'), kind: 'points' });
         return;
       }
       setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, points: m.points + points, total: m.total + points } : m)));
@@ -170,7 +171,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     async (uri: string) => {
       const first = !members.find((m) => m.id === ME)?.photo;
       setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, photo: { uri }, postedAt: timeNow(), streak: first ? m.streak + 1 : m.streak } : m)));
-      if (first) celebrate(10, 'Photo posted. Streak saved!');
+      if (first) celebrate(10, tr('Photo posted. Streak saved!'));
     },
     [members, celebrate]
   );
@@ -212,10 +213,14 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       fillCell: async (index, uri) => {
         const had = myCells[index];
         const before = myCells.filter(Boolean).length;
-        await playEntry({ gameId: game.id, cell: index, photoUri: uri, toast: before === 8 && !had ? `+10  ${game.name} done!` : undefined });
+        await playEntry({ gameId: game.id, cell: index, photoUri: uri, toast: before === 8 && !had ? tr('+10  {0} done!', game.name) : undefined });
       },
       playValue: async (value) => {
-        await playEntry({ gameId: game.id, value, toast: myValue ? undefined : game.id === 'most-likely' ? '+10  Vote in!' : '+10  Caption in!' });
+        await playEntry({
+          gameId: game.id,
+          value,
+          toast: myValue ? undefined : game.id === 'most-likely' ? tr('+10  Vote in!') : tr('+10  Caption in!'),
+        });
       },
       weekly: {
         game: week,
@@ -234,7 +239,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       answers: answer === null ? [] : [{ memberId: ME, text: answer }, ...sampleAnswers],
       answerQuestion: async (text) => {
         setAnswer(text);
-        celebrate(5, 'Answer in. Here’s what everyone said.');
+        celebrate(5, tr('Answer in. Here’s what everyone said.'));
       },
       voiceSupported: isPractice && Platform.OS !== 'web',
       voiceNotes: [],
@@ -248,7 +253,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         const me = members.find((m) => m.id === ME)!;
         key.current += 1;
         if (me.total < PRICES[item]) {
-          setToast({ key: key.current, text: `You need ${PRICES[item]} points (you have ${me.total})`, kind: 'error' });
+          setToast({ key: key.current, text: tr('You need {0} points (you have {1})', PRICES[item], me.total), kind: 'error' });
           return false;
         }
         setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, total: m.total - PRICES[item], title: item === 'title' ? arg : m.title } : m)));
@@ -261,7 +266,12 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         );
         setToast({
           key: key.current,
-          text: item === 'freeze' ? 'Streak freeze ready ❄️' : item === 'title' ? `You’re now “${arg}”` : 'Tomorrow’s game is yours to pick. Done!',
+          text:
+            item === 'freeze'
+              ? tr('Streak freeze ready ❄️')
+              : item === 'title'
+                ? tr('You’re now “{0}”', arg)
+                : tr('Tomorrow’s game is yours to pick. Done!'),
           kind: 'points',
         });
         return true;
@@ -337,7 +347,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       block: async (id, on) => setBlocked((b) => (on ? [...b, id] : b.filter((x) => x !== id))),
       report: async () => {
         key.current += 1;
-        setToast({ key: key.current, text: 'Thanks. The group admins have been told.', kind: 'points' });
+        setToast({ key: key.current, text: tr('Thanks. The group admins have been told.'), kind: 'points' });
       },
       reports: [],
       resolveReport: async () => {},
@@ -360,13 +370,13 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       },
       resolvePledge: async (pledgeId, done) => {
         setPledges((ps) => ps.map((p) => (p.id === pledgeId ? { ...p, status: done ? 'done' : 'failed' } : p)));
-        if (done) celebrate(25, 'Pledge kept!');
+        if (done) celebrate(25, tr('Pledge kept!'));
       },
       loadWrapped: async (day) => sampleWrapped(day, members),
       setBirthday: async (b) => {
         setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, birthday: b } : m)));
         key.current += 1;
-        setToast({ key: key.current, text: b ? 'Birthday saved 🎂' : 'Birthday removed', kind: 'points' });
+        setToast({ key: key.current, text: b ? tr('Birthday saved 🎂') : tr('Birthday removed'), kind: 'points' });
       },
       // The preview always shows a throwback, so the card can be seen before a group is a month old.
       throwback: {
@@ -393,7 +403,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           },
         ]);
         key.current += 1;
-        setToast({ key: key.current, text: 'Sent. Only they can see it 💜', kind: 'points' });
+        setToast({ key: key.current, text: tr('Sent. Only they can see it 💜'), kind: 'points' });
         return true;
       },
       replyTalk: async (id, reply) =>
@@ -406,7 +416,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           { id: `drop-${Date.now()}`, memberId: ME, place, note: note.trim() || null, until: Date.now() + minutes * 60_000, coming: [], cant: [] },
         ]);
         key.current += 1;
-        setToast({ key: key.current, text: 'Dropped in. The group knows 📍', kind: 'points' });
+        setToast({ key: key.current, text: tr('Dropped in. The group knows 📍'), kind: 'points' });
         return true;
       },
       endDropIn: async (id) => setDropIns((ds) => ds.filter((d) => d.id !== id)),
@@ -428,7 +438,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         setGiftPools((ps) => [{ id: `pool-${forId}`, forId, organizerId: ME, idea, upiId: upiId.trim() || null, chips: [] }, ...ps]);
         if (upiId.trim()) setMyUpi(upiId.trim());
         key.current += 1;
-        setToast({ key: key.current, text: 'Gift pool started. Shh! 🎁', kind: 'points' });
+        setToast({ key: key.current, text: tr('Gift pool started. Shh! 🎁'), kind: 'points' });
         return true;
       },
       chipIn: async (poolId, amount) => {

@@ -8,6 +8,7 @@ import { birthdayLabel, countdownLabel, daysInMonth, daysUntilBirthday, MONTHS }
 import { payByUpi, rupees } from '../lib/upi';
 import { colors, fonts, onBright, type } from '../theme';
 import { Avatar, Button, Card, Chip } from './ui';
+import { tr } from '../lib/i18n';
 
 export function BirthdaysSection() {
   const { members, me, today, giftPools, blocked } = useStore();
@@ -39,14 +40,14 @@ export function BirthdaysSection() {
                 <View style={styles.row}>
                   <Avatar member={m} size={34} />
                   <View style={{ flex: 1 }}>
-                    <Text style={type.bodyStrong}>{isMe ? 'You' : m.name}</Text>
+                    <Text style={type.bodyStrong}>{isMe ? tr('You') : m.name}</Text>
                     <Text style={type.small}>{birthdayLabel(m.birthday!)}</Text>
                   </View>
                   <Chip label={countdownLabel(days)} color={days === 0 ? colors.pink : days <= 7 ? colors.sun : colors.card} />
                 </View>
                 {!isMe && !pool && poolFor !== m.id && days <= 45 && (
                   <Pressable onPress={() => setPoolFor(m.id)} accessibilityRole="button" style={{ paddingLeft: 44, paddingBottom: 6 }}>
-                    <Text style={styles.link}>Start a secret gift pool</Text>
+                    <Text style={styles.link}>{tr('Start a secret gift pool')}</Text>
                   </Pressable>
                 )}
                 {poolFor === m.id && <StartPool member={m} onDone={() => setPoolFor(null)} />}
@@ -56,7 +57,7 @@ export function BirthdaysSection() {
         </Card>
       )}
       {missing.length > 0 && (
-        <Text style={type.small}>Not added yet: {missing.map((m) => m.name).join(', ')}. Nudge them to add theirs in Us → Birthdays.</Text>
+        <Text style={type.small}>{tr('Not added yet: {0}. Nudge them to add theirs in Us → Birthdays.', missing.map((m) => m.name).join(', '))}</Text>
       )}
 
       {[...giftPools]
@@ -80,16 +81,17 @@ function MyBirthday() {
     return (
       <View style={styles.row}>
         <Text style={[type.body, { flex: 1 }]}>
-          Your birthday: <Text style={{ fontFamily: fonts.bodyBold }}>{birthdayLabel(me.birthday)}</Text>
+          {tr('Your birthday: ')}
+          <Text style={{ fontFamily: fonts.bodyBold }}>{birthdayLabel(me.birthday)}</Text>
         </Text>
-        <Button label="Change" small variant="secondary" onPress={() => setEditing(true)} />
+        <Button label={tr('Change')} small variant="secondary" onPress={() => setEditing(true)} />
       </View>
     );
   }
   return (
     <Card tint={colors.tintPink} style={{ gap: 10 }}>
-      <Text style={type.bodyStrong}>When’s your birthday?</Text>
-      <Text style={type.small}>Day and month only. Your group gets a heads-up the day before.</Text>
+      <Text style={type.bodyStrong}>{tr('When’s your birthday?')}</Text>
+      <Text style={type.small}>{tr('Day and month only. Your group gets a heads-up the day before.')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {MONTHS.map((name, i) => (
           <Pressable
@@ -108,13 +110,13 @@ function MyBirthday() {
           value={day}
           onChangeText={(t) => setDay(t.replace(/[^0-9]/g, '').slice(0, 2))}
           keyboardType="number-pad"
-          placeholder="Day"
+          placeholder={tr('Day')}
           placeholderTextColor={colors.inkSoft}
           style={[styles.input, { width: 80 }]}
           accessibilityLabel="Day of the month"
         />
         <Button
-          label="Save"
+          label={tr('Save')}
           small
           disabled={busy || !valid}
           onPress={async () => {
@@ -122,13 +124,9 @@ function MyBirthday() {
             setEditing(false);
           }}
         />
-        {me.birthday && <Button label="Remove" small variant="secondary" disabled={busy} onPress={() => setBirthday(null)} />}
+        {me.birthday && <Button label={tr('Remove')} small variant="secondary" disabled={busy} onPress={() => setBirthday(null)} />}
       </View>
-      {month !== null && day !== '' && !valid && (
-        <Text style={type.small}>
-          {MONTHS[month - 1]} has {daysInMonth(month)} days.
-        </Text>
-      )}
+      {month !== null && day !== '' && !valid && <Text style={type.small}>{tr('{0} has {1} days.', MONTHS[month - 1], daysInMonth(month))}</Text>}
     </Card>
   );
 }
@@ -144,7 +142,7 @@ function StartPool({ member, onDone }: { member: Member; onDone: () => void }) {
         value={idea}
         onChangeText={setIdea}
         maxLength={80}
-        placeholder={`Gift idea for ${member.name}`}
+        placeholder={tr('Gift idea for {0}', member.name)}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
@@ -153,21 +151,21 @@ function StartPool({ member, onDone }: { member: Member; onDone: () => void }) {
         onChangeText={setUpi}
         autoCapitalize="none"
         autoCorrect={false}
-        placeholder="Your UPI ID, so friends can pay you (optional)"
+        placeholder={tr('Your UPI ID, so friends can pay you (optional)')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
-      <Text style={type.small}>Everyone except {member.name} gets told. They won’t see it in the app.</Text>
+      <Text style={type.small}>{tr('Everyone except {0} gets told. They won’t see it in the app.', member.name)}</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button
-          label="Start pool"
+          label={tr('Start pool')}
           small
           disabled={busy || !idea.trim() || !upiOk}
           onPress={async () => {
             if (await startGiftPool(member.id, idea.trim(), upi)) onDone();
           }}
         />
-        <Button label="Cancel" small variant="secondary" onPress={onDone} />
+        <Button label={tr('Cancel')} small variant="secondary" onPress={onDone} />
       </View>
     </View>
   );
@@ -189,13 +187,18 @@ function PoolCard({ pool, days }: { pool: GiftPool; days: number }) {
   return (
     <Card tint={colors.tintLilac} style={{ gap: 10 }}>
       <View style={styles.row}>
-        <Text style={[type.heading, { flex: 1 }]}>🎁 For {forM.name}</Text>
+        <Text style={[type.heading, { flex: 1 }]}>{tr('🎁 For {0}', forM.name)}</Text>
         {days < 999 && <Chip label={countdownLabel(days)} color={days <= 7 ? colors.sun : colors.card} />}
       </View>
       <Text style={type.body}>{pool.idea}</Text>
       <Text style={type.small}>
-        Organised by {isOrganizer ? 'you' : organizer.name}.{' '}
-        {chips.length ? `${rupees(total)} from ${chips.length} ${chips.length === 1 ? 'person' : 'people'} so far.` : 'Nobody has chipped in yet.'}
+        {tr(
+          'Organised by {0}. {1}',
+          isOrganizer ? tr('you') : organizer.name,
+          chips.length
+            ? tr('{0} from {1} {2} so far.', rupees(total), chips.length, chips.length === 1 ? tr('person') : tr('people'))
+            : tr('Nobody has chipped in yet.')
+        )}
       </Text>
 
       {chips.length > 0 && (
@@ -207,14 +210,14 @@ function PoolCard({ pool, days }: { pool: GiftPool; days: number }) {
               <View key={c.memberId} style={styles.row}>
                 <Avatar member={who} size={26} />
                 <Text style={[type.body, { flex: 1 }]}>
-                  {c.memberId === me.id ? 'You' : who.name}: {rupees(c.amount)}
+                  {c.memberId === me.id ? tr('You') : who.name}: {rupees(c.amount)}
                 </Text>
                 {c.paid ? (
-                  <Chip label="Paid" color={colors.mint} />
+                  <Chip label={tr('Paid')} color={colors.mint} />
                 ) : canTick ? (
-                  <Button label="Mark paid" small variant="secondary" disabled={busy} onPress={() => markChipPaid(pool.id, c.memberId, true)} />
+                  <Button label={tr('Mark paid')} small variant="secondary" disabled={busy} onPress={() => markChipPaid(pool.id, c.memberId, true)} />
                 ) : (
-                  <Chip label="Not yet" color={colors.card} />
+                  <Chip label={tr('Not yet')} color={colors.card} />
                 )}
               </View>
             );
@@ -228,13 +231,13 @@ function PoolCard({ pool, days }: { pool: GiftPool; days: number }) {
           value={amount}
           onChangeText={(t) => setAmount(t.replace(/[^0-9]/g, '').slice(0, 5))}
           keyboardType="number-pad"
-          placeholder="Your share"
+          placeholder={tr('Your share')}
           placeholderTextColor={colors.inkSoft}
           style={[styles.input, { flex: 1 }]}
           accessibilityLabel="Amount you'll put in"
         />
         <Button
-          label={mine && mine.amount > 0 ? 'Update' : 'Chip in'}
+          label={mine && mine.amount > 0 ? tr('Update') : tr('Chip in')}
           small
           disabled={busy || !n || n > 20000 || n === mine?.amount}
           onPress={() => chipIn(pool.id, n)}
@@ -242,14 +245,14 @@ function PoolCard({ pool, days }: { pool: GiftPool; days: number }) {
       </View>
       {!isOrganizer && pool.upiId && mine && mine.amount > 0 && !mine.paid && (
         <Button
-          label={`Pay ${organizer.name} ${rupees(mine.amount)} by UPI`}
+          label={tr('Pay {0} {1} by UPI', organizer.name, rupees(mine.amount))}
           variant="sun"
           onPress={async () => {
-            const how = await payByUpi(pool.upiId!, organizer.name, mine.amount, `Gift for ${forM.name}`);
+            const how = await payByUpi(pool.upiId!, organizer.name, mine.amount, tr('Gift for {0}', forM.name));
             setNote(
               how === 'opened'
-                ? 'Paid? Tap “Mark paid” next to your name.'
-                : `No UPI app found. ${pool.upiId} is copied, so paste it in your payment app.`
+                ? tr('Paid? Tap “Mark paid” next to your name.')
+                : tr('No UPI app found. {0} is copied, so paste it in your payment app.', pool.upiId)
             );
           }}
         />
@@ -298,9 +301,9 @@ export function BirthdayBanner() {
   return (
     <View style={styles.banner}>
       <Text style={styles.bannerText}>
-        {mine ? '🎉 Happy birthday from Orbit!' : ''}
+        {mine ? tr('🎉 Happy birthday from Orbit!') : ''}
         {mine && others.length ? ' ' : ''}
-        {others.length ? `🎂 It’s ${others.join(' and ')}’s birthday today! Say it in Chat.` : ''}
+        {others.length ? tr('🎂 It’s {0}’s birthday today! Say it in Chat.', others.join(' and ')) : ''}
       </Text>
     </View>
   );

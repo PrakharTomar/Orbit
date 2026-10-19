@@ -19,8 +19,9 @@ import { AppearanceCard } from '../components/Appearance';
 import { BirthdaysSection } from '../components/Birthdays';
 import { Reminder, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
+import { tr } from '../lib/i18n';
 
-const REPEAT_LABEL: Record<Reminder['repeat'], string> = { once: 'On the day', daily: 'Every day', weekly: 'Every week' };
+const REPEAT_LABEL: Record<Reminder['repeat'], string> = { once: tr('On the day'), daily: tr('Every day'), weekly: tr('Every week') };
 
 function clock(hhmm: string) {
   const [h, m] = hhmm.split(':').map(Number);
@@ -36,13 +37,13 @@ export function UsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <Text style={type.hero}>Us</Text>
+      <Text style={type.hero}>{tr('Us')}</Text>
       <View style={{ marginTop: 10 }}>
         <HomeScreenTip />
       </View>
 
       <View style={{ marginTop: 16 }}>
-        <SectionTitle title="This week" action={<Chip label="Resets Monday" color={colors.card} />} />
+        <SectionTitle title={tr('This week')} action={<Chip label={tr('Resets Monday')} color={colors.card} />} />
         <View style={[styles.board, sticker(5)]}>
           {ranked.map((m, i) => (
             <View key={m.id} style={[styles.rankRow, i === 0 && styles.first, i === ranked.length - 1 && { borderBottomWidth: 0 }]}>
@@ -50,12 +51,12 @@ export function UsScreen() {
               <Avatar member={m} size={38} />
               <View style={{ flex: 1 }}>
                 <Text style={type.bodyStrong}>
-                  {m.id === me.id ? 'You' : m.name}
+                  {m.id === me.id ? tr('You') : m.name}
                   {m.title ? <Text style={styles.title}> · {m.title}</Text> : null}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                   <FlameIcon size={13} />
-                  <Text style={type.small}>{m.streak ? `${m.streak}-day streak` : 'No streak yet'}</Text>
+                  <Text style={type.small}>{m.streak ? tr('{0}-day streak', m.streak) : tr('No streak yet')}</Text>
                 </View>
               </View>
               <Text style={styles.points}>{m.points}</Text>
@@ -64,37 +65,37 @@ export function UsScreen() {
         </View>
         {topStreak && topStreak.streak > 1 && (
           <Text style={[type.small, { marginTop: 8 }]}>
-            {topStreak.id === me.id ? 'You have' : `${topStreak.name} has`} the longest streak: {topStreak.streak} days.
+            {tr('{0} the longest streak: {1} days.', topStreak.id === me.id ? tr('You have') : tr('{0} has', topStreak.name), topStreak.streak)}
           </Text>
         )}
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Points shop" />
+        <SectionTitle title={tr('Points shop')} />
         <ShopSection />
       </View>
 
       {group && <Invite name={group.name} code={group.inviteCode} count={members.length} />}
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Birthdays" />
+        <SectionTitle title={tr('Birthdays')} />
         <BirthdaysSection />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Group Wrapped" />
+        <SectionTitle title={tr('Group Wrapped')} />
         <WrappedSection />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Episode" />
+        <SectionTitle title={tr('Episode')} />
         <EpisodeCard />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Group reminders" />
+        <SectionTitle title={tr('Group reminders')} />
         <Text style={[type.body, { marginBottom: 12 }]}>
-          Set one and everyone in {group?.name ?? 'the group'} gets the same notification at the same time.
+          {tr('Set one and everyone in {0} gets the same notification at the same time.', group?.name ?? tr('the group'))}
         </Text>
         <View style={{ gap: 10 }}>
           {reminders.map((r) => {
@@ -103,49 +104,45 @@ export function UsScreen() {
               <Card key={r.id} style={styles.reminder}>
                 <View style={styles.days}>
                   <Text style={styles.daysNum}>{d}</Text>
-                  <Text style={styles.daysLabel}>{d === 1 ? 'day' : 'days'}</Text>
+                  <Text style={styles.daysLabel}>{d === 1 ? tr('day') : tr('days')}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={type.bodyStrong}>{r.title}</Text>
-                  <Text style={type.small}>
-                    {shortDate(r.dueDate)}, set by {r.setBy === me.id ? 'you' : byId(r.setBy).name}
-                  </Text>
+                  <Text style={type.small}>{tr('{0}, set by {1}', shortDate(r.dueDate), r.setBy === me.id ? tr('you') : byId(r.setBy).name)}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
                     <BellIcon size={14} color={colors.inkSoft} />
-                    <Text style={type.small}>
-                      {REPEAT_LABEL[r.repeat]} at {clock(r.time)}
-                    </Text>
+                    <Text style={type.small}>{tr('{0} at {1}', REPEAT_LABEL[r.repeat], clock(r.time))}</Text>
                   </View>
                 </View>
               </Card>
             );
           })}
-          {reminders.length === 0 && <Text style={type.small}>No reminders yet. Add an exam, a birthday or a rent date.</Text>}
+          {reminders.length === 0 && <Text style={type.small}>{tr('No reminders yet. Add an exam, a birthday or a rent date.')}</Text>}
         </View>
         {adding ? (
           <AddReminder onDone={() => setAdding(false)} />
         ) : (
-          <Button label="Add a reminder" variant="sun" icon={<PlusIcon />} onPress={() => setAdding(true)} style={{ marginTop: 16 }} />
+          <Button label={tr('Add a reminder')} variant="sun" icon={<PlusIcon />} onPress={() => setAdding(true)} style={{ marginTop: 16 }} />
         )}
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Your metro stations" />
+        <SectionTitle title={tr('Your metro stations')} />
         <MyStations key={`${me.homeStation}|${me.workStation}`} />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Group and safety" />
+        <SectionTitle title={tr('Group and safety')} />
         <GroupSection key={group?.name} />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Appearance" />
+        <SectionTitle title={tr('Appearance and language')} />
         <AppearanceCard />
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title="Notifications" />
+        <SectionTitle title={tr('Notifications')} />
         <NotificationsCard />
       </View>
 
@@ -157,19 +154,24 @@ export function UsScreen() {
 function Invite({ name, code, count }: { name: string; code: string; count: number }) {
   const [copied, setCopied] = useState(false);
   const link = inviteLink(code);
-  const message = `Join our group "${name}" on Orbit! Tap to join: ${link}\n\nAlready have the app? Choose "Join a group" and enter ${code}`;
+  const message = tr(
+    'Join our group "{0}" on Orbit! Tap to join: {1}\n\nAlready have the app? Choose "Join a group" and enter {2}',
+    name,
+    link,
+    code
+  );
   return (
     <View style={{ marginTop: 28 }}>
-      <SectionTitle title="Invite friends" action={<Chip label={`${count}/15`} color={colors.card} />} />
+      <SectionTitle title={tr('Invite friends')} action={<Chip label={`${count}/15`} color={colors.card} />} />
       <Card tint={colors.violetSoft} style={{ gap: 12 }}>
-        <Text style={type.body}>Send the link. It opens the Orbit app on Android, or Orbit on the web on iPhones.</Text>
+        <Text style={type.body}>{tr('Send the link. It opens the Orbit app on Android, or Orbit on the web on iPhones.')}</Text>
         <Text style={styles.code} selectable accessibilityLabel={`Invite code ${code.split('').join(' ')}`}>
           {code}
         </Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label="Share invite" small onPress={() => Share.share({ message })} disabled={count >= 15} />
+          <Button label={tr('Share invite')} small onPress={() => Share.share({ message })} disabled={count >= 15} />
           <Button
-            label={copied ? 'Copied' : 'Copy link'}
+            label={copied ? tr('Copied') : tr('Copy link')}
             small
             variant="secondary"
             onPress={async () => {
@@ -178,7 +180,7 @@ function Invite({ name, code, count }: { name: string; code: string; count: numb
             }}
           />
         </View>
-        {count >= 15 && <Text style={type.small}>This group is full. Groups hold up to 15 people.</Text>}
+        {count >= 15 && <Text style={type.small}>{tr('This group is full. Groups hold up to 15 people.')}</Text>}
       </Card>
     </View>
   );
@@ -195,12 +197,12 @@ function AddReminder({ onDone }: { onDone: () => void }) {
 
   return (
     <Card style={{ marginTop: 16 }} tint={colors.tintCream}>
-      <Text style={type.heading}>New group reminder</Text>
+      <Text style={type.heading}>{tr('New group reminder')}</Text>
       <TextInput
         value={title}
         onChangeText={setTitle}
         maxLength={60}
-        placeholder="What? e.g. Marketing exam"
+        placeholder={tr('What? e.g. Marketing exam')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
@@ -208,23 +210,23 @@ function AddReminder({ onDone }: { onDone: () => void }) {
         value={date}
         onChangeText={setDate}
         maxLength={12}
-        placeholder="Date, e.g. 15 Nov"
+        placeholder={tr('Date, e.g. 15 Nov')}
         placeholderTextColor={colors.inkSoft}
         style={styles.input}
       />
-      {date.length > 2 && !parsed && <Text style={[type.small, { color: colors.danger, marginTop: 4 }]}>Write the date like 15 Nov.</Text>}
+      {date.length > 2 && !parsed && <Text style={[type.small, { color: colors.danger, marginTop: 4 }]}>{tr('Write the date like 15 Nov.')}</Text>}
 
-      <Text style={[type.bodyStrong, { marginTop: 14, marginBottom: 6 }]}>Remind everyone</Text>
+      <Text style={[type.bodyStrong, { marginTop: 14, marginBottom: 6 }]}>{tr('Remind everyone')}</Text>
       <Options
         value={repeat}
         onChange={setRepeat}
         options={[
-          ['once', 'On the day'],
-          ['daily', 'Daily'],
-          ['weekly', 'Weekly'],
+          ['once', tr('On the day')],
+          ['daily', tr('Daily')],
+          ['weekly', tr('Weekly')],
         ]}
       />
-      <Text style={[type.bodyStrong, { marginTop: 12, marginBottom: 6 }]}>At</Text>
+      <Text style={[type.bodyStrong, { marginTop: 12, marginBottom: 6 }]}>{tr('At')}</Text>
       <Options
         value={time}
         onChange={setTime}
@@ -237,7 +239,7 @@ function AddReminder({ onDone }: { onDone: () => void }) {
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
         <Button
-          label={busy ? 'Adding…' : 'Add reminder'}
+          label={busy ? tr('Adding…') : tr('Add reminder')}
           small
           disabled={!ready || busy}
           onPress={async () => {
@@ -246,7 +248,7 @@ function AddReminder({ onDone }: { onDone: () => void }) {
             onDone();
           }}
         />
-        <Button label="Cancel" small variant="secondary" onPress={onDone} />
+        <Button label={tr('Cancel')} small variant="secondary" onPress={onDone} />
       </View>
     </Card>
   );
@@ -269,24 +271,26 @@ function NotificationsCard() {
   return (
     <Card style={{ gap: 12 }} tint={state === 'off' ? colors.tintRed : undefined}>
       {state === 'unsupported' ? (
-        <Text style={type.small}>Notifications arrive in the Orbit app on your phone. Your choices here are saved for it.</Text>
+        <Text style={type.small}>{tr('Notifications arrive in the Orbit app on your phone. Your choices here are saved for it.')}</Text>
       ) : (
         <>
-          <Text style={type.bodyStrong}>{state === 'on' ? 'Notifications are on' : 'Notifications are off for Orbit'}</Text>
+          <Text style={type.bodyStrong}>{state === 'on' ? tr('Notifications are on') : tr('Notifications are off for Orbit')}</Text>
           {state === 'on' ? (
             <View style={{ gap: 6 }}>
               <Button
-                label={sent ? 'Sent! Check your notifications' : 'Send me a test'}
+                label={sent ? tr('Sent! Check your notifications') : tr('Send me a test')}
                 small
                 variant="secondary"
                 onPress={async () => setSent(await sendTest())}
                 style={{ alignSelf: 'flex-start' }}
               />
-              {sent && <Text style={type.small}>Nothing showed up? Check that battery saver isn’t blocking Orbit in your phone’s settings.</Text>}
+              {sent && (
+                <Text style={type.small}>{tr('Nothing showed up? Check that battery saver isn’t blocking Orbit in your phone’s settings.')}</Text>
+              )}
             </View>
           ) : (
             <Button
-              label="Turn on notifications"
+              label={tr('Turn on notifications')}
               small
               onPress={async () => (await turnOnNotifications()) && setState('on')}
               style={{ alignSelf: 'flex-start' }}
@@ -314,8 +318,8 @@ function NotificationsCard() {
       </View>
 
       <View style={{ gap: 6 }}>
-        <Text style={type.bodyStrong}>Quiet hours</Text>
-        <Text style={type.small}>No buzzing in this window. Friends’ reminders and plans wait until it ends.</Text>
+        <Text style={type.bodyStrong}>{tr('Quiet hours')}</Text>
+        <Text style={type.small}>{tr('No buzzing in this window. Friends’ reminders and plans wait until it ends.')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {(
             [
@@ -348,15 +352,15 @@ function NotificationsCard() {
 }
 
 const NOTIFY_ROWS: [keyof NotifyPrefs, string, string][] = [
-  ['chat', 'Chat messages', 'When a friend posts in the group'],
-  ['reactions', 'Reactions', 'When someone reacts to you'],
-  ['plans', 'Plans', 'On the day, check-ins and bill splits'],
-  ['game', 'Game of the day', '8 am, plus Same Shot at 5 pm'],
-  ['photo', 'Photo nudge', '1 pm, only if you haven’t posted'],
+  ['chat', tr('Chat messages'), tr('When a friend posts in the group')],
+  ['reactions', 'Reactions', tr('When someone reacts to you')],
+  ['plans', 'Plans', tr('On the day, check-ins and bill splits')],
+  ['game', tr('Game of the day'), tr('8 am, plus Same Shot at 5 pm')],
+  ['photo', tr('Photo nudge'), tr('1 pm, only if you haven’t posted')],
   ['question', 'Tonight’s question', '8 pm'],
-  ['lastCall', 'Last call', '9:30 pm, if something’s left'],
-  ['weekly', 'Weekly game and Sunday episode', 'Monday morning and Sunday evening'],
-  ['reminders', 'Group reminders', 'Exams, birthdays and the rest'],
+  ['lastCall', tr('Last call'), tr('9:30 pm, if something’s left')],
+  ['weekly', tr('Weekly game and Sunday episode'), tr('Monday morning and Sunday evening')],
+  ['reminders', tr('Group reminders'), tr('Exams, birthdays and the rest')],
 ];
 
 function Settings() {
@@ -365,18 +369,18 @@ function Settings() {
 
   return (
     <View style={{ marginTop: 36 }}>
-      <SectionTitle title="Settings" />
+      <SectionTitle title={tr('Settings')} />
       {confirm ? (
         <Card tint={colors.tintRed} style={{ gap: 12 }}>
-          <Text style={type.heading}>{confirm === 'leave' ? `Leave ${group?.name ?? 'this group'}?` : 'Delete your account?'}</Text>
+          <Text style={type.heading}>{confirm === 'leave' ? tr('Leave {0}?', group?.name ?? tr('this group')) : tr('Delete your account?')}</Text>
           <Text style={type.body}>
             {confirm === 'leave'
-              ? 'You stop seeing this group. You can rejoin later with its invite code.'
-              : 'This removes your profile, photos, messages and points from every group. It cannot be undone.'}
+              ? tr('You stop seeing this group. You can rejoin later with its invite code.')
+              : tr('This removes your profile, photos, messages and points from every group. It cannot be undone.')}
           </Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button
-              label={confirm === 'leave' ? 'Leave group' : 'Delete account'}
+              label={confirm === 'leave' ? tr('Leave group') : tr('Delete account')}
               small
               disabled={busy}
               onPress={async () => {
@@ -385,15 +389,15 @@ function Settings() {
                 setConfirm(null);
               }}
             />
-            <Button label="Keep it" small variant="secondary" onPress={() => setConfirm(null)} />
+            <Button label={tr('Keep it')} small variant="secondary" onPress={() => setConfirm(null)} />
           </View>
         </Card>
       ) : (
         <View style={{ gap: 10 }}>
-          <Row label="Sign out" onPress={signOut} />
-          <Row label={`Leave ${group?.name ?? 'group'}`} onPress={() => setConfirm('leave')} />
-          <Row label="Delete my account" onPress={() => setConfirm('delete')} danger />
-          {mode === 'sample' && <Text style={type.small}>Preview: these actions only reset the sample group.</Text>}
+          <Row label={tr('Sign out')} onPress={signOut} />
+          <Row label={tr('Leave {0}', group?.name ?? tr('group'))} onPress={() => setConfirm('leave')} />
+          <Row label={tr('Delete my account')} onPress={() => setConfirm('delete')} danger />
+          {mode === 'sample' && <Text style={type.small}>{tr('Preview: these actions only reset the sample group.')}</Text>}
         </View>
       )}
     </View>

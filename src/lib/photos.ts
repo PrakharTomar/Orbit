@@ -7,6 +7,7 @@ import { File } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Crypto from 'expo-crypto';
 import { db } from './supabase';
+import { tr } from './i18n';
 
 export async function shrink(uri: string): Promise<string> {
   const context = ImageManipulator.ImageManipulator.manipulate(uri, { maxWidth: 1080 });
@@ -22,7 +23,7 @@ export async function uploadPhoto(uri: string, groupId: string, userId: string, 
   const bytes = Platform.OS === 'web' ? await (await fetch(small)).arrayBuffer() : await new File(small).arrayBuffer();
   const path = `${groupId}/${userId}/${day}-${Crypto.randomUUID().slice(0, 8)}.jpg`;
   const { error } = await db().storage.from('photos').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
-  if (error) throw new Error(`Photo upload failed: ${error.message}`);
+  if (error) throw new Error(tr('Photo upload failed: {0}', error.message));
   return path;
 }
 
@@ -73,7 +74,7 @@ export async function viewUrls(paths: string[], bucket: 'photos' | 'voice' = 'ph
     const { data, error } = await db()
       .storage.from(bucket)
       .createSignedUrls([...new Set(missing)], LINK_DAYS * 86400);
-    if (error) throw new Error(`Could not load ${bucket === 'voice' ? 'voice notes' : 'photos'}: ${error.message}`);
+    if (error) throw new Error(tr('Could not load {0}: {1}', bucket === 'voice' ? tr('voice notes') : tr('photos'), error.message));
     for (const item of data ?? []) {
       if (item.signedUrl && item.path) {
         urlCache.set(`${bucket}:${item.path}`, { url: item.signedUrl, expires: now + LINK_DAYS * 86400_000 });
