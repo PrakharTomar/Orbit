@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "530307841265",
+    "project_id": "orbit-47904",
+    "storage_bucket": "orbit-47904.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:530307841265:android:9a9602cd61aaca2a22bd50",
+        "android_client_info": {
+          "package_name": "in.orbitapp.friends"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDvzwHxnzxP2b-uTcFdNLLNy4PeVVAWZlU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -19,7 +19,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "in.orbitapp.friends",
-      "versionCode": 2
+      "versionCode": 3,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png",
