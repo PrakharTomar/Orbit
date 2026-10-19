@@ -1,10 +1,13 @@
 // Today: the home screen. Post your photo, see the group's day, play the game of the day, answer the daily question.
-import React, { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View, ViewInstance } from 'react-native';
 import { OrbitRing } from '../components/OrbitRing';
 import { Collage } from '../components/Collage';
 import { GameCard } from '../components/GameCard';
 import { Grid } from '../components/Grid';
+import { TodayChecklist, TodaySection } from '../components/TodayChecklist';
+import { Confetti } from '../components/Confetti';
+import { ChevronDown } from '../components/Icons';
 import { isGridGame } from '../lib/daily';
 import { hasPlayed } from '../state/gameDerive';
 import { EpisodeCard, isSunday, VoiceDiaryCard } from '../components/Voice';
@@ -23,6 +26,20 @@ function todayLabel() {
 export function TodayScreen() {
   const { members, me, postPhoto, busy, yesterday, gameState, today } = useStore();
   const posted = Boolean(me.photo);
+  const scroll = useRef<ScrollViewInstance>(null);
+  // Jump targets are measured when tapped, since photos and games change size as they load.
+  const spots = { photo: useRef<ViewInstance>(null), game: useRef<ViewInstance>(null), question: useRef<ViewInstance>(null) };
+  const offset = useRef(0);
+  const [burst, setBurst] = useState(0);
+  const [more, setMore] = useState(false);
+  const jump = (s: TodaySection) => {
+    const target = spots[s].current;
+    const list = scroll.current as unknown as ViewInstance | null;
+    if (!target || !list) return;
+    list.measure((_x, _y, _w, _h, _px, listTop) =>
+      target.measure((_a, _b, _c, _d, _e, top) => scroll.current?.scrollTo({ y: Math.max(0, offset.current + top - listTop - 12), animated: true }))
+    );
+  };
 
   async function onPost() {
     const uri = await pickPhoto();
@@ -30,71 +47,98 @@ export function TodayScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
-      <Text style={type.small}>{todayLabel()}</Text>
-      <Text style={[type.hero, { marginTop: 2 }]}>{posted ? 'You’re in orbit today' : 'Your tile is still empty'}</Text>
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={styles.page}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={32}
+        onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
+      >
+        <Text style={type.small}>{todayLabel()}</Text>
+        <Text style={[type.hero, { marginTop: 2 }]}>{posted ? 'You’re in orbit today' : 'Your tile is still empty'}</Text>
 
-      <View style={{ marginVertical: 8 }}>
-        <OrbitRing members={members} meId={me.id} />
-      </View>
+        <TodayChecklist onJump={jump} onAllDone={() => setBurst((b) => b + 1)} />
 
-      <Button
-        label={busy ? 'Uploading…' : posted ? 'Change today’s photo' : 'Post today’s photo'}
-        variant={posted ? 'secondary' : 'primary'}
-        icon={<CameraIcon color={posted ? colors.ink : '#FFFFFF'} />}
-        onPress={onPost}
-        disabled={busy}
-      />
-      <Text style={[type.small, styles.center]}>
-        {posted
-          ? `Posted at ${me.postedAt}. The collage builds itself at midnight.`
-          : me.streak
-            ? `Post before midnight to keep your ${me.streak}-day streak.`
-            : 'Post before midnight to start your streak.'}
-      </Text>
-
-      <View style={styles.section}>
-        <SectionTitle title="Today’s photos" />
-        {!posted && members.length > 1 && <Text style={[type.body, { marginBottom: 12 }]}>Post yours to unblur everyone else’s.</Text>}
-        <Grid columns={2} gap={10} aspect={5 / 4}>
-          {members.map((m) => (
-            <PhotoTile key={m.id} member={m} isMe={m.id === me.id} locked={!posted && m.id !== me.id} />
-          ))}
-        </Grid>
-        {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>Invite friends from the Us tab to fill this grid.</Text>}
-      </View>
-
-      <View style={styles.section}>
-        <SectionTitle title="Game of the day" action={<GameChip />} />
-        <GameCard key={gameState.game.id} />
-      </View>
-
-      <DailyQuestion />
-
-      <View style={styles.section}>
-        <SectionTitle title="Voice diary" />
-        {isSunday(today) && (
-          <View style={{ marginBottom: 12 }}>
-            <EpisodeCard sunday />
-          </View>
-        )}
-        <VoiceDiaryCard />
-      </View>
-
-      <Countdowns />
-
-      {yesterday.length > 0 && (
-        <View style={styles.section}>
-          <SectionTitle title="Yesterday" />
-          <Card style={{ padding: 10 }}>
-            <Collage photos={yesterday} />
-            <Text style={[type.small, { marginTop: 8, marginLeft: 4 }]}>
-              {yesterday.length} of {members.length} posted.{yesterday.length === members.length ? ' Full house!' : ''}
-            </Text>
-          </Card>
+        <View style={{ marginVertical: 8 }}>
+          <OrbitRing members={members} meId={me.id} />
         </View>
-      )}
-    </ScrollView>
+
+        <Button
+          label={busy ? 'Uploading…' : posted ? 'Change today’s photo' : 'Post today’s photo'}
+          variant={posted ? 'secondary' : 'primary'}
+          icon={<CameraIcon color={posted ? colors.ink : '#FFFFFF'} />}
+          onPress={onPost}
+          disabled={busy}
+        />
+        <Text style={[type.small, styles.center]}>
+          {posted
+            ? `Posted at ${me.postedAt}. The collage builds itself at midnight.`
+            : me.streak
+              ? `Post before midnight to keep your ${me.streak}-day streak.`
+              : 'Post before midnight to start your streak.'}
+        </Text>
+
+        <View style={styles.section} ref={spots.photo} collapsable={false}>
+          <SectionTitle title="Today’s photos" />
+          {!posted && members.length > 1 && <Text style={[type.body, { marginBottom: 12 }]}>Post yours to unblur everyone else’s.</Text>}
+          <Grid columns={2} gap={10} aspect={5 / 4}>
+            {members.map((m) => (
+              <PhotoTile key={m.id} member={m} isMe={m.id === me.id} locked={!posted && m.id !== me.id} />
+            ))}
+          </Grid>
+          {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>Invite friends from the Us tab to fill this grid.</Text>}
+        </View>
+
+        <View style={styles.section} ref={spots.game} collapsable={false}>
+          <SectionTitle title="Game of the day" action={<GameChip />} />
+          <GameCard key={gameState.game.id} />
+        </View>
+
+        <View ref={spots.question} collapsable={false}>
+          <DailyQuestion />
+        </View>
+
+        <View style={styles.section}>
+          <SectionTitle title="Voice diary" />
+          {isSunday(today) && (
+            <View style={{ marginBottom: 12 }}>
+              <EpisodeCard sunday />
+            </View>
+          )}
+          <VoiceDiaryCard />
+        </View>
+
+        {/* Less urgent things fold away so Today stays short. */}
+        <Pressable onPress={() => setMore((m) => !m)} style={styles.more} accessibilityRole="button" accessibilityState={{ expanded: more }}>
+          <Text style={type.bodyStrong}>{more ? 'Show less' : 'Yesterday’s collage and coming up'}</Text>
+          <View style={{ transform: [{ rotate: more ? '180deg' : '0deg' }] }}>
+            <ChevronDown />
+          </View>
+        </Pressable>
+
+        {more && (
+          <>
+            <Countdowns />
+            {yesterday.length > 0 ? (
+              <View style={styles.section}>
+                <SectionTitle title="Yesterday" />
+                <Card style={{ padding: 10 }}>
+                  <Collage photos={yesterday} />
+                  <Text style={[type.small, { marginTop: 8, marginLeft: 4 }]}>
+                    {yesterday.length} of {members.length} posted.{yesterday.length === members.length ? ' Full house!' : ''}
+                  </Text>
+                </Card>
+              </View>
+            ) : (
+              <Text style={[type.small, { marginTop: 12 }]}>No collage from yesterday.</Text>
+            )}
+          </>
+        )}
+      </ScrollView>
+      <Confetti burst={burst} />
+    </View>
   );
 }
 
@@ -136,8 +180,21 @@ function DailyQuestion() {
         {answer === null ? (
           <>
             <Text style={[type.small, { marginTop: 6 }]}>Answer to see what everyone said.</Text>
-            <TextInput value={draft} onChangeText={setDraft} maxLength={280} placeholder="Your answer" placeholderTextColor={colors.inkSoft} style={styles.input} />
-            <Button label="Send answer" small disabled={busy || !draft.trim()} onPress={() => answerQuestion(draft.trim())} style={{ alignSelf: 'flex-start' }} />
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              maxLength={280}
+              placeholder="Your answer"
+              placeholderTextColor={colors.inkSoft}
+              style={styles.input}
+            />
+            <Button
+              label="Send answer"
+              small
+              disabled={busy || !draft.trim()}
+              onPress={() => answerQuestion(draft.trim())}
+              style={{ alignSelf: 'flex-start' }}
+            />
           </>
         ) : (
           <View style={{ marginTop: 12, gap: 12 }}>
@@ -185,6 +242,18 @@ function Countdowns() {
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32 },
   center: { textAlign: 'center', marginTop: 10 },
+  more: {
+    marginTop: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: colors.card,
+  },
   section: { marginTop: 28 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
