@@ -1,7 +1,8 @@
 // Orbit design tokens: one place for colours, type and shapes.
 import { Appearance, Platform, ViewStyle } from 'react-native';
+import { readThemePref } from './lib/themePref';
 
-// Light and dark palettes. The app follows the phone's setting when it opens.
+// Light and dark palettes. Which one is used comes from Us → Appearance (Light, Dark or System), read at start.
 // Tints are the soft card backgrounds; in dark mode they become deep versions of the same hue.
 const light = {
   ink: '#1A1446', // text and the chunky outlines
@@ -59,7 +60,8 @@ const dark: typeof light = {
   shadow: '#000000',
 };
 
-export const isDark = Appearance.getColorScheme() === 'dark';
+export const themePref = readThemePref();
+export const isDark = themePref === 'dark' || (themePref === 'system' && Appearance.getColorScheme() === 'dark');
 export const colors = isDark ? dark : light;
 
 /** Readable text colour on any background (dark text on bright colours, light text on deep ones). */

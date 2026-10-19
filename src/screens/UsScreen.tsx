@@ -15,6 +15,7 @@ import { daysUntil, parseShortDate, shortDate } from '../lib/dates';
 import { useStore } from '../state/store';
 import { inviteLink } from '../lib/invite';
 import { HomeScreenTip } from '../components/InviteBits';
+import { AppearanceCard } from '../components/Appearance';
 import { Reminder, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, sticker, type } from '../theme';
 
@@ -130,6 +131,11 @@ export function UsScreen() {
       <View style={{ marginTop: 28 }}>
         <SectionTitle title="Group and safety" />
         <GroupSection key={group?.name} />
+      </View>
+
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Appearance" />
+        <AppearanceCard />
       </View>
 
       <View style={{ marginTop: 28 }}>
