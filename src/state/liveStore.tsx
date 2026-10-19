@@ -10,9 +10,10 @@ import { db } from '../lib/supabase';
 import { dayIST, dayNumber, timeLabel, todayIST, weekNumber } from '../lib/dates';
 import { gameOfTheDay, questionOfTheDay } from '../lib/daily';
 import { uploadPhoto, viewUrls } from '../lib/photos';
+import { uploadVoice } from '../lib/voice';
 import { scheduleWeek } from '../lib/notifications';
 import { authParams } from '../lib/authParams';
-import { GameState, GroupInfo, Member, Message, Plan, Reminder, Rsvp, Status, Store, Toast } from './types';
+import { GameState, GroupInfo, Member, Message, Plan, Reminder, Rsvp, Status, Store, Toast, VoiceNote } from './types';
 import { StoreContext } from './context';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -34,6 +35,8 @@ type GroupData = {
   gameState: GameState;
   postedToday: boolean;
   myPhotoPath: string | null;
+  voiceNotes: VoiceNote[];
+  myVoicePath: string | null;
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, streak: 0 };
@@ -61,11 +64,12 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
   const yesterdayDay = dayIST(-1);
   const game = gameOfTheDay(gid, today);
   const c = db();
-  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes] = await Promise.all([
+  const weekStart = dayIST(-6);
+  const [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes] = await Promise.all([
     c.from('group_members').select('user_id, color, joined_at, profiles(name)').eq('group_id', gid).order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
-    c.from('messages').select('id, user_id, kind, body, plan_id, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(100),
+    c.from('messages').select('id, user_id, kind, body, plan_id, voice_id, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(100),
     c
       .from('plans')
       .select('id, created_by, title, when_text, where_text, needed, fuse_ends_at, created_at, plan_rsvps(user_id, value)')
@@ -75,8 +79,9 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
     c.from('reminders').select('id, created_by, title, due_date, repeat, remind_at').eq('group_id', gid).gte('due_date', today).order('due_date'),
     c.from('daily_answers').select('user_id, body').eq('group_id', gid).eq('day', today),
     c.from('game_entries').select('user_id, game_id, cell, photo_path, value').eq('group_id', gid).eq('day', today).eq('game_id', game.id),
+    c.from('voice_notes').select('id, user_id, day, audio_path, duration_ms, created_at').eq('group_id', gid).gte('day', weekStart).order('day').order('created_at'),
   ]);
-  for (const r of [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes]) {
+  for (const r of [membersRes, scoresRes, postsRes, msgRes, plansRes, remRes, ansRes, gameRes, voiceRes]) {
     if (r.error) throw r.error;
   }
 
@@ -87,7 +92,19 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
     ...posts.map((p) => p.photo_path as string),
     ...mine.filter((e) => e.photo_path).map((e) => e.photo_path as string),
   ];
-  const urls = paths.length ? await viewUrls(paths) : {};
+  const voiceRows = (voiceRes.data ?? []) as any[];
+  const [urls, voiceUrls] = await Promise.all([
+    paths.length ? viewUrls(paths) : Promise.resolve({} as Record<string, string>),
+    voiceRows.length ? viewUrls(voiceRows.map((v) => v.audio_path as string), 'voice') : Promise.resolve({} as Record<string, string>),
+  ]);
+  const voiceNotes: VoiceNote[] = voiceRows.map((v) => ({
+    id: v.id,
+    memberId: v.user_id,
+    day: v.day,
+    durationMs: v.duration_ms,
+    url: voiceUrls[v.audio_path] ?? null,
+    time: timeLabel(v.created_at),
+  }));
 
   const scores = new Map<string, any>(((scoresRes.data ?? []) as any[]).map((s) => [s.user_id, s]));
   const todayPosts = new Map<string, any>(posts.filter((p) => p.day === today).map((p) => [p.user_id, p]));
@@ -112,11 +129,12 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
 
   const messages: Message[] = ((msgRes.data ?? []) as any[])
     .reverse()
-    .map((m) =>
-      m.kind === 'plan'
-        ? { id: String(m.id), type: 'plan' as const, planId: m.plan_id, memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at) }
-        : { id: String(m.id), type: 'text' as const, memberId: m.user_id ?? 'unknown', text: m.body, time: timeLabel(m.created_at) }
-    );
+    .map((m): Message => {
+      const base = { id: String(m.id), memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at) };
+      if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
+      if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
+      return { ...base, type: 'text', text: m.body ?? '' };
+    });
 
   const plans: Plan[] = ((plansRes.data ?? []) as any[]).map((p) => ({
     id: p.id,
@@ -170,6 +188,8 @@ async function loadGroupData(gid: string, uid: string, today: string): Promise<G
     gameState: { game, myCells, myValue, progress, results, captionPhoto },
     postedToday: todayPosts.has(uid),
     myPhotoPath: todayPosts.get(uid)?.photo_path ?? null,
+    voiceNotes,
+    myVoicePath: voiceRows.find((v) => v.user_id === uid && v.day === today)?.audio_path ?? null,
   };
 }
 
@@ -254,7 +274,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     setData(null);
     reload();
     const channel = db().channel(`group-${groupId}`);
-    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger'];
+    const tables = ['messages', 'daily_posts', 'plans', 'reminders', 'daily_answers', 'game_entries', 'group_members', 'points_ledger', 'voice_notes'];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, reloadSoon);
     }
@@ -417,6 +437,21 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db().from('daily_answers').insert({ group_id: gid, user_id: uid, day: today, body: text });
           if (error) throw error;
           show('+5  Answer in. Here’s what everyone said.', 'points');
+        }),
+
+      voiceSupported: true,
+      voiceNotes: data?.voiceNotes ?? [],
+      postVoice: (uri, durationMs) =>
+        act(async () => {
+          const first = !data?.myVoicePath;
+          const path = await uploadVoice(uri, gid, uid!, today);
+          const ms = Math.max(1000, Math.min(60_000, Math.round(durationMs)));
+          const { error } = await db()
+            .from('voice_notes')
+            .upsert({ group_id: gid, user_id: uid, day: today, audio_path: path, duration_ms: ms }, { onConflict: 'group_id,user_id,day' });
+          if (error) throw error;
+          if (data?.myVoicePath) await db().storage.from('voice').remove([data.myVoicePath]);
+          if (first) show('+5  Voice note posted!', 'points');
         }),
 
       messages: data?.messages ?? [],

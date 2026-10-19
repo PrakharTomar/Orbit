@@ -4,6 +4,7 @@ import { Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import { OrbitRing } from '../components/OrbitRing';
 import { Collage } from '../components/Collage';
 import { GameCard } from '../components/GameCard';
+import { EpisodeCard, isSunday, VoiceDiaryCard } from '../components/Voice';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { CameraIcon } from '../components/Icons';
 import { pickPhoto } from '../lib/pickPhoto';
@@ -17,7 +18,7 @@ function todayLabel() {
 }
 
 export function TodayScreen() {
-  const { members, me, postPhoto, busy, yesterday, gameState } = useStore();
+  const { members, me, postPhoto, busy, yesterday, gameState, today } = useStore();
   const posted = Boolean(me.photo);
 
   async function onPost() {
@@ -66,6 +67,17 @@ export function TodayScreen() {
       </View>
 
       <DailyQuestion />
+
+      <View style={styles.section}>
+        <SectionTitle title="Voice diary" />
+        {isSunday(today) && (
+          <View style={{ marginBottom: 12 }}>
+            <EpisodeCard sunday />
+          </View>
+        )}
+        <VoiceDiaryCard />
+      </View>
+
       <Countdowns />
 
       {yesterday.length > 0 && (

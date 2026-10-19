@@ -3,13 +3,14 @@ import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Avatar, Card, Chip } from '../components/ui';
 import { Collage } from '../components/Collage';
+import { VoiceBubble } from '../components/Voice';
 import { SendIcon } from '../components/Icons';
 import { useStore } from '../state/store';
 import { Message, planStatus, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, type } from '../theme';
 
 export function ChatScreen({ onOpenPlans }: { onOpenPlans: () => void }) {
-  const { messages, members, me, plans, sendMessage, yesterday, group, busy } = useStore();
+  const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes } = useStore();
   const [draft, setDraft] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
   const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
@@ -48,13 +49,17 @@ export function ChatScreen({ onOpenPlans }: { onOpenPlans: () => void }) {
     }
     const mine = msg.memberId === me.id;
     const sender = byId(msg.memberId);
-    const sameAsPrev = prev?.type === 'text' && prev.memberId === msg.memberId;
+    const sameAsPrev = (prev?.type === 'text' || prev?.type === 'voice') && prev.memberId === msg.memberId;
     return (
       <View key={msg.id} style={[styles.row, mine && { justifyContent: 'flex-end' }, sameAsPrev && { marginTop: -6 }]}>
         {!mine && (sameAsPrev ? <View style={{ width: 32 }} /> : <Avatar member={sender} size={32} />)}
         <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
           {!mine && !sameAsPrev && <Text style={styles.sender}>{sender.name}</Text>}
-          <Text style={[type.body, mine && { color: '#FFFFFF' }]}>{msg.text}</Text>
+          {msg.type === 'voice' ? (
+            <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
+          ) : (
+            <Text style={[type.body, mine && { color: '#FFFFFF' }]}>{msg.text}</Text>
+          )}
           <Text style={[styles.time, mine && { color: '#E4DEFF' }]}>{msg.time}</Text>
         </View>
       </View>

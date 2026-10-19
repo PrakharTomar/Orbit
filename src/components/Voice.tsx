@@ -1,0 +1,298 @@
+// Voice diary: record a note about your day (up to 60 s), hear everyone else's, and play the week as one episode.
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+import { requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { useStore } from '../state/store';
+import { UNKNOWN_MEMBER, VoiceNote } from '../state/types';
+import { enableRecording, formatDuration, MAX_VOICE_MS, onPlayingChange, play, stopPlayback, VOICE_RECORDING } from '../lib/voice';
+import { colors, fonts, outline, type } from '../theme';
+import { Avatar, Button, Card } from './ui';
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const weekday = (day: string) => WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()];
+export const isSunday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
+
+function usePlayingKey() {
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => onPlayingChange(setKey), []);
+  return key;
+}
+
+function PlayIcon({ playing }: { playing: boolean }) {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24">
+      {playing ? (
+        <>
+          <Rect x={6} y={5} width={4} height={14} rx={1} fill={colors.ink} />
+          <Rect x={14} y={5} width={4} height={14} rx={1} fill={colors.ink} />
+        </>
+      ) : (
+        <Path d="M8 5.5v13l11-6.5z" fill={colors.ink} stroke={colors.ink} strokeWidth={1.5} strokeLinejoin="round" />
+      )}
+    </Svg>
+  );
+}
+
+/** A round play/stop button for one note. */
+export function PlayButton({ playKey, url, label }: { playKey: string; url: string | null; label: string }) {
+  const playing = usePlayingKey() === playKey;
+  return (
+    <Pressable
+      disabled={!url}
+      onPress={() => (playing ? stopPlayback() : url && play(playKey, url))}
+      style={[styles.playBtn, playing && { backgroundColor: colors.sun }, !url && { opacity: 0.4 }]}
+      accessibilityRole="button"
+      accessibilityLabel={playing ? `Stop ${label}` : `Play ${label}`}
+    >
+      <PlayIcon playing={playing} />
+    </Pressable>
+  );
+}
+
+function NoteRow({ note }: { note: VoiceNote }) {
+  const { members, me } = useStore();
+  const m = members.find((x) => x.id === note.memberId) ?? UNKNOWN_MEMBER;
+  const name = m.id === me.id ? 'You' : m.name;
+  return (
+    <View style={styles.noteRow}>
+      <Avatar member={m} size={34} />
+      <View style={{ flex: 1 }}>
+        <Text style={type.bodyStrong}>{name}</Text>
+        <Text style={type.small}>
+          {formatDuration(note.durationMs)}, {note.time}
+        </Text>
+      </View>
+      <PlayButton playKey={note.id} url={note.url} label={`${name}'s voice note`} />
+    </View>
+  );
+}
+
+/** Today's voice diary: record yours, then hear the group's. */
+export function VoiceDiaryCard() {
+  const { voiceSupported, voiceNotes, today, me } = useStore();
+  const todays = voiceNotes.filter((n) => n.day === today);
+  const mine = todays.find((n) => n.memberId === me.id);
+  const others = todays.filter((n) => n.memberId !== me.id);
+  const [rerecord, setRerecord] = useState(false);
+
+  return (
+    <Card tint="#DDF3FF">
+      <Text style={type.heading}>How was your day?</Text>
+      {!voiceSupported ? (
+        <Text style={[type.body, { marginTop: 6 }]}>Voice notes work in the Orbit app on your phone. Record up to a minute about your day, and on Sunday the week plays back as one episode.</Text>
+      ) : mine && !rerecord ? (
+        <View style={{ marginTop: 10, gap: 10 }}>
+          <NoteRow note={mine} />
+          <Pressable onPress={() => setRerecord(true)} accessibilityRole="button">
+            <Text style={styles.link}>Record it again</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Recorder onDone={() => setRerecord(false)} onCancel={mine ? () => setRerecord(false) : undefined} />
+      )}
+      {others.length > 0 && (
+        <View style={{ marginTop: 14, gap: 10 }}>
+          <Text style={type.small}>{others.length === 1 ? '1 friend recorded today' : `${others.length} friends recorded today`}</Text>
+          {others.map((n) => (
+            <NoteRow key={n.id} note={n} />
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+function Recorder({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) {
+  const { postVoice, busy } = useStore();
+  const recorder = useAudioRecorder(VOICE_RECORDING);
+  const state = useAudioRecorderState(recorder);
+  const [review, setReview] = useState<{ uri: string; ms: number } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const stopping = useRef(false);
+
+  async function start() {
+    setProblem(null);
+    const perm = await requestRecordingPermissionsAsync();
+    if (!perm.granted) {
+      setProblem('Orbit needs microphone access to record. Allow it in your phone’s settings for Orbit, then try again.');
+      return;
+    }
+    stopPlayback();
+    await enableRecording();
+    await recorder.prepareToRecordAsync();
+    recorder.record();
+  }
+
+  async function stop() {
+    if (stopping.current) return;
+    stopping.current = true;
+    const ms = state.durationMillis;
+    await recorder.stop();
+    stopping.current = false;
+    if (!recorder.uri || ms < 1000) {
+      setProblem('That was too short. Hold on for at least a second.');
+      return;
+    }
+    setReview({ uri: recorder.uri, ms });
+  }
+
+  // Stop automatically at one minute.
+  useEffect(() => {
+    if (state.isRecording && state.durationMillis >= MAX_VOICE_MS) stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.isRecording, state.durationMillis]);
+
+  if (review) {
+    return (
+      <View style={{ marginTop: 10, gap: 12 }}>
+        <View style={styles.noteRow}>
+          <PlayButton playKey="preview" url={review.uri} label="your recording" />
+          <Text style={[type.body, { flex: 1 }]}>Your note, {formatDuration(review.ms)}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button
+            label={busy ? 'Sending…' : 'Send to group'}
+            small
+            disabled={busy}
+            onPress={async () => {
+              stopPlayback();
+              await postVoice(review.uri, review.ms);
+              setReview(null);
+              onDone();
+            }}
+          />
+          <Button label="Record again" small variant="secondary" onPress={() => setReview(null)} />
+        </View>
+      </View>
+    );
+  }
+
+  const recording = state.isRecording;
+  const left = Math.max(0, MAX_VOICE_MS - state.durationMillis);
+  return (
+    <View style={{ marginTop: 10, gap: 10 }}>
+      <Text style={type.body}>{recording ? 'Recording… tap to stop.' : 'Tap the button and talk for up to a minute.'}</Text>
+      <View style={styles.recordRow}>
+        <Pressable
+          onPress={recording ? stop : start}
+          style={[styles.recordBtn, recording && { backgroundColor: colors.pink }]}
+          accessibilityRole="button"
+          accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+        >
+          {recording ? <View style={styles.stopSquare} /> : <View style={styles.recordDot} />}
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.timer}>{formatDuration(state.durationMillis)}</Text>
+          {recording && <Text style={type.small}>{Math.ceil(left / 1000)} seconds left</Text>}
+        </View>
+        {onCancel && !recording && <Button label="Cancel" small variant="secondary" onPress={onCancel} />}
+      </View>
+      {problem && <Text style={[type.small, { color: '#B42318' }]}>{problem}</Text>}
+    </View>
+  );
+}
+
+/** The week's voice notes played back to back, oldest first. */
+export function EpisodeCard({ sunday }: { sunday?: boolean }) {
+  const { voiceNotes, members, me } = useStore();
+  const playable = voiceNotes.filter((n) => n.url);
+  const playingKey = usePlayingKey();
+  const [index, setIndex] = useState<number | null>(null);
+  const totalMs = playable.reduce((s, n) => s + n.durationMs, 0);
+  const speakers = new Set(playable.map((n) => n.memberId)).size;
+
+  useEffect(() => {
+    // If something else started playing, the episode is no longer running.
+    if (index !== null && playingKey !== `ep-${playable[index]?.id}`) setIndex(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playingKey]);
+
+  function playFrom(i: number) {
+    const n = playable[i];
+    if (!n?.url) {
+      setIndex(null);
+      return;
+    }
+    setIndex(i);
+    play(`ep-${n.id}`, n.url, () => playFrom(i + 1));
+  }
+
+  const now = index !== null ? playable[index] : null;
+  const nowMember = now ? members.find((m) => m.id === now.memberId) ?? UNKNOWN_MEMBER : null;
+
+  return (
+    <Card tint="#E4DEFF" style={{ gap: 8 }}>
+      <Text style={type.heading}>{sunday ? 'The Sunday episode is ready' : 'This week’s episode'}</Text>
+      {playable.length === 0 ? (
+        <Text style={type.body}>No voice notes this week yet. Record one on the Today tab and it becomes part of Sunday’s episode.</Text>
+      ) : (
+        <>
+          <Text style={type.body}>
+            {playable.length} note{playable.length === 1 ? '' : 's'} from {speakers} {speakers === 1 ? 'person' : 'people'}, {formatDuration(totalMs)} in all.
+          </Text>
+          {now && nowMember && (
+            <View style={styles.noteRow}>
+              <Avatar member={nowMember} size={34} />
+              <Text style={[type.bodyStrong, { flex: 1 }]}>
+                {nowMember.id === me.id ? 'You' : nowMember.name}, {weekday(now.day)} ({index! + 1} of {playable.length})
+              </Text>
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {now ? (
+              <Button label="Stop" small variant="secondary" onPress={stopPlayback} />
+            ) : (
+              <Button label="Play episode" small onPress={() => playFrom(0)} />
+            )}
+            {now && index! + 1 < playable.length && <Button label="Skip" small variant="secondary" onPress={() => playFrom(index! + 1)} />}
+          </View>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** Voice note card inside the chat. */
+export function VoiceBubble({ note, mine }: { note: VoiceNote | undefined; mine: boolean }) {
+  if (!note) return <Text style={type.small}>Voice note</Text>;
+  return (
+    <View style={styles.bubbleRow}>
+      <PlayButton playKey={`chat-${note.id}`} url={note.url} label="voice note" />
+      <View>
+        <Text style={[type.bodyStrong, mine && { color: '#FFFFFF' }]}>Voice diary, {weekday(note.day)}</Text>
+        <Text style={[type.small, mine && { color: '#E4DEFF' }]}>{formatDuration(note.durationMs)}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  playBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  recordBtn: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: outline,
+    borderColor: colors.ink,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordDot: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.pink, borderWidth: 2, borderColor: colors.ink },
+  stopSquare: { width: 22, height: 22, borderRadius: 4, backgroundColor: colors.card, borderWidth: 2, borderColor: colors.ink },
+  timer: { fontFamily: fonts.display, fontSize: 28, color: colors.ink },
+  link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
+  bubbleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+});

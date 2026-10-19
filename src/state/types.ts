@@ -15,7 +15,17 @@ export type Member = {
 
 export type Message =
   | { id: string; type: 'text'; memberId: string; text: string; time: string }
-  | { id: string; type: 'plan'; time: string; planId: string; memberId: string };
+  | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
+  | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string };
+
+export type VoiceNote = {
+  id: string;
+  memberId: string;
+  day: string; // YYYY-MM-DD
+  durationMs: number;
+  url: string | null; // temporary link to play it
+  time: string;
+};
 
 export type Rsvp = 'in' | 'maybe' | 'out';
 
@@ -99,6 +109,10 @@ export type Store = {
 
   messages: Message[];
   sendMessage: (text: string) => Promise<void>;
+
+  voiceSupported: boolean; // false in the web preview
+  voiceNotes: VoiceNote[]; // the last 7 days, oldest first
+  postVoice: (uri: string, durationMs: number) => Promise<void>;
 
   plans: Plan[];
   rsvp: (planId: string, value: Rsvp) => Promise<void>;

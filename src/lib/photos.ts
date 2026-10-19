@@ -25,22 +25,22 @@ export async function uploadPhoto(uri: string, groupId: string, userId: string, 
 
 const urlCache = new Map<string, { url: string; expires: number }>();
 
-/** Turns private storage paths into temporary viewing links (valid for an hour), with caching. */
-export async function viewUrls(paths: string[]): Promise<Record<string, string>> {
+/** Turns private storage paths into temporary links (valid for an hour), with caching. */
+export async function viewUrls(paths: string[], bucket: 'photos' | 'voice' = 'photos'): Promise<Record<string, string>> {
   const now = Date.now();
   const out: Record<string, string> = {};
   const missing: string[] = [];
   for (const p of paths) {
-    const hit = urlCache.get(p);
+    const hit = urlCache.get(`${bucket}:${p}`);
     if (hit && hit.expires > now + 60_000) out[p] = hit.url;
     else missing.push(p);
   }
   if (missing.length) {
-    const { data, error } = await db().storage.from('photos').createSignedUrls(missing, 3600);
-    if (error) throw new Error(`Could not load photos: ${error.message}`);
+    const { data, error } = await db().storage.from(bucket).createSignedUrls(missing, 3600);
+    if (error) throw new Error(`Could not load ${bucket === 'voice' ? 'voice notes' : 'photos'}: ${error.message}`);
     for (const item of data ?? []) {
       if (item.signedUrl && item.path) {
-        urlCache.set(item.path, { url: item.signedUrl, expires: now + 3600_000 });
+        urlCache.set(`${bucket}:${item.path}`, { url: item.signedUrl, expires: now + 3600_000 });
         out[item.path] = item.signedUrl;
       }
     }

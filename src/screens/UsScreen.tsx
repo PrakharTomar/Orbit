@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
+import { EpisodeCard } from '../components/Voice';
 import { BellIcon, FlameIcon, PlusIcon } from '../components/Icons';
 import { daysUntil, parseShortDate, shortDate } from '../lib/dates';
 import { useStore } from '../state/store';
@@ -53,6 +54,11 @@ export function UsScreen() {
       </View>
 
       {group && <Invite name={group.name} code={group.inviteCode} count={members.length} />}
+
+      <View style={{ marginTop: 28 }}>
+        <SectionTitle title="Episode" />
+        <EpisodeCard />
+      </View>
 
       <View style={{ marginTop: 28 }}>
         <SectionTitle title="Group reminders" />

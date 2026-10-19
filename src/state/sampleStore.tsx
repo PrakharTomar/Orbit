@@ -121,6 +121,9 @@ export function SampleStoreProvider({ children }: { children: React.ReactNode })
         setAnswer(text);
         celebrate(5, 'Answer in. Here’s what everyone said.');
       },
+      voiceSupported: false,
+      voiceNotes: [],
+      postVoice: async () => {},
       messages,
       sendMessage: async (text) => {
         setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow() }]);
