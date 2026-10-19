@@ -114,6 +114,19 @@ async function loadGroups(uid: string): Promise<GroupInfo[]> {
     }));
 }
 
+// The last 100 chat messages, with the message or photo each reply quotes.
+// A message that replies to another message points at the same table, so the link is named by its
+// column (messages!reply_to). If the quoted parts ever fail to load, the chat still loads without them,
+// so one broken piece can't stop the whole group from opening.
+const MESSAGE_COLUMNS = 'id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post';
+async function loadMessages(gid: string) {
+  const query = (columns: string) => db().from('messages').select(columns).eq('group_id', gid).order('created_at', { ascending: false }).limit(100);
+  const full = await query(`${MESSAGE_COLUMNS}, rt:messages!reply_to(user_id, body), rp:daily_posts!reply_post(user_id, photo_path)`);
+  if (!full.error) return full;
+  reportError(full.error, 'load-messages');
+  return query(MESSAGE_COLUMNS);
+}
+
 async function loadGroupData(gid: string, uid: string, today: string, startDay?: string): Promise<GroupData> {
   const yesterdayDay = dayIST(-1);
   const week = weeklyGame(today);
@@ -161,14 +174,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .order('joined_at'),
     c.rpc('group_scores', { gid }),
     c.from('daily_posts').select('id, user_id, day, photo_path, created_at').eq('group_id', gid).in('day', [today, yesterdayDay]),
-    c
-      .from('messages')
-      .select(
-        'id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post, rt:messages!messages_reply_to_fkey(user_id, body), rp:daily_posts!messages_reply_post_fkey(user_id, photo_path)'
-      )
-      .eq('group_id', gid)
-      .order('created_at', { ascending: false })
-      .limit(100),
+    loadMessages(gid),
     c
       .from('plans')
       .select(
