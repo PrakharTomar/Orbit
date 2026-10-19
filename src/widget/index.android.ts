@@ -67,3 +67,10 @@ export async function pinWidget(): Promise<boolean> {
   if (ok) [1500, 4000, 9000].forEach((ms) => setTimeout(refreshWidget, ms));
   return ok;
 }
+
+// Only in the emulator test build (never in the real app): ask to add the widget as soon as Orbit opens.
+if (process.env.EXPO_PUBLIC_WIDGET_DEMO === '1') {
+  setTimeout(() => {
+    if (AppState.currentState === 'active') pinWidget();
+  }, 6000);
+}

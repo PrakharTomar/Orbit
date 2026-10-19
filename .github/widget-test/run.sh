@@ -4,6 +4,7 @@ set -x
 OUT=widget-test-out
 mkdir -p $OUT
 adb install -r app.apk
+sleep 10
 adb logcat -c
 python3 .github/widget-test/add_widget.py $OUT; echo "test exit $?" > $OUT/result.txt
 adb shell appwidget 2>/dev/null | head -5
