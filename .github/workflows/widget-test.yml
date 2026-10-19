@@ -13,12 +13,23 @@ on:
         required: false
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      apk_run: ${{ steps.pick.outputs.apk_run }}
+    steps:
+      - uses: actions/checkout@v5
+      # Reuse an emulator app built earlier when apk-run.txt names that run (saves ~15 minutes).
+      - id: pick
+        run: echo "apk_run=${{ inputs.apk_run }}$(cat .github/widget-test/apk-run.txt 2>/dev/null | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
   build:
-    if: ${{ !inputs.apk_run }}
+    needs: pick
+    if: ${{ !needs.pick.outputs.apk_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -49,8 +60,8 @@ jobs:
           retention-days: 7
 
   emulator:
-    needs: build
-    if: ${{ always() && (needs.build.result == 'success' || inputs.apk_run) }}
+    needs: [pick, build]
+    if: ${{ always() && (needs.build.result == 'success' || needs.pick.outputs.apk_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -58,7 +69,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: emulator-apk
-          run-id: ${{ inputs.apk_run || github.run_id }}
+          run-id: ${{ needs.pick.outputs.apk_run || github.run_id }}
           github-token: ${{ github.token }}
       - run: mv app-release.apk app.apk
       - name: Allow the emulator to use hardware acceleration
@@ -81,3 +92,13 @@ jobs:
         with:
           name: widget-test-results
           path: widget-test-out
+      # Also saved to the widget-test-results branch, where they can be read without downloading artifacts.
+      - name: Save results to a branch
+        if: always()
+        run: |
+          cd widget-test-out
+          git init -q -b widget-test-results
+          git config user.name "widget-test"; git config user.email "widget-test@users.noreply.github.com"
+          echo "run ${{ github.run_id }}" > RUN.txt
+          git add -A && git commit -q -m "Widget test results ${{ github.run_id }}"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" widget-test-results
