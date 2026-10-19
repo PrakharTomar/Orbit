@@ -57,8 +57,30 @@ jobs:
 
       - name: Build the APK
         working-directory: android
+        env:
+          # Orbit's own signing key, saved as two repository secrets. Without them the build falls back
+          # to the shared debug key, which works but lets anyone make an "update" that installs over Orbit.
+          KEYSTORE_B64: ${{ secrets.ORBIT_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ORBIT_KEYSTORE_PASSWORD }}
         # Only phone processors (ARM) are included, which roughly halves the download size.
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        run: |
+          SIGNING=""
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/orbit-release.keystore"
+            SIGNING="-Pandroid.injected.signing.store.file=$RUNNER_TEMP/orbit-release.keystore \
+              -Pandroid.injected.signing.store.password=$KEYSTORE_PASSWORD \
+              -Pandroid.injected.signing.key.alias=orbit \
+              -Pandroid.injected.signing.key.password=$KEYSTORE_PASSWORD"
+            echo "Signing with Orbit's own key."
+          else
+            echo "::warning::ORBIT_KEYSTORE secrets are not set, so this APK uses the shared debug key."
+          fi
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a $SIGNING
+
+      - name: Show which key signed the APK
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep -E "DN|SHA-256"
 
       - name: Publish the APK as a release
         env:

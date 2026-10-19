@@ -1,0 +1,36 @@
+# Every Sunday morning, saves a copy of Orbit's database (all groups, chats, plans, points; not the
+# photos themselves) as an encrypted file under this workflow's run, kept for 30 days.
+# To open one: download it from the run's "Artifacts", then run
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in orbit-backup-DATE.json.enc -out backup.json -pass pass:YOUR_BACKUP_SECRET
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: '30 4 * * 0' # Sundays, 10:00 in India
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download and encrypt
+        env:
+          SECRET: ${{ secrets.ORBIT_BACKUP_SECRET }}
+        run: |
+          if [ -z "$SECRET" ]; then
+            echo "::error::Add the ORBIT_BACKUP_SECRET repository secret first."; exit 1
+          fi
+          curl -fsS --retry 3 -X POST "https://fgnkucmkghyedenorczs.supabase.co/functions/v1/backup" \
+            -H "x-backup-secret: $SECRET" -o backup.json
+          python3 -c "import json; d = json.load(open('backup.json')); print('Rows saved:', sum(len(v) for v in d['tables'].values()), 'across', len(d['tables']), 'tables')"
+          FILE="orbit-backup-$(date -u +%F).json.enc"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in backup.json -out "$FILE" -pass env:SECRET
+          rm backup.json
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 30

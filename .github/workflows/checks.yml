@@ -1,0 +1,24 @@
+# Runs on every push and pull request: type-checks the app and runs the database tests
+# (every migration, in a small in-process Postgres). A red cross on GitHub means something broke.
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Database tests
+        run: npm run test:db
