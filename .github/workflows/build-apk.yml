@@ -49,6 +49,9 @@ jobs:
       - name: Check the code
         run: npx tsc --noEmit
 
+      - name: Check the app's requests match the live database
+        run: node scripts/api-check.mjs
+
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
         env:

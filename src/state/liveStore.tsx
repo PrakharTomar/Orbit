@@ -118,13 +118,24 @@ async function loadGroups(uid: string): Promise<GroupInfo[]> {
 // A message that replies to another message points at the same table, so the link is named by its
 // column (messages!reply_to). If the quoted parts ever fail to load, the chat still loads without them,
 // so one broken piece can't stop the whole group from opening.
-const MESSAGE_COLUMNS = 'id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post';
+// (Both selects are written out in full so scripts/api-check.mjs can find and test them.)
 async function loadMessages(gid: string) {
-  const query = (columns: string) => db().from('messages').select(columns).eq('group_id', gid).order('created_at', { ascending: false }).limit(100);
-  const full = await query(`${MESSAGE_COLUMNS}, rt:messages!reply_to(user_id, body), rp:daily_posts!reply_post(user_id, photo_path)`);
+  const full = await db()
+    .from('messages')
+    .select(
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post, rt:messages!reply_to(user_id, body), rp:daily_posts!reply_post(user_id, photo_path)'
+    )
+    .eq('group_id', gid)
+    .order('created_at', { ascending: false })
+    .limit(100);
   if (!full.error) return full;
   reportError(full.error, 'load-messages');
-  return query(MESSAGE_COLUMNS);
+  return db()
+    .from('messages')
+    .select('id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post')
+    .eq('group_id', gid)
+    .order('created_at', { ascending: false })
+    .limit(100);
 }
 
 async function loadGroupData(gid: string, uid: string, today: string, startDay?: string): Promise<GroupData> {

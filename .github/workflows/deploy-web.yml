@@ -32,6 +32,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check the app's requests match the live database
+        run: node scripts/api-check.mjs
       - name: Build the web app
         run: |
           npx expo export --platform web --output-dir dist

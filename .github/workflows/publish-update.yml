@@ -50,6 +50,12 @@ jobs:
         if: steps.native.outputs.changed == 'false'
         run: npx tsc --noEmit
 
+      # Every database request in the app is tried against the live database. If the app asks for a
+      # table, column or function that isn't there (a migration not applied yet), nothing is published.
+      - name: Check the app's requests match the live database
+        if: steps.native.outputs.changed == 'false'
+        run: node scripts/api-check.mjs
+
       - name: Publish the update
         if: steps.native.outputs.changed == 'false'
         env:
