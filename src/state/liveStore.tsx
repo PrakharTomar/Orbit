@@ -127,15 +127,17 @@ async function loadGroups(uid: string): Promise<GroupInfo[]> {
 }
 
 // The last 100 chat messages, with the message or photo each reply quotes.
-// A message that replies to another message points at the same table, so the link is named by its
-// column (messages!reply_to). If the quoted parts ever fail to load, the chat still loads without them,
+// A reply points at another row of the same table, so "messages!reply_to" is ambiguous: it can mean
+// the message quoted OR the replies to this message (it came back as the latter, which made every
+// quote read "Former member: Deleted message"). Naming the column itself (rt:reply_to) always means
+// "the message this one replies to". If the quoted parts ever fail to load, the chat still loads without them,
 // so one broken piece can't stop the whole group from opening.
 // (Both selects are written out in full so scripts/api-check.mjs can find and test them.)
 async function loadMessages(gid: string) {
   const full = await db()
     .from('messages')
     .select(
-      'id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post, rt:messages!reply_to(user_id, body), rp:daily_posts!reply_post(user_id, photo_path)'
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
     )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
@@ -427,20 +429,33 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
 
   const yesterday = posts.filter((p) => p.day === yesterdayDay && urls[p.photo_path]).map((p) => ({ uri: urls[p.photo_path] }));
 
-  const messages: Message[] = ((msgRes.data ?? []) as any[]).reverse().map((m): Message => {
+  const rows = ((msgRes.data ?? []) as any[]).reverse();
+  const byId = new Map(rows.map((r) => [String(r.id), r]));
+  // The quoted message: from the link if it came back as a single row, otherwise from the loaded chat.
+  const quoted = (m: any) => (m.rt && !Array.isArray(m.rt) ? m.rt : byId.get(String(m.reply_to)));
+  const messages: Message[] = rows.map((m): Message => {
     const base = { id: String(m.id), memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at), day: todayIST(Date.parse(m.created_at)) };
     if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
     if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
     if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
     let replyTo: ReplyRef | undefined;
-    if (m.reply_to)
-      replyTo = { kind: 'message', id: String(m.reply_to), memberId: m.rt?.user_id ?? 'unknown', text: m.rt?.body ?? tr('Deleted message') };
-    else if (m.reply_post)
+    if (m.reply_to) {
+      const q = quoted(m);
+      replyTo = {
+        kind: 'message',
+        id: String(m.reply_to),
+        memberId: q?.user_id ?? 'unknown',
+        text: q ? (q.body ?? (q.kind === 'voice' ? tr('Voice note') : tr('Earlier message'))) : tr('Earlier message'),
+      };
+    } else if (m.reply_post)
       replyTo = {
         kind: 'post',
         id: m.reply_post,
-        memberId: m.rp?.user_id ?? 'unknown',
-        photo: m.rp && urls[m.rp.photo_path] ? { uri: urls[m.rp.photo_path] } : null,
+        memberId: (Array.isArray(m.rp) ? m.rp[0] : m.rp)?.user_id ?? 'unknown',
+        photo: (() => {
+          const rp = Array.isArray(m.rp) ? m.rp[0] : m.rp;
+          return rp && urls[rp.photo_path] ? { uri: urls[rp.photo_path] } : null;
+        })(),
       };
     return { ...base, type: 'text', text: m.body ?? '', replyTo };
   });
