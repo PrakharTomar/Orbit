@@ -269,3 +269,19 @@ export async function scheduleWeek(opts: {
     });
   }
 }
+
+/** You're looking at this group's chat: clear its chat notification from the phone's tray. */
+export async function clearChatNotification(groupId: string) {
+  if (Platform.OS === 'web') return;
+  try {
+    const shown = await Notifications.getPresentedNotificationsAsync();
+    for (const n of shown) {
+      const d = n.request.content.data as TapData | undefined;
+      if (n.request.identifier === `chat-${groupId}` || (d?.kind === 'chat' && d.groupId === groupId)) {
+        await Notifications.dismissNotificationAsync(n.request.identifier);
+      }
+    }
+  } catch {
+    // Clearing the tray is a nicety; never let it get in the way.
+  }
+}

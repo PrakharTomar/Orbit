@@ -39,8 +39,13 @@ const C = '00000000-0000-0000-0000-00000000000c';
 let passed = 0;
 let failed = 0;
 function check(name, cond, extra = '') {
-  if (cond) { passed++; console.log('  ok  ', name); }
-  else { failed++; console.log('  FAIL', name, extra); }
+  if (cond) {
+    passed++;
+    console.log('  ok  ', name);
+  } else {
+    failed++;
+    console.log('  FAIL', name, extra);
+  }
 }
 
 async function as(uid, sql, params = []) {
@@ -54,11 +59,19 @@ async function as(uid, sql, params = []) {
   }
 }
 async function fails(uid, sql, params = []) {
-  try { await as(uid, sql, params); return false; } catch { return true; }
+  try {
+    await as(uid, sql, params);
+    return false;
+  } catch {
+    return true;
+  }
 }
 const admin = (sql, params = []) => db.query(sql, params);
-await admin(`insert into auth.users (id, email, raw_user_meta_data) values
-  ($1, 'aman@example.com', '{"full_name":"Aman"}'), ($2, 'riya@example.com', '{"full_name":"Riya"}'), ($3, 'x@example.com', '{}')`, [A, B, C]);
+await admin(
+  `insert into auth.users (id, email, raw_user_meta_data) values
+  ($1, 'aman@example.com', '{"full_name":"Aman"}'), ($2, 'riya@example.com', '{"full_name":"Riya"}'), ($3, 'x@example.com', '{}')`,
+  [A, B, C]
+);
 const g = (await as(A, `select * from public.create_group('Push Gang')`)).rows[0];
 await as(B, `select * from public.join_group($1)`, [g.invite_code]);
 await as(A, `select public.register_push_token('ExponentPushToken[aaa]')`);
@@ -82,11 +95,47 @@ calls = (await admin(`select * from net.calls order by id`)).rows;
 check('a token that moved to an outsider gets no group pushes', calls.length === 1);
 await as(B, `select public.register_push_token('ExponentPushToken[bbb]')`);
 await as(B, `select public.unregister_push_token('ExponentPushToken[aaa]')`);
-check('cannot remove someone else’s token', (await admin(`select count(*)::int n from public.push_tokens where token = 'ExponentPushToken[aaa]'`)).rows[0].n === 1);
+check(
+  'cannot remove someone else’s token',
+  (await admin(`select count(*)::int n from public.push_tokens where token = 'ExponentPushToken[aaa]'`)).rows[0].n === 1
+);
 await as(B, `insert into public.messages (group_id, user_id, body) values ($1, $2, $3)`, [g.id, B, 'x'.repeat(300)]);
 calls = (await admin(`select * from net.calls order by id`)).rows;
 check('long messages are cut to 140 characters', calls.at(-1).body[0].body.length === 140 && calls.at(-1).body[0].to === 'ExponentPushToken[aaa]');
+// One notification per group: every chat push carries the group's tag, and unseen messages stack up in it.
+const tag = `chat-${g.id}`;
+check('chat pushes carry the group tag (one notification per group)', calls.at(-1).body[0].tag === tag && calls.at(-1).body[0].collapseId === tag);
+await as(B, `select public.mark_chat_seen($1)`, [g.id]);
+const toB = async (text) => {
+  await as(A, `insert into public.messages (group_id, user_id, body) values ($1, $2, $3)`, [g.id, A, text]);
+  return (await admin(`select * from net.calls order by id`)).rows.at(-1).body.find((m) => m.to === 'ExponentPushToken[bbb]');
+};
+let n = await toB('first');
+check('one unseen message: sender in the title, message as the body', n.title === 'Aman · Push Gang' && n.body === 'first', JSON.stringify(n));
+n = await toB('second');
+check('two unseen: group and count in the title', n.title === 'Push Gang · 2 new messages', n.title);
+check('…newest first, with names', n.body === 'Aman: second\nAman: first', JSON.stringify(n.body));
+for (const t of ['3', '4', '5']) n = await toB(t);
+check(
+  'more than four: last four plus "+N more"',
+  n.title === 'Push Gang · 5 new messages' && n.body === 'Aman: 5\nAman: 4\nAman: 3\nAman: second\n+1 more',
+  JSON.stringify(n.body)
+);
+await as(B, `select public.mark_chat_seen($1)`, [g.id]);
+n = await toB('fresh');
+check('opening the chat starts the count again', n.title === 'Aman · Push Gang' && n.body === 'fresh', JSON.stringify(n));
+await as(B, `insert into public.messages (group_id, user_id, body) values ($1, $2, 'on my way')`, [g.id, B]);
+n = await toB('cool');
+check('writing in the chat counts as seen too', n.body === 'cool', JSON.stringify(n));
+check(
+  'cannot mark chat seen for a group you are not in',
+  (await as(C, `select public.mark_chat_seen($1)`, [g.id])) &&
+    (await admin(`select count(*)::int n from public.group_members where user_id = $1`, [C])).rows[0].n === 0
+);
 await admin(`drop function net.http_post(text, jsonb, jsonb)`);
-check('message still saves if the push fails', !(await fails(A, `insert into public.messages (group_id, user_id, body) values ($1, $2, 'still here')`, [g.id, A])));
+check(
+  'message still saves if the push fails',
+  !(await fails(A, `insert into public.messages (group_id, user_id, body) values ($1, $2, 'still here')`, [g.id, A]))
+);
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1,6 +1,7 @@
 // Chat: the group conversation. Yesterday's collage and new plans appear as cards so everything stays in one place.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -47,6 +48,15 @@ export function chatDayLabel(day: string, now = Date.now()): string {
 export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
     useStore();
+  const { markChatSeen } = useStore();
+  // While you're on this screen the group's notification is cleared and its unread count reset,
+  // including for messages that arrive while you're reading.
+  useEffect(() => {
+    markChatSeen();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && markChatSeen());
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [group?.id, messages.length]);
   const [reporting, setReporting] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [picked, setPicked] = useState<Message | null>(null); // long-pressed message: react or reply

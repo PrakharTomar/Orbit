@@ -11,7 +11,7 @@ import { dayIST, dayNumber, timeLabel, todayIST, weekNumber } from '../lib/dates
 import { GameId, gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily';
 import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
-import { pushToken, scheduleWeek } from '../lib/notifications';
+import { clearChatNotification, pushToken, scheduleWeek } from '../lib/notifications';
 import { DEFAULT_PREFS, loadPrefs, NotifyPrefs, savePrefs, serverPrefs } from '../lib/notifyPrefs';
 import { authParams } from '../lib/authParams';
 import { reportError } from '../lib/errors';
@@ -1079,6 +1079,16 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db().rpc('make_admin', { gid, who: memberId });
           if (error) throw error;
         }),
+      markChatSeen: () => {
+        if (!gid) return;
+        clearChatNotification(gid);
+        db()
+          .rpc('mark_chat_seen', { gid })
+          .then(
+            () => {},
+            () => {}
+          );
+      },
       deleteMessage: async (messageId) => {
         setData((d) => (d ? { ...d, messages: d.messages.filter((m) => m.id !== messageId) } : d));
         const { error } = await db().from('messages').delete().eq('id', Number(messageId));

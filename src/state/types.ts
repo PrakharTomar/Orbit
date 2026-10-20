@@ -349,6 +349,8 @@ export type Store = {
   removeMember: (memberId: string) => Promise<void>;
   makeAdmin: (memberId: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
+  /** You're looking at the chat: resets the unread count in the group's notification and clears it. */
+  markChatSeen: () => void;
   blocked: string[]; // people you've blocked: their messages and photos are hidden
   block: (memberId: string, on: boolean) => Promise<void>;
   report: (kind: Report['kind'], targetId: string, reason: string) => Promise<void>;
