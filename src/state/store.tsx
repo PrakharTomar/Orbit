@@ -8,6 +8,8 @@ import { SampleStoreProvider } from './sampleStore';
 export { useStore } from './context';
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  if (isLive && (Platform.OS !== 'web' || webLive)) return <LiveStoreProvider>{children}</LiveStoreProvider>;
+  // EXPO_PUBLIC_SAMPLE_APP is only set for the emulator test build, which uses the demo group.
+  const sampleApp = process.env.EXPO_PUBLIC_SAMPLE_APP === '1';
+  if (isLive && !sampleApp && (Platform.OS !== 'web' || webLive)) return <LiveStoreProvider>{children}</LiveStoreProvider>;
   return <SampleStoreProvider>{children}</SampleStoreProvider>;
 }

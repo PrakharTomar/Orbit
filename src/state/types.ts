@@ -79,11 +79,13 @@ export type TalkSignal = {
   to: { memberId: string; reply: TalkReply | null }[];
 };
 
-export type Message =
+// `day` is the India-time date the message was sent (YYYY-MM-DD), for the date labels in Chat.
+export type Message = { day?: string } & (
   | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean; replyTo?: ReplyRef }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
   | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string }
-  | { id: string; type: 'pledge'; time: string; pledgeId: string; memberId: string };
+  | { id: string; type: 'pledge'; time: string; pledgeId: string; memberId: string }
+);
 
 export type Prediction = { memberId: string; willHappen: boolean; stake: number };
 

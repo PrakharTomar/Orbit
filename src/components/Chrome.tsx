@@ -1,6 +1,7 @@
 // App chrome: the group header with its switcher, the bottom tab bar and the toast.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, onBright, onBrightFill, outline, sticker, textOn, type } from '../theme';
 import { ChatIcon, ChevronDown, DiceIcon, FlameIcon, PinIcon, PlusIcon, SunIcon, UsIcon } from './Icons';
 import { Toast } from '../state/types';
@@ -21,8 +22,22 @@ const TABS: { key: TabKey; label: string; color: string; Icon: typeof SunIcon }[
 
 export function Header() {
   const { me, group, groups, switchGroup } = useStore();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const [adding, setAdding] = useState(false);
+  const insets = useSafeAreaInsets();
+  // The dimmed background fades in place while only the card slides up from the bottom.
+  const slide = useRef(new Animated.Value(0)).current;
+  const setOpen = (next: boolean) => {
+    if (next) {
+      setOpenState(true);
+      Animated.timing(slide, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    } else {
+      Animated.timing(slide, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+        setOpenState(false);
+        setAdding(false);
+      });
+    }
+  };
 
   return (
     <View style={styles.header}>
@@ -43,9 +58,18 @@ export function Header() {
         </View>
       </View>
 
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close" />
-        <View style={styles.sheet}>
+      <Modal visible={open} animationType="none" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: slide }]}>
+          <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+        </Animated.View>
+        <View style={{ flex: 1 }} pointerEvents="box-none" />
+        <Animated.View
+          style={[
+            styles.sheet,
+            { paddingBottom: 24 + insets.bottom },
+            { transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [700, 0] }) }] },
+          ]}
+        >
           {adding ? (
             <View style={{ height: 560 }}>
               <GroupSetupScreen
@@ -80,7 +104,7 @@ export function Header() {
               <Button label={tr('Start or join another group')} variant="sun" icon={<PlusIcon />} onPress={() => setAdding(true)} />
             </ScrollView>
           )}
-        </View>
+        </Animated.View>
       </Modal>
     </View>
   );
@@ -171,7 +195,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   statText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
-  backdrop: { flex: 1, backgroundColor: 'rgba(26, 20, 70, 0.35)' },
+  backdrop: { backgroundColor: 'rgba(26, 20, 70, 0.35)' },
   sheet: {
     backgroundColor: colors.paper,
     borderTopLeftRadius: 28,
@@ -179,7 +203,7 @@ const styles = StyleSheet.create({
     borderWidth: outline,
     borderColor: colors.ink,
     maxHeight: '85%',
-    paddingBottom: 24,
+    overflow: 'hidden', // keeps everything inside the rounded corners
   },
   groupRow: { borderWidth: 2, borderColor: colors.ink, borderRadius: 16, padding: 14, backgroundColor: colors.card, gap: 2 },
   tabBar: {

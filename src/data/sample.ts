@@ -108,19 +108,20 @@ export const sampleCaptions = [
 export const sampleProgress: Record<string, number> = { riya: 7, kabir: 5, zoya: 2, dev: 0, ishaan: 0 };
 
 export const initialMessages: Message[] = [
-  { id: 'm1', type: 'pledge', pledgeId: 'pl1', memberId: 'kabir', time: 'Yesterday' },
-  { id: 'm2', type: 'text', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭', time: '8:02 am' },
+  { id: 'm1', day: dayIST(-3), type: 'pledge', pledgeId: 'pl1', memberId: 'kabir', time: '9:40 pm' },
+  { id: 'm2', day: dayIST(-1), type: 'text', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭', time: '8:02 am' },
   {
     id: 'm3',
+    day: dayIST(-1),
     type: 'text',
     memberId: 'ishaan',
     text: 'Exam week bro. I will post today, promise.',
     time: '8:15 am',
     replyTo: { kind: 'message', id: 'm2', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭' },
   },
-  { id: 'm4', type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
-  { id: 'm5', type: 'text', memberId: 'kabir', text: 'Captain duty done. Majnu ka Tilla, Saturday. No excuses.', time: '11:31 am' },
-  { id: 'm6', type: 'text', memberId: 'zoya', text: 'In! Somebody book the table for 6.', time: '11:45 am' },
+  { id: 'm4', day: dayIST(0), type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
+  { id: 'm5', day: dayIST(0), type: 'text', memberId: 'kabir', text: 'Captain duty done. Majnu ka Tilla, Saturday. No excuses.', time: '11:31 am' },
+  { id: 'm6', day: dayIST(0), type: 'text', memberId: 'zoya', text: 'In! Somebody book the table for 6.', time: '11:45 am' },
 ];
 
 export const initialReactions: Record<string, Reaction[]> = {

@@ -12,6 +12,10 @@ on:
         description: Reuse the emulator app from this earlier run (leave empty to build)
         required: false
 
+# Which test to run: add_widget.py (home-screen widget) or chat_test.py (chat and group sheet).
+env:
+  TEST_SCRIPT: chat_test.py
+
 permissions:
   contents: write
   actions: read
@@ -48,10 +52,11 @@ jobs:
         env:
           CI: '1'
           EXPO_NO_TELEMETRY: '1'
-      - name: Build an emulator copy (x86_64, test key, sample streak)
+      - name: Build an emulator copy (x86_64, test key, test data)
         working-directory: android
         env:
-          EXPO_PUBLIC_WIDGET_DEMO: '1'
+          EXPO_PUBLIC_WIDGET_DEMO: ${{ contains(env.TEST_SCRIPT, 'widget') && '1' || '' }}
+          EXPO_PUBLIC_SAMPLE_APP: ${{ contains(env.TEST_SCRIPT, 'chat') && '1' || '' }}
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
       - uses: actions/upload-artifact@v4
         with:

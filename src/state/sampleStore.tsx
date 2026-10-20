@@ -246,7 +246,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       postVoice: async () => {},
       messages: messages.filter((m) => !((m.type === 'text' || m.type === 'voice') && blocked.includes(m.memberId))),
       sendMessage: async (text, replyTo) => {
-        setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow(), replyTo }]);
+        setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow(), day: todayIST(), replyTo }]);
       },
       shop,
       buy: async (item, arg) => {
@@ -293,7 +293,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         const id = `p${Date.now()}`;
         const now = Date.now();
         setPlans((ps) => [{ id, ...p, captainId: ME, fuseEndsAt: now + 48 * 3600 * 1000, createdAt: now, needed: 4, rsvps: { [ME]: 'in' } }, ...ps]);
-        setMessages((ms) => [...ms, { id: `m${now}`, type: 'plan', planId: id, memberId: ME, time: timeNow() }]);
+        setMessages((ms) => [...ms, { id: `m${now}`, type: 'plan', planId: id, memberId: ME, time: timeNow(), day: todayIST() }]);
       },
       checkIn: async (planId, status) => {
         setPlans((ps) =>
@@ -362,7 +362,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         const now = Date.now();
         const id = `pl${now}`;
         setPledges((ps) => [{ id, memberId: ME, body, deadline, status: 'open', createdAt: now, predictions: [] }, ...ps]);
-        setMessages((ms) => [...ms, { id: `m${now}`, type: 'pledge', pledgeId: id, memberId: ME, time: timeNow() }]);
+        setMessages((ms) => [...ms, { id: `m${now}`, type: 'pledge', pledgeId: id, memberId: ME, time: timeNow(), day: todayIST() }]);
       },
       predict: async (pledgeId, willHappen, stake) => {
         setPledges((ps) => ps.map((p) => (p.id === pledgeId ? { ...p, predictions: [...p.predictions, { memberId: ME, willHappen, stake }] } : p)));

@@ -428,7 +428,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   const yesterday = posts.filter((p) => p.day === yesterdayDay && urls[p.photo_path]).map((p) => ({ uri: urls[p.photo_path] }));
 
   const messages: Message[] = ((msgRes.data ?? []) as any[]).reverse().map((m): Message => {
-    const base = { id: String(m.id), memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at) };
+    const base = { id: String(m.id), memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at), day: todayIST(Date.parse(m.created_at)) };
     if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
     if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
     if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
@@ -647,7 +647,15 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         const owner = d.members.find((m) => m.postId === row.reply_post);
         replyTo = { kind: 'post', id: row.reply_post, memberId: owner?.id ?? 'unknown', photo: owner?.photo ?? null };
       }
-      const msg: Message = { id, type: 'text', memberId: row.user_id ?? 'unknown', text: row.body ?? '', time: timeLabel(row.created_at), replyTo };
+      const msg: Message = {
+        id,
+        type: 'text',
+        memberId: row.user_id ?? 'unknown',
+        text: row.body ?? '',
+        time: timeLabel(row.created_at),
+        day: todayIST(Date.parse(row.created_at)),
+        replyTo,
+      };
       const isMyCopy = (m: Message) =>
         m.id === tempId || (!tempId && m.type === 'text' && m.pending && m.memberId === msg.memberId && m.text === msg.text);
       if (d.messages.some((m) => m.id === id)) return { ...d, messages: d.messages.filter((m) => m.id !== tempId) };
@@ -1021,7 +1029,15 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       sendMessage: async (text, replyTo) => {
         const tempId = `tmp-${Date.now()}`;
         setData((d) =>
-          d ? { ...d, messages: [...d.messages, { id: tempId, type: 'text', memberId: uid!, text, time: 'Sending…', pending: true, replyTo }] } : d
+          d
+            ? {
+                ...d,
+                messages: [
+                  ...d.messages,
+                  { id: tempId, type: 'text', memberId: uid!, text, time: 'Sending…', day: todayIST(), pending: true, replyTo },
+                ],
+              }
+            : d
         );
         const { data: row, error } = await db()
           .from('messages')

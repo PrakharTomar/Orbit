@@ -12,6 +12,7 @@ import {
   TextInput,
   TextInputInstance,
   View,
+  ViewInstance,
 } from 'react-native';
 import { Avatar, Card, Chip } from '../components/ui';
 import { Collage } from '../components/Collage';
@@ -25,6 +26,23 @@ import { useStore } from '../state/store';
 import { Message, planStatus, ReplyRef, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, type } from '../theme';
 import { tr } from '../lib/i18n';
+import { dayNumber, todayIST } from '../lib/dates';
+import { useKeyboardInset } from '../lib/useKeyboardInset';
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** WhatsApp-style day label: Today, Yesterday, a weekday this past week, otherwise the date. */
+export function chatDayLabel(day: string, now = Date.now()): string {
+  const today = todayIST(now);
+  const ago = dayNumber(today) - dayNumber(day);
+  if (ago <= 0) return tr('Today');
+  if (ago === 1) return tr('Yesterday');
+  const d = new Date(`${day}T00:00:00Z`);
+  if (ago < 7) return tr(WEEKDAYS[d.getUTCDay()]);
+  const label = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return day.slice(0, 4) === today.slice(0, 4) ? label : `${label} ${day.slice(0, 4)}`;
+}
 
 export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
@@ -35,6 +53,35 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   const [replyTo, setReplyTo] = useState<ReplyRef | null>(null);
   const input = useRef<TextInputInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
+  const root = useRef<ViewInstance>(null);
+  // Android: lift the message bar above the keyboard, then show the newest messages.
+  const keyboardInset = useKeyboardInset(root, () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50));
+  // Where each day's label sits in the list, so the floating label at the top can follow your scrolling.
+  const dayTops = useRef<Record<string, number>>({});
+  const [floatingDay, setFloatingDay] = useState<string | null>(null);
+  const dragging = useRef(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firstDay = messages.find((m) => m.day)?.day ?? null;
+
+  function onScroll(y: number) {
+    if (!dragging.current && !hideTimer.current) return; // ignore the automatic jump to the newest message
+    let current = firstDay;
+    let best = -1;
+    for (const [day, top] of Object.entries(dayTops.current)) {
+      if (top <= y + 12 && top > best) {
+        best = top;
+        current = day;
+      }
+    }
+    setFloatingDay(current);
+  }
+  function hideSoon() {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      hideTimer.current = null;
+      if (!dragging.current) setFloatingDay(null);
+    }, 1500);
+  }
   const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
 
   async function send() {
@@ -129,118 +176,160 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        ref={scroll}
-        contentContainerStyle={styles.list}
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
-        showsVerticalScrollIndicator={false}
-      >
-        {yesterday.length > 0 && (
-          <Card style={styles.systemCard}>
-            <Text style={type.heading}>{tr('Yesterday’s collage')}</Text>
-            <View style={{ marginVertical: 8 }}>
-              <Collage photos={yesterday} gap={5} radius={10} />
-            </View>
-            <Text style={type.small}>{tr('{0} of {1} posted.', yesterday.length, members.length)}</Text>
-          </Card>
-        )}
-        {messages.length === 0 && (
-          <Text style={[type.small, { textAlign: 'center', marginTop: 24 }]}>
-            {tr('No messages yet. Say hi to {0}.', group?.name ?? tr('the group'))}
-          </Text>
-        )}
-        {messages.map((m, i) => render(m, messages[i - 1]))}
-      </ScrollView>
-      {picked && (picked.type === 'text' || picked.type === 'voice') && (
-        <View style={styles.actions}>
-          <Text style={type.small} numberOfLines={1}>
-            {picked.memberId === me.id ? tr('You') : byId(picked.memberId).name}: {picked.type === 'text' ? picked.text : tr('Voice note')}
-          </Text>
-          <ReactionBar
-            mine={reactions[`message:${picked.id}`]?.find((r) => r.memberId === me.id)?.emoji ?? null}
-            onPick={(e) => {
-              react('message', picked.id, e);
-              setPicked(null);
+    <View ref={root} style={{ flex: 1, paddingBottom: keyboardInset }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
+          <ScrollView
+            ref={scroll}
+            contentContainerStyle={styles.list}
+            onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={32}
+            onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+            onScrollBeginDrag={() => {
+              dragging.current = true;
+              if (hideTimer.current) clearTimeout(hideTimer.current);
+              hideTimer.current = null;
             }}
-          />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable
-              onPress={() => {
-                setReplyTo({
-                  kind: 'message',
-                  id: picked.id,
-                  memberId: picked.memberId,
-                  text: picked.type === 'text' ? picked.text : tr('Voice note'),
-                });
+            onScrollEndDrag={() => {
+              dragging.current = false;
+              hideSoon();
+            }}
+            onMomentumScrollEnd={hideSoon}
+          >
+            {yesterday.length > 0 && (
+              <Card style={styles.systemCard}>
+                <Text style={type.heading}>{tr('Yesterday’s collage')}</Text>
+                <View style={{ marginVertical: 8 }}>
+                  <Collage photos={yesterday} gap={5} radius={10} />
+                </View>
+                <Text style={type.small}>{tr('{0} of {1} posted.', yesterday.length, members.length)}</Text>
+              </Card>
+            )}
+            {messages.length === 0 && (
+              <Text style={[type.small, { textAlign: 'center', marginTop: 24 }]}>
+                {tr('No messages yet. Say hi to {0}.', group?.name ?? tr('the group'))}
+              </Text>
+            )}
+            {messages.map((m, i) => {
+              const prevDay = messages
+                .slice(0, i)
+                .reverse()
+                .find((p) => p.day)?.day;
+              const newDay = !!m.day && m.day !== prevDay;
+              const row = render(m, newDay ? undefined : messages[i - 1]);
+              if (!newDay) return row;
+              return (
+                <React.Fragment key={`day-${m.day}-${m.id}`}>
+                  <View
+                    style={styles.dayRow}
+                    onLayout={(e) => {
+                      dayTops.current[m.day!] = e.nativeEvent.layout.y;
+                    }}
+                  >
+                    <Text style={styles.dayPill}>{chatDayLabel(m.day!)}</Text>
+                  </View>
+                  {row}
+                </React.Fragment>
+              );
+            })}
+          </ScrollView>
+          {floatingDay && (
+            <View style={styles.floatingDay} pointerEvents="none">
+              <Text style={styles.dayPill}>{chatDayLabel(floatingDay)}</Text>
+            </View>
+          )}
+        </View>
+        {picked && (picked.type === 'text' || picked.type === 'voice') && (
+          <View style={styles.actions}>
+            <Text style={type.small} numberOfLines={1}>
+              {picked.memberId === me.id ? tr('You') : byId(picked.memberId).name}: {picked.type === 'text' ? picked.text : tr('Voice note')}
+            </Text>
+            <ReactionBar
+              mine={reactions[`message:${picked.id}`]?.find((r) => r.memberId === me.id)?.emoji ?? null}
+              onPick={(e) => {
+                react('message', picked.id, e);
                 setPicked(null);
-                setTimeout(() => input.current?.focus(), 50);
               }}
-              style={styles.actionBtn}
-              accessibilityRole="button"
-            >
-              <Text style={type.bodyStrong}>{tr('↩ Reply')}</Text>
-            </Pressable>
-            {(picked.memberId === me.id || isAdmin) && !picked.id.startsWith('tmp-') && (
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
               <Pressable
                 onPress={() => {
-                  deleteMessage(picked.id);
+                  setReplyTo({
+                    kind: 'message',
+                    id: picked.id,
+                    memberId: picked.memberId,
+                    text: picked.type === 'text' ? picked.text : tr('Voice note'),
+                  });
                   setPicked(null);
+                  setTimeout(() => input.current?.focus(), 50);
                 }}
                 style={styles.actionBtn}
                 accessibilityRole="button"
               >
-                <Text style={[type.bodyStrong, { color: colors.danger }]}>{tr('Delete')}</Text>
+                <Text style={type.bodyStrong}>{tr('↩ Reply')}</Text>
               </Pressable>
-            )}
-            {picked.memberId !== me.id && (
-              <Pressable onPress={() => setReporting(picked.id)} style={styles.actionBtn} accessibilityRole="button">
-                <Text style={type.bodyStrong}>{tr('Report')}</Text>
+              {(picked.memberId === me.id || isAdmin) && !picked.id.startsWith('tmp-') && (
+                <Pressable
+                  onPress={() => {
+                    deleteMessage(picked.id);
+                    setPicked(null);
+                  }}
+                  style={styles.actionBtn}
+                  accessibilityRole="button"
+                >
+                  <Text style={[type.bodyStrong, { color: colors.danger }]}>{tr('Delete')}</Text>
+                </Pressable>
+              )}
+              {picked.memberId !== me.id && (
+                <Pressable onPress={() => setReporting(picked.id)} style={styles.actionBtn} accessibilityRole="button">
+                  <Text style={type.bodyStrong}>{tr('Report')}</Text>
+                </Pressable>
+              )}
+              <Pressable onPress={() => setPicked(null)} style={styles.actionBtn} accessibilityRole="button">
+                <Text style={type.bodyStrong}>{tr('Cancel')}</Text>
               </Pressable>
+            </View>
+            {reporting === picked.id && (
+              <ReportPanel
+                kind="message"
+                targetId={picked.id}
+                onDone={() => {
+                  setReporting(null);
+                  setPicked(null);
+                }}
+              />
             )}
-            <Pressable onPress={() => setPicked(null)} style={styles.actionBtn} accessibilityRole="button">
-              <Text style={type.bodyStrong}>{tr('Cancel')}</Text>
+          </View>
+        )}
+        {replyTo && (
+          <View style={styles.replyBar}>
+            <View style={{ flex: 1 }}>
+              <Quote reply={replyTo} mine={false} />
+            </View>
+            <Pressable onPress={() => setReplyTo(null)} accessibilityRole="button" accessibilityLabel="Cancel reply" style={{ padding: 6 }}>
+              <Text style={type.bodyStrong}>✕</Text>
             </Pressable>
           </View>
-          {reporting === picked.id && (
-            <ReportPanel
-              kind="message"
-              targetId={picked.id}
-              onDone={() => {
-                setReporting(null);
-                setPicked(null);
-              }}
-            />
-          )}
-        </View>
-      )}
-      {replyTo && (
-        <View style={styles.replyBar}>
-          <View style={{ flex: 1 }}>
-            <Quote reply={replyTo} mine={false} />
-          </View>
-          <Pressable onPress={() => setReplyTo(null)} accessibilityRole="button" accessibilityLabel="Cancel reply" style={{ padding: 6 }}>
-            <Text style={type.bodyStrong}>✕</Text>
+        )}
+        <View style={styles.composer}>
+          <TextInput
+            ref={input}
+            value={draft}
+            onChangeText={setDraft}
+            maxLength={2000}
+            placeholder={tr('Message {0}', group?.name ?? tr('the group'))}
+            placeholderTextColor={colors.inkSoft}
+            style={styles.input}
+            onSubmitEditing={send}
+            returnKeyType="send"
+          />
+          <Pressable onPress={send} style={styles.send} accessibilityRole="button" accessibilityLabel="Send message">
+            <SendIcon color={onBright} />
           </Pressable>
         </View>
-      )}
-      <View style={styles.composer}>
-        <TextInput
-          ref={input}
-          value={draft}
-          onChangeText={setDraft}
-          maxLength={2000}
-          placeholder={tr('Message {0}', group?.name ?? tr('the group'))}
-          placeholderTextColor={colors.inkSoft}
-          style={styles.input}
-          onSubmitEditing={send}
-          returnKeyType="send"
-        />
-        <Pressable onPress={send} style={styles.send} accessibilityRole="button" accessibilityLabel="Send message">
-          <SendIcon color={onBright} />
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -303,6 +392,20 @@ const styles = StyleSheet.create({
   mine: { backgroundColor: colors.violet, borderBottomRightRadius: 6 },
   theirs: { backgroundColor: colors.card, borderBottomLeftRadius: 6 },
   sender: { fontFamily: fonts.bodyBold, fontSize: 13, marginBottom: 2, color: colors.ink },
+  dayRow: { alignItems: 'center', marginVertical: 4 },
+  dayPill: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 12,
+    color: colors.ink,
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  floatingDay: { position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' },
   time: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.inkSoft, marginTop: 3, alignSelf: 'flex-end' },
   composer: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingBottom: 8, paddingTop: 4, alignItems: 'center' },
   input: {
