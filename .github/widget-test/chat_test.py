@@ -21,15 +21,32 @@ def adb(*args):
     return subprocess.run(['adb', 'shell', *args], capture_output=True, text=True).stdout
 
 
+def calm():
+    # The emulator sometimes shows "isn't responding" while it warms up; just wait it out.
+    for _ in range(3):
+        if d(text='Wait').exists:
+            d(text='Wait').click(); time.sleep(2)
+
+
+def tap(sel, name, tries=20):
+    for _ in range(tries):
+        calm()
+        if sel.exists:
+            sel.click()
+            return True
+        time.sleep(1)
+    shot('missing-' + name); print('Could not find', name); sys.exit(1)
+
+
 w, h = d.window_size()
+time.sleep(30); calm()
 adb('monkey', '-p', 'in.orbitapp.friends', '-c', 'android.intent.category.LAUNCHER', '1')
-time.sleep(15); shot('open')
-if d(textContains='Continue with Google').exists:
-    d(textContains='Continue with Google').click(); time.sleep(4)
-d(text='Chat').click(); time.sleep(3); shot('chat')
+time.sleep(12); calm(); shot('open')
+tap(d(textContains='Continue with Google'), 'sign-in'); time.sleep(4); calm()
+tap(d(text='Chat'), 'chat-tab'); time.sleep(3); calm(); shot('chat')
 
 # Keyboard: tap the message bar, type, and check the bar is above the keyboard.
-d(textStartsWith='Message').click(); time.sleep(3)
+tap(d(textStartsWith='Message'), 'message-bar'); time.sleep(3); calm()
 d.send_keys('hello from the emulator'); time.sleep(2); shot('keyboard-open')
 bar = d(className='android.widget.EditText')
 ime = adb('dumpsys', 'input_method')
@@ -44,7 +61,7 @@ shot('scrolling')
 time.sleep(3); shot('after-scroll')
 
 # Group sheet: open, catch it mid-way, then fully open.
-d(textContains='The Gang').click()
+tap(d(textContains='The Gang'), 'group-pill')
 time.sleep(0.12); shot('sheet-opening')
 time.sleep(1.2); shot('sheet-open')
 d.press('back'); time.sleep(1.5); shot('sheet-closed')
