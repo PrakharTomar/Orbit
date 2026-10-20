@@ -80,8 +80,9 @@ if zoya.exists:
     shot('reacted')
 
 # Send a message: Riya "types", has seen it, then replies; scroll up first to get the ↓ badge.
-tap(d(textStartsWith='Message'), 'message-bar-2'); time.sleep(2)
-d.send_keys('Booking for 6 at 7?'); time.sleep(1)
+bar = d(className='android.widget.EditText')
+tap(bar, 'message-bar-2'); time.sleep(1.5)
+bar.set_text('Booking for 6 at 7?'); time.sleep(1)
 tap(d(description='Send message'), 'send'); time.sleep(1.2); calm(); shot('typing')
 print('typing shown:', d(textContains='is typing').exists)
 d.press('back'); time.sleep(0.6)
