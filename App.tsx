@@ -1,5 +1,5 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -47,17 +47,24 @@ function Main() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, invitedTo?.id]);
 
-  // Tapping a notification opens the right group and tab.
-  const nav = useRef({ switchGroup, groups });
-  nav.current = { switchGroup, groups };
+  // Tapping a notification opens the right group and tab. When Orbit was closed, the tap arrives
+  // before your groups have loaded, so the group is remembered and opened as soon as they're in.
+  const [tappedGroup, setTappedGroup] = useState<string | null>(null);
   useEffect(
     () =>
       onNotificationTap((d) => {
-        if (d.groupId && nav.current.groups.some((g) => g.id === d.groupId)) nav.current.switchGroup(d.groupId);
+        if (d.groupId) setTappedGroup(d.groupId);
         if (d.tab) setTab(d.tab);
       }),
     []
   );
+  useEffect(() => {
+    if (tappedGroup && groups.some((g) => g.id === tappedGroup)) {
+      switchGroup(tappedGroup);
+      setTappedGroup(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tappedGroup, groups]);
 
   let body: React.ReactNode;
   if (status === 'loading') {

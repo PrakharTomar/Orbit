@@ -72,8 +72,14 @@ export async function sendTest(): Promise<boolean> {
 /** Calls back when someone taps a notification, including the one that opened the app. */
 export function onNotificationTap(cb: (data: TapData) => void): () => void {
   if (Platform.OS === 'web') return () => {};
+  // The tap that opened Orbit from closed. Cleared once handled, so a later normal launch
+  // doesn't jump to that group again.
   Notifications.getLastNotificationResponseAsync()
-    .then((r) => r && cb((r.notification.request.content.data ?? {}) as TapData))
+    .then((r) => {
+      if (!r) return;
+      cb((r.notification.request.content.data ?? {}) as TapData);
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    })
     .catch(() => {});
   const sub = Notifications.addNotificationResponseReceivedListener((r) => cb((r.notification.request.content.data ?? {}) as TapData));
   return () => sub.remove();
