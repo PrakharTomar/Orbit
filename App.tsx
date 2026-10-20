@@ -1,6 +1,6 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
 import React, { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -65,6 +65,18 @@ function Main() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tappedGroup, groups]);
+
+  // Android back button: from any tab other than Today, go back to Today; on Today it closes the app as usual.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (status === 'ready' && tab !== 'today') {
+        setTab('today');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [status, tab]);
 
   let body: React.ReactNode;
   if (status === 'loading') {

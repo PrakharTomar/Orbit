@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   AppState,
+  BackHandler,
   Image,
   PanResponder,
   KeyboardAvoidingView,
@@ -162,6 +163,17 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
     setPicked(null);
     setTimeout(() => input.current?.focus(), 50);
   }
+
+  // Back closes the long-press menu or the reply you're writing first (before leaving the chat).
+  useEffect(() => {
+    if (!picked && !replyTo) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (picked) setPicked(null);
+      else setReplyTo(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [picked, replyTo]);
 
   // ---- "Copied" note
   const [copied, setCopied] = useState(false);
