@@ -28,6 +28,8 @@ export const initialMembers: Member[] = [
     streak: 6,
     homeStation: 'Rajouri Garden',
     workStation: 'Cyber City',
+    // Last read before this morning's plan, so the demo chat shows an "unread" divider.
+    chatSeenAt: `${dayIST(0)}T05:50:00Z`,
   },
   {
     id: 'riya',
@@ -108,10 +110,19 @@ export const sampleCaptions = [
 export const sampleProgress: Record<string, number> = { riya: 7, kabir: 5, zoya: 2, dev: 0, ishaan: 0 };
 
 export const initialMessages: Message[] = [
-  { id: 'm1', day: dayIST(-3), type: 'pledge', pledgeId: 'pl1', memberId: 'kabir', time: '9:40 pm' },
-  { id: 'm2', day: dayIST(-1), type: 'text', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭', time: '8:02 am' },
+  { id: 'm1', at: `${dayIST(-3)}T16:10:00Z`, day: dayIST(-3), type: 'pledge', pledgeId: 'pl1', memberId: 'kabir', time: '9:40 pm' },
+  {
+    id: 'm2',
+    at: `${dayIST(-1)}T02:32:00Z`,
+    day: dayIST(-1),
+    type: 'text',
+    memberId: 'riya',
+    text: 'Ishaan ka tile phir se khaali 😭',
+    time: '8:02 am',
+  },
   {
     id: 'm3',
+    at: `${dayIST(-1)}T02:45:00Z`,
     day: dayIST(-1),
     type: 'text',
     memberId: 'ishaan',
@@ -119,9 +130,25 @@ export const initialMessages: Message[] = [
     time: '8:15 am',
     replyTo: { kind: 'message', id: 'm2', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭' },
   },
-  { id: 'm4', day: dayIST(0), type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
-  { id: 'm5', day: dayIST(0), type: 'text', memberId: 'kabir', text: 'Captain duty done. Majnu ka Tilla, Saturday. No excuses.', time: '11:31 am' },
-  { id: 'm6', day: dayIST(0), type: 'text', memberId: 'zoya', text: 'In! Somebody book the table for 6.', time: '11:45 am' },
+  { id: 'm4', at: `${dayIST(0)}T06:00:00Z`, day: dayIST(0), type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
+  {
+    id: 'm5',
+    at: `${dayIST(0)}T06:01:00Z`,
+    day: dayIST(0),
+    type: 'text',
+    memberId: 'kabir',
+    text: 'Captain duty done. Majnu ka Tilla, Saturday. No excuses.',
+    time: '11:31 am',
+  },
+  {
+    id: 'm6',
+    at: `${dayIST(0)}T06:15:00Z`,
+    day: dayIST(0),
+    type: 'text',
+    memberId: 'zoya',
+    text: 'In! Somebody book the table for 6.',
+    time: '11:45 am',
+  },
 ];
 
 export const initialReactions: Record<string, Reaction[]> = {

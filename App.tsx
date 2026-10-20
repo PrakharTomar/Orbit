@@ -31,7 +31,7 @@ import { LaunchLoader } from './src/components/LaunchLoader';
 installGlobalErrorReporting();
 
 function Main() {
-  const { status, toast, switchGroup, groups } = useStore();
+  const { status, toast, switchGroup, groups, group } = useStore();
   const [tab, setTab] = useState<TabKey>('today');
   const [invite, clearInvite] = usePendingInvite();
   // The launch animation stays until your group has loaded, then fades out over the app.
@@ -79,7 +79,7 @@ function Main() {
         <Header />
         <View style={{ flex: 1 }}>
           {tab === 'today' && <TodayScreen />}
-          {tab === 'chat' && <ChatScreen onOpenPlans={() => setTab('plans')} onOpenPlay={() => setTab('play')} />}
+          {tab === 'chat' && <ChatScreen key={group?.id} onOpenPlans={() => setTab('plans')} onOpenPlay={() => setTab('play')} />}
           {tab === 'plans' && <PlansScreen />}
           {tab === 'play' && <PlayScreen onPlay={() => setTab('today')} />}
           {tab === 'us' && <UsScreen />}

@@ -5,8 +5,9 @@ import { TodayGame, WeeklyGame } from '../lib/daily';
 import { NotifyPrefs } from '../lib/notifyPrefs';
 import { tr } from '../lib/i18n';
 
-export const REACTIONS = ['❤️', '😂', '🔥', '😮', '😢', '👏'] as const;
-export type Emoji = (typeof REACTIONS)[number];
+/** The quick row of reactions; "+" opens the full picker, and any emoji works. */
+export const REACTIONS: string[] = ['❤️', '😂', '🔥', '😮', '😢', '👏'];
+export type Emoji = string;
 export type Reaction = { memberId: string; emoji: Emoji };
 /** What a chat message replies to: another message, or someone's daily photo. */
 export type ReplyRef =
@@ -44,6 +45,7 @@ export type Member = {
   title?: string | null; // a title bought in the points shop
   homeStation?: string | null; // nearest metro station to home
   workStation?: string | null; // nearest metro station to work or college
+  chatSeenAt?: string | null; // when they last had this group's chat open (for "Seen by" and unread counts)
   upiId?: string | null; // for paying back bill splits
   birthday?: Birthday | null; // day and month only
   role?: 'admin' | 'member';
@@ -80,7 +82,7 @@ export type TalkSignal = {
 };
 
 // `day` is the India-time date the message was sent (YYYY-MM-DD), for the date labels in Chat.
-export type Message = { day?: string } & (
+export type Message = { day?: string; at?: string } & (
   | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean; replyTo?: ReplyRef }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
   | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string }
@@ -351,6 +353,10 @@ export type Store = {
   deleteMessage: (messageId: string) => Promise<void>;
   /** You're looking at the chat: resets the unread count in the group's notification and clears it. */
   markChatSeen: () => void;
+  /** People typing in the chat right now (not you). */
+  typing: string[];
+  /** Tell the group you're typing (call it as you type; it's throttled). */
+  sendTyping: () => void;
   blocked: string[]; // people you've blocked: their messages and photos are hidden
   block: (memberId: string, on: boolean) => Promise<void>;
   report: (kind: Report['kind'], targetId: string, reason: string) => Promise<void>;

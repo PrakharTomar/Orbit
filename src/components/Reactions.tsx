@@ -9,13 +9,17 @@ import { tap } from '../lib/haptics';
 import { colors, fonts, outline, type } from '../theme';
 import { Avatar, Button } from './ui';
 import { ReportPanel } from './Safety';
+import { EmojiPicker } from './EmojiPicker';
 import { tr } from '../lib/i18n';
 
-/** The six emojis to pick from. Tapping your current one removes it. */
+/** The quick emojis, plus "+" for the full picker. Tapping your current one removes it. */
 export function ReactionBar({ mine, onPick }: { mine: Emoji | null; onPick: (e: Emoji | null) => void }) {
+  const [more, setMore] = useState(false);
+  // If you reacted with something from the picker, it shows at the front of the row so you can undo it.
+  const quick = mine && !REACTIONS.includes(mine) ? [mine, ...REACTIONS.slice(0, 5)] : REACTIONS;
   return (
     <View style={styles.bar}>
-      {REACTIONS.map((e) => (
+      {quick.map((e) => (
         <Pressable
           key={e}
           onPress={() => {
@@ -29,6 +33,23 @@ export function ReactionBar({ mine, onPick }: { mine: Emoji | null; onPick: (e: 
           <Text style={styles.barEmoji}>{e}</Text>
         </Pressable>
       ))}
+      <Pressable
+        onPress={() => setMore(true)}
+        style={[styles.barBtn, styles.moreBtn]}
+        accessibilityRole="button"
+        accessibilityLabel={tr('More emojis')}
+      >
+        <Text style={styles.moreText}>＋</Text>
+      </Pressable>
+      <EmojiPicker
+        open={more}
+        current={mine}
+        onClose={() => setMore(false)}
+        onPick={(e) => {
+          setMore(false);
+          onPick(mine === e ? null : e);
+        }}
+      />
     </View>
   );
 }
@@ -141,9 +162,11 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     padding: 4,
   },
-  barBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  barBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   barBtnOn: { backgroundColor: colors.violetSoft },
   barEmoji: { fontSize: 24 },
+  moreBtn: { borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card },
+  moreText: { fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
   pill: { backgroundColor: colors.paper, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 7, paddingVertical: 1 },
   pillMine: { borderColor: colors.violet },

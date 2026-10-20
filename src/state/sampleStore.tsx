@@ -61,6 +61,8 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
   const isPractice = !!practice;
   const [status, setStatus] = useState<Status>(isPractice ? 'ready' : 'signedOut');
   // Sample birthdays: Kabir's is today, Riya's is in 5 days (with a gift pool going), Zoya's in a few weeks.
+  // Demo only: after you send a message, Riya "types" for a moment and then has seen it.
+  const [typing, setTyping] = useState<string[]>([]);
   const [members, setMembers] = useState<Member[]>(() => {
     const bdays: Record<string, number> = { kabir: 0, riya: 5, zoya: 23, dev: 140 };
     return initialMembers.map((m) => (m.id in bdays ? { ...m, birthday: birthdayIn(bdays[m.id], todayIST()) } : m));
@@ -246,7 +248,22 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       postVoice: async () => {},
       messages: messages.filter((m) => !((m.type === 'text' || m.type === 'voice') && blocked.includes(m.memberId))),
       sendMessage: async (text, replyTo) => {
-        setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow(), day: todayIST(), replyTo }]);
+        const at = new Date().toISOString();
+        setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow(), day: todayIST(), at, replyTo }]);
+        if (!isPractice) {
+          setTimeout(() => setTyping(['riya']), 600);
+          setTimeout(() => {
+            setTyping([]);
+            setMembers((ms) => ms.map((m) => (m.id === 'riya' ? { ...m, chatSeenAt: new Date().toISOString() } : m)));
+          }, 2600);
+          setTimeout(() => {
+            const now = new Date();
+            setMessages((ms) => [
+              ...ms,
+              { id: `r${now.getTime()}`, type: 'text', memberId: 'riya', text: 'Haha 😂', time: timeNow(), day: todayIST(), at: now.toISOString() },
+            ]);
+          }, 3400);
+        }
       },
       shop,
       buy: async (item, arg) => {
@@ -343,6 +360,8 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       removeMember: async (id) => setMembers((ms) => ms.filter((m) => m.id !== id)),
       makeAdmin: async (id) => setMembers((ms) => ms.map((m) => (m.id === id ? { ...m, role: 'admin' } : m))),
       markChatSeen: () => {},
+      typing,
+      sendTyping: () => {},
       deleteMessage: async (id) => setMessages((ms) => ms.filter((m) => m.id !== id)),
       blocked,
       block: async (id, on) => setBlocked((b) => (on ? [...b, id] : b.filter((x) => x !== id))),
@@ -481,6 +500,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       },
     };
   }, [
+    typing,
     talkSignals,
     dropIns,
     giftPools,

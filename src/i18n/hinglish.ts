@@ -2,6 +2,20 @@
 // A phrase missing here shows in English. {0}, {1}… are filled in by the app; {group} by reminders.
 // To add or fix one: keep the English key exactly as it is in the code and change only the right side.
 export const HINGLISH: Record<string, string> = {
+  'More emojis': 'Aur emojis',
+  'Seen by everyone': 'Sabne dekh liya',
+  'Seen by {0}': '{0} ne dekha',
+  'Seen by {0} and {1} more': '{0} aur {1} aur ne dekha',
+  '{0} is typing…': '{0} type kar raha hai…',
+  '{0} and {1} are typing…': '{0} aur {1} type kar rahe hain…',
+  '{0} people are typing…': '{0} log type kar rahe hain…',
+  '1 unread message': '1 naya message',
+  '{0} unread messages': '{0} naye messages',
+  '{0} new messages. Go to the latest': '{0} naye messages. Latest pe jao',
+  'Go to the latest message': 'Latest message pe jao',
+  Copy: 'Copy karo',
+  'Shows the original message': 'Asli message dikhata hai',
+  'Press and hold to react, reply or copy. Swipe right to reply.': 'React, reply ya copy ke liye dabake rakho. Reply ke liye right swipe karo.',
   'Switching…': 'Badal rahe hain…',
   'Saved. Close and reopen Orbit to see it.': 'Save ho gaya. Orbit band karke dobara kholo.',
   Language: 'Bhasha',

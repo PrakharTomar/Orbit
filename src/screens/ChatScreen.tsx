@@ -1,8 +1,10 @@
 // Chat: the group conversation. Yesterday's collage and new plans appear as cards so everything stays in one place.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   AppState,
   Image,
+  PanResponder,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -19,7 +21,8 @@ import { Avatar, Card, Chip } from '../components/ui';
 import { Collage } from '../components/Collage';
 import { VoiceBubble } from '../components/Voice';
 import { byLabel } from '../components/Pledges';
-import { SendIcon } from '../components/Icons';
+import { ChevronDown, SendIcon } from '../components/Icons';
+import * as Clipboard from 'expo-clipboard';
 import { ReactionBar, ReactionPills } from '../components/Reactions';
 import { ReportPanel } from '../components/Safety';
 import { tap } from '../lib/haptics';
@@ -48,7 +51,7 @@ export function chatDayLabel(day: string, now = Date.now()): string {
 export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
     useStore();
-  const { markChatSeen } = useStore();
+  const { markChatSeen, typing, sendTyping } = useStore();
   // While you're on this screen the group's notification is cleared and its unread count reset,
   // including for messages that arrive while you're reading.
   useEffect(() => {
@@ -73,7 +76,11 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstDay = messages.find((m) => m.day)?.day ?? null;
 
-  function onScroll(y: number) {
+  function onScroll(y: number, viewH: number, contentH: number) {
+    const fromBottom = contentH - (y + viewH);
+    atBottom.current = fromBottom < 120;
+    setShowJump(fromBottom > 300);
+    if (atBottom.current) setNewCount(0);
     if (!dragging.current && !hideTimer.current) return; // ignore the automatic jump to the newest message
     let current = firstDay;
     let best = -1;
@@ -93,6 +100,102 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
     }, 1500);
   }
   const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
+
+  // ---- Where you are in the chat
+  // Opening the chat lands on the first message you haven't read (with an "unread" divider), and new
+  // messages only pull you down if you're already at the bottom. Otherwise a ↓ button counts them.
+  // Worked out once when the chat opens (like WhatsApp, the divider doesn't move while you're reading).
+  const [unread] = useState(() => {
+    const seen = members.find((m) => m.id === me.id)?.chatSeenAt;
+    if (!seen) return { id: null as string | null, count: 0 };
+    const i = messages.findIndex((m) => m.at && m.memberId !== me.id && Date.parse(m.at) > Date.parse(seen));
+    return i < 0 ? { id: null, count: 0 } : { id: messages[i].id, count: messages.slice(i).filter((m) => m.memberId !== me.id).length };
+  });
+  const unreadCount = unread.count;
+  const dividerY = useRef<number | null>(null);
+  const openedAt = useRef(Date.now());
+  const atBottom = useRef(true);
+  const followNext = useRef(false);
+  const [showJump, setShowJump] = useState(false);
+  const [newCount, setNewCount] = useState(0);
+  const seenLength = useRef(messages.length);
+  useEffect(() => {
+    const added = messages.slice(seenLength.current);
+    seenLength.current = messages.length;
+    if (!added.length) return;
+    if (atBottom.current || added.some((m) => m.memberId === me.id)) followNext.current = true;
+    else setNewCount((c) => c + added.filter((m) => m.memberId !== me.id).length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length]);
+  function onContentSize() {
+    // For the first moment after opening, keep settling on the starting point while the list lays out.
+    if (Date.now() - openedAt.current < 900) {
+      if (unreadCount > 0 && dividerY.current !== null) scroll.current?.scrollTo({ y: Math.max(0, dividerY.current - 80), animated: false });
+      else scroll.current?.scrollToEnd({ animated: false });
+      return;
+    }
+    if (followNext.current || atBottom.current) {
+      followNext.current = false;
+      scroll.current?.scrollToEnd({ animated: true });
+    }
+  }
+  function jumpToLatest() {
+    tap();
+    setNewCount(0);
+    scroll.current?.scrollToEnd({ animated: true });
+  }
+
+  // ---- Tap a quote to see the original
+  const msgTops = useRef<Record<string, number>>({});
+  const [flash, setFlash] = useState<string | null>(null);
+  function jumpTo(id: string) {
+    const y = msgTops.current[id];
+    if (y === undefined) return;
+    scroll.current?.scrollTo({ y: Math.max(0, y - 120), animated: true });
+    setFlash(id);
+    setTimeout(() => setFlash((f) => (f === id ? null : f)), 1400);
+  }
+
+  function startReply(msg: Message) {
+    if (msg.type !== 'text' && msg.type !== 'voice') return;
+    setReplyTo({ kind: 'message', id: msg.id, memberId: msg.memberId, text: msg.type === 'text' ? msg.text : tr('Voice note') });
+    setPicked(null);
+    setTimeout(() => input.current?.focus(), 50);
+  }
+
+  // ---- "Copied" note
+  const [copied, setCopied] = useState(false);
+
+  // ---- Seen by: under your latest message, who has opened the chat since you sent it.
+  const myLast = [...messages].reverse().find((m) => m.memberId === me.id && (m.type === 'text' || m.type === 'voice') && m.at);
+  const others = members.filter((m) => m.id !== me.id);
+  const seenBy =
+    myLast && !(myLast.type === 'text' && myLast.pending)
+      ? others.filter((m) => m.chatSeenAt && Date.parse(m.chatSeenAt) >= Date.parse(myLast.at!))
+      : [];
+  const seenLabel = !seenBy.length
+    ? null
+    : seenBy.length === others.length
+      ? tr('Seen by everyone')
+      : seenBy.length <= 3
+        ? tr('Seen by {0}', seenBy.map((m) => m.name).join(', '))
+        : tr(
+            'Seen by {0} and {1} more',
+            seenBy
+              .slice(0, 2)
+              .map((m) => m.name)
+              .join(', '),
+            seenBy.length - 2
+          );
+
+  const typingNames = typing.map((id) => byId(id).name);
+  const typingLabel = !typingNames.length
+    ? null
+    : typingNames.length === 1
+      ? tr('{0} is typing…', typingNames[0])
+      : typingNames.length === 2
+        ? tr('{0} and {1} are typing…', typingNames[0], typingNames[1])
+        : tr('{0} people are typing…', typingNames.length);
 
   async function send() {
     const text = draft.trim();
@@ -152,36 +255,54 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
     const pending = msg.type === 'text' && msg.pending;
     const list = reactions[`message:${msg.id}`];
     return (
-      <View key={msg.id} style={[styles.row, mine && { justifyContent: 'flex-end' }, sameAsPrev && !list?.length && { marginTop: -6 }]}>
-        {!mine && (sameAsPrev ? <View style={{ width: 32 }} /> : <Avatar member={sender} size={32} />)}
-        <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
-          <Pressable
-            disabled={pending}
-            onLongPress={() => {
-              tap();
-              setPicked(msg);
-            }}
-            delayLongPress={300}
-            style={[styles.bubble, mine ? styles.mine : styles.theirs, pending && { opacity: 0.6 }, picked?.id === msg.id && styles.picked]}
-            accessibilityHint="Press and hold to react or reply"
-          >
-            {!mine && !sameAsPrev && (
-              <Text style={styles.sender}>
-                {sender.name}
-                {sender.title ? <Text style={styles.senderTitle}> · {sender.title}</Text> : null}
-              </Text>
-            )}
-            {msg.type === 'text' && msg.replyTo && <Quote reply={msg.replyTo} mine={mine} />}
-            {msg.type === 'voice' ? (
-              <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
-            ) : (
-              <Text style={[type.body, mine && { color: colors.onAccent }]}>{msg.text}</Text>
-            )}
-            <Text style={[styles.time, mine && { color: colors.onAccentSoft }]}>{msg.time}</Text>
-          </Pressable>
-          <ReactionPills list={list} meId={me.id} onPress={() => setPicked(msg)} />
+      <SwipeToReply
+        key={msg.id}
+        enabled={!pending}
+        onReply={() => startReply(msg)}
+        onLayout={(y) => {
+          msgTops.current[msg.id] = y;
+        }}
+        style={[sameAsPrev && !list?.length && { marginTop: -6 }]}
+      >
+        <View style={[styles.row, mine && { justifyContent: 'flex-end' }]}>
+          {!mine && (sameAsPrev ? <View style={{ width: 32 }} /> : <Avatar member={sender} size={32} />)}
+          <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+            <Pressable
+              disabled={pending}
+              onLongPress={() => {
+                tap();
+                setPicked(msg);
+              }}
+              delayLongPress={300}
+              style={[
+                styles.bubble,
+                mine ? styles.mine : styles.theirs,
+                pending && { opacity: 0.6 },
+                (picked?.id === msg.id || flash === msg.id) && styles.picked,
+              ]}
+              accessibilityHint={tr('Press and hold to react, reply or copy. Swipe right to reply.')}
+            >
+              {!mine && !sameAsPrev && (
+                <Text style={styles.sender}>
+                  {sender.name}
+                  {sender.title ? <Text style={styles.senderTitle}> · {sender.title}</Text> : null}
+                </Text>
+              )}
+              {msg.type === 'text' && msg.replyTo && (
+                <Quote reply={msg.replyTo} mine={mine} onPress={msg.replyTo.kind === 'message' ? () => jumpTo(msg.replyTo!.id) : undefined} />
+              )}
+              {msg.type === 'voice' ? (
+                <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
+              ) : (
+                <Text style={[type.body, mine && { color: colors.onAccent }]}>{msg.text}</Text>
+              )}
+              <Text style={[styles.time, mine && { color: colors.onAccentSoft }]}>{msg.time}</Text>
+            </Pressable>
+            <ReactionPills list={list} meId={me.id} onPress={() => setPicked(msg)} />
+            {myLast?.id === msg.id && seenLabel && <Text style={styles.seen}>{seenLabel}</Text>}
+          </View>
         </View>
-      </View>
+      </SwipeToReply>
     );
   }
 
@@ -192,10 +313,10 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
           <ScrollView
             ref={scroll}
             contentContainerStyle={styles.list}
-            onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+            onContentSizeChange={onContentSize}
             showsVerticalScrollIndicator={false}
             scrollEventThrottle={32}
-            onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+            onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y, e.nativeEvent.layoutMeasurement.height, e.nativeEvent.contentSize.height)}
             onScrollBeginDrag={() => {
               dragging.current = true;
               if (hideTimer.current) clearTimeout(hideTimer.current);
@@ -227,8 +348,28 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
                 .reverse()
                 .find((p) => p.day)?.day;
               const newDay = !!m.day && m.day !== prevDay;
-              const row = render(m, newDay ? undefined : messages[i - 1]);
-              if (!newDay) return row;
+              const unreadHere = m.id === unread.id && unreadCount > 0;
+              const row = render(m, newDay || unreadHere ? undefined : messages[i - 1]);
+              const divider = unreadHere ? (
+                <View
+                  key={`unread-${m.id}`}
+                  style={styles.unreadRow}
+                  onLayout={(e) => {
+                    dividerY.current = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.unreadText}>{unreadCount === 1 ? tr('1 unread message') : tr('{0} unread messages', unreadCount)}</Text>
+                </View>
+              ) : null;
+              if (!newDay)
+                return divider ? (
+                  <React.Fragment key={`u-${m.id}`}>
+                    {divider}
+                    {row}
+                  </React.Fragment>
+                ) : (
+                  row
+                );
               return (
                 <React.Fragment key={`day-${m.day}-${m.id}`}>
                   <View
@@ -239,6 +380,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
                   >
                     <Text style={styles.dayPill}>{chatDayLabel(m.day!)}</Text>
                   </View>
+                  {divider}
                   {row}
                 </React.Fragment>
               );
@@ -247,6 +389,31 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
           {floatingDay && (
             <View style={styles.floatingDay} pointerEvents="none">
               <Text style={styles.dayPill}>{chatDayLabel(floatingDay)}</Text>
+            </View>
+          )}
+          {(showJump || newCount > 0) && (
+            <Pressable
+              onPress={jumpToLatest}
+              style={styles.jump}
+              accessibilityRole="button"
+              accessibilityLabel={newCount ? tr('{0} new messages. Go to the latest', newCount) : tr('Go to the latest message')}
+            >
+              <ChevronDown size={20} />
+              {newCount > 0 && (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{newCount > 99 ? '99+' : newCount}</Text>
+                </View>
+              )}
+            </Pressable>
+          )}
+          {copied && (
+            <View style={styles.floatingNote} pointerEvents="none">
+              <Text style={styles.dayPill}>{tr('Copied')}</Text>
+            </View>
+          )}
+          {typingLabel && (
+            <View style={styles.typingRow} pointerEvents="none">
+              <Text style={styles.typingText}>{typingLabel}</Text>
             </View>
           )}
         </View>
@@ -262,23 +429,25 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
                 setPicked(null);
               }}
             />
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Pressable
-                onPress={() => {
-                  setReplyTo({
-                    kind: 'message',
-                    id: picked.id,
-                    memberId: picked.memberId,
-                    text: picked.type === 'text' ? picked.text : tr('Voice note'),
-                  });
-                  setPicked(null);
-                  setTimeout(() => input.current?.focus(), 50);
-                }}
-                style={styles.actionBtn}
-                accessibilityRole="button"
-              >
+            <View style={styles.actionRow}>
+              <Pressable onPress={() => startReply(picked)} style={styles.actionBtn} accessibilityRole="button">
                 <Text style={type.bodyStrong}>{tr('↩ Reply')}</Text>
               </Pressable>
+              {picked.type === 'text' && (
+                <Pressable
+                  onPress={async () => {
+                    await Clipboard.setStringAsync(picked.text).catch(() => {});
+                    tap();
+                    setPicked(null);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1400);
+                  }}
+                  style={styles.actionBtn}
+                  accessibilityRole="button"
+                >
+                  <Text style={type.bodyStrong}>{tr('Copy')}</Text>
+                </Pressable>
+              )}
               {(picked.memberId === me.id || isAdmin) && !picked.id.startsWith('tmp-') && (
                 <Pressable
                   onPress={() => {
@@ -326,7 +495,10 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
           <TextInput
             ref={input}
             value={draft}
-            onChangeText={setDraft}
+            onChangeText={(t) => {
+              setDraft(t);
+              if (t.trim()) sendTyping();
+            }}
             maxLength={2000}
             placeholder={tr('Message {0}', group?.name ?? tr('the group'))}
             placeholderTextColor={colors.inkSoft}
@@ -344,13 +516,19 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
 }
 
 /** The bit of the original shown above a reply: a line of their message, or a thumbnail of their photo. */
-function Quote({ reply, mine }: { reply: ReplyRef; mine: boolean }) {
+function Quote({ reply, mine, onPress }: { reply: ReplyRef; mine: boolean; onPress?: () => void }) {
   const { members, me } = useStore();
   const isMe = reply.memberId === me.id;
   const who = isMe ? tr('You') : (members.find((m) => m.id === reply.memberId) ?? UNKNOWN_MEMBER).name;
   const ink = mine ? colors.onAccent : colors.ink;
   return (
-    <View style={[styles.quote, { borderLeftColor: mine ? colors.sun : colors.violet }]}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={[styles.quote, { borderLeftColor: mine ? colors.sun : colors.violet }]}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityHint={onPress ? tr('Shows the original message') : undefined}
+    >
       {reply.kind === 'post' && reply.photo && <Image source={reply.photo} style={styles.quoteThumb} />}
       <View style={{ flexShrink: 1 }}>
         <Text style={[styles.sender, { color: ink, marginBottom: 0 }]}>
@@ -362,6 +540,69 @@ function Quote({ reply, mine }: { reply: ReplyRef; mine: boolean }) {
           </Text>
         )}
       </View>
+    </Pressable>
+  );
+}
+
+/** A chat row you can swipe right to reply to (with a little ↩ that appears as you pull). */
+function SwipeToReply({
+  enabled,
+  onReply,
+  onLayout,
+  style,
+  children,
+}: {
+  enabled: boolean;
+  onReply: () => void;
+  onLayout: (y: number) => void;
+  style?: any;
+  children: React.ReactNode;
+}) {
+  const x = useRef(new Animated.Value(0)).current;
+  const fired = useRef(false);
+  const reply = useRef(onReply);
+  reply.current = onReply;
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => enabled && g.dx > 12 && Math.abs(g.dy) < Math.abs(g.dx) * 0.5,
+        onPanResponderGrant: () => {
+          fired.current = false;
+        },
+        onPanResponderMove: (_e, g) => {
+          const v = Math.max(0, Math.min(g.dx, 90));
+          x.setValue(v);
+          if (v >= 64 && !fired.current) {
+            fired.current = true;
+            tap();
+          }
+        },
+        onPanResponderRelease: () => {
+          if (fired.current) reply.current();
+          Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
+        },
+        onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [enabled, x]
+  );
+  return (
+    <View style={style} onLayout={(e) => onLayout(e.nativeEvent.layout.y)}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.swipeIcon,
+          {
+            opacity: x.interpolate({ inputRange: [0, 64], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [{ scale: x.interpolate({ inputRange: [0, 64], outputRange: [0.5, 1], extrapolate: 'clamp' }) }],
+          },
+        ]}
+      >
+        <Text style={styles.swipeText}>↩</Text>
+      </Animated.View>
+      <Animated.View style={{ transform: [{ translateX: x }] }} {...pan.panHandlers}>
+        {children}
+      </Animated.View>
     </View>
   );
 }
@@ -383,7 +624,62 @@ const styles = StyleSheet.create({
     borderWidth: outline,
     borderColor: colors.ink,
   },
-  actionBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 999, borderWidth: 2, borderColor: colors.ink },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actionBtn: {
+    flexGrow: 1,
+    minWidth: '22%',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: colors.ink,
+  },
+  seen: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.inkSoft, marginTop: 3 },
+  unreadRow: { alignItems: 'center', backgroundColor: colors.violetSoft, borderRadius: 999, paddingVertical: 4, marginVertical: 2 },
+  unreadText: { fontFamily: fonts.bodyBold, fontSize: 12, color: onBright },
+  jump: {
+    position: 'absolute',
+    right: 14,
+    bottom: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badge: {
+    position: 'absolute',
+    top: -8,
+    right: -6,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 5,
+    borderRadius: 11,
+    backgroundColor: colors.mint,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontFamily: fonts.bodyBold, fontSize: 11, color: onBright },
+  floatingNote: { position: 'absolute', bottom: 16, left: 0, right: 0, alignItems: 'center' },
+  typingRow: { position: 'absolute', left: 16, bottom: 6 },
+  typingText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 12,
+    color: colors.inkSoft,
+    backgroundColor: colors.paper,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  swipeIcon: { position: 'absolute', left: 4, top: 0, bottom: 0, justifyContent: 'center' },
+  swipeText: { fontFamily: fonts.bodyBold, fontSize: 20, color: colors.inkSoft },
   replyBar: {
     flexDirection: 'row',
     alignItems: 'center',

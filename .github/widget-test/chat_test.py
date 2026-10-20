@@ -55,6 +55,43 @@ if bar.exists:
     print('message bar bounds:', bar.info['bounds'], 'screen', w, h)
 d.press('back'); time.sleep(2); shot('keyboard-closed')
 
+# Swipe right on a message to reply.
+msg = d(textContains='Exam week bro')
+if msg.exists:
+    b = msg.info['bounds']
+    y = (b['top'] + b['bottom']) // 2
+    d.swipe(b['left'] + 20, y, b['left'] + 260, y, 0.35)
+    time.sleep(1.5); calm(); shot('swiped')
+    print('swipe opened reply bar:', d(description='Cancel reply').exists)
+    if d(description='Cancel reply').exists:
+        d(description='Cancel reply').click(); time.sleep(1)
+else:
+    print('message to swipe not found')
+
+# Long-press → "+" → full emoji picker → react with 🥹.
+zoya = d(textContains='Somebody book the table')
+if zoya.exists:
+    zoya.long_click(1.0); time.sleep(1.5); calm(); shot('menu')
+    if d(description='More emojis').exists:
+        d(description='More emojis').click(); time.sleep(1.5); shot('picker')
+        if d(description='React 🥹').exists:
+            d(description='React 🥹').click(); time.sleep(1.5)
+    print('🥹 reaction shown:', d(textContains='🥹').exists)
+    shot('reacted')
+
+# Send a message: Riya "types", has seen it, then replies; scroll up first to get the ↓ badge.
+tap(d(textStartsWith='Message'), 'message-bar-2'); time.sleep(2)
+d.send_keys('Booking for 6 at 7?'); time.sleep(1)
+tap(d(description='Send message'), 'send'); time.sleep(1.2); calm(); shot('typing')
+print('typing shown:', d(textContains='is typing').exists)
+d.press('back'); time.sleep(0.6)
+d.swipe(w * 0.5, h * 0.3, w * 0.5, h * 0.8, 0.2); time.sleep(2.5); calm(); shot('badge')
+print('badge shown:', d(descriptionContains='new messages').exists)
+if d(descriptionContains='Go to the latest').exists:
+    d(descriptionContains='Go to the latest').click(); time.sleep(1.5)
+shot('latest')
+print('seen by shown:', d(textContains='Seen by').exists, '| reply visible:', d(textContains='Haha').exists)
+
 # Floating date: drag the chat up a little and capture while it's moving.
 d.swipe(w * 0.5, h * 0.35, w * 0.5, h * 0.7, 0.25)
 shot('scrolling')

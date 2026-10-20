@@ -198,7 +198,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   ] = await Promise.all([
     c
       .from('group_members')
-      .select('user_id, color, role, joined_at, profiles(name, home_station, work_station, upi_id, birth_month, birth_day)')
+      .select('user_id, color, role, joined_at, chat_seen_at, profiles(name, home_station, work_station, upi_id, birth_month, birth_day)')
       .eq('group_id', gid)
       .order('joined_at'),
     c.rpc('group_scores', { gid }),
@@ -424,6 +424,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       upiId: m.profiles?.upi_id ?? null,
       birthday: m.profiles?.birth_month ? { month: m.profiles.birth_month, day: m.profiles.birth_day } : null,
       workStation: m.profiles?.work_station ?? null,
+      chatSeenAt: m.chat_seen_at ?? null,
     };
   });
 
@@ -434,7 +435,13 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   // The quoted message: from the link if it came back as a single row, otherwise from the loaded chat.
   const quoted = (m: any) => (m.rt && !Array.isArray(m.rt) ? m.rt : byId.get(String(m.reply_to)));
   const messages: Message[] = rows.map((m): Message => {
-    const base = { id: String(m.id), memberId: m.user_id ?? 'unknown', time: timeLabel(m.created_at), day: todayIST(Date.parse(m.created_at)) };
+    const base = {
+      id: String(m.id),
+      memberId: m.user_id ?? 'unknown',
+      time: timeLabel(m.created_at),
+      day: todayIST(Date.parse(m.created_at)),
+      at: String(m.created_at),
+    };
     if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
     if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
     if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
@@ -669,6 +676,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         text: row.body ?? '',
         time: timeLabel(row.created_at),
         day: todayIST(Date.parse(row.created_at)),
+        at: String(row.created_at),
         replyTo,
       };
       const isMyCopy = (m: Message) =>
@@ -687,6 +695,41 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       return { ...d, reactions: { ...d.reactions, [key]: emoji ? [...list, { memberId, emoji }] : list } };
     });
   }, []);
+
+  // "Seen" times change every time someone reads the chat, so they're patched in place (no reload).
+  const membersRef = useRef<Member[]>([]);
+  membersRef.current = data?.members ?? [];
+  const setSeen = useCallback((memberId: string, at: string | null) => {
+    setData((d) => (d ? { ...d, members: d.members.map((m) => (m.id === memberId ? { ...m, chatSeenAt: at } : m)) } : d));
+  }, []);
+
+  // Who's typing: each "typing" signal counts for 4 seconds; a message from them clears it.
+  const [typingMap, setTypingMap] = useState<Record<string, number>>({});
+  const channelRef = useRef<ReturnType<typeof db>['channel'] extends (...a: any) => infer C ? C | null : any>(null);
+  const lastTypingSent = useRef(0);
+  const stopTyping = useCallback((who: string) => {
+    setTypingMap((t) => {
+      if (!(who in t)) return t;
+      const next = { ...t };
+      delete next[who];
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    if (!Object.keys(typingMap).length) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setTypingMap((t) => {
+        const live = Object.fromEntries(Object.entries(t).filter(([, until]) => until > now));
+        return Object.keys(live).length === Object.keys(t).length ? t : live;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [typingMap]);
+
+  // Marking the chat as read is throttled: at most one call every few seconds while you're reading.
+  const lastSeenCall = useRef(0);
+  const seenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!groupId) return;
@@ -715,9 +758,17 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
+        if (table === 'messages' && change.eventType === 'INSERT') stopTyping(change.new?.user_id);
         if (table === 'messages' && change.eventType === 'INSERT' && change.new?.kind === 'text') addTextMessage(change.new);
+        else if (table === 'group_members' && change.eventType === 'UPDATE' && isSeenOnly(change.new))
+          setSeen(change.new.user_id, change.new.chat_seen_at);
         else reloadSoon();
       });
+    }
+    // Only someone's "last read" time changed (same colour and role as we have): no reload needed.
+    function isSeenOnly(row: any) {
+      const m = membersRef.current.find((x) => x.id === row?.user_id);
+      return !!m && m.color === row.color && (m.role ?? 'member') === row.role;
     }
     // Reactions also skip the full reload: they're applied straight to the list.
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, (change: any) => {
@@ -739,14 +790,21 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, reloadSoon);
     }
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, reloadSoon);
+    channel.on('broadcast', { event: 'typing' }, ({ payload }: any) => {
+      const who = payload?.u;
+      if (typeof who === 'string' && who !== uid) setTypingMap((t) => ({ ...t, [who]: Date.now() + 4000 }));
+    });
     channel.subscribe();
+    channelRef.current = channel;
     // Live updates pause while the app is in the background, so catch up when it comes back.
     const resume = AppState.addEventListener('change', (s) => s === 'active' && reloadSoon());
     return () => {
       resume.remove();
+      channelRef.current = null;
+      setTypingMap({});
       db().removeChannel(channel);
     };
-  }, [groupId, reload, reloadSoon, addTextMessage, setReaction]);
+  }, [groupId, uid, reload, reloadSoon, addTextMessage, setReaction, setSeen, stopTyping]);
 
   // Keep the next week of notifications in step with the group.
   useEffect(() => {
@@ -1049,7 +1107,17 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
                 ...d,
                 messages: [
                   ...d.messages,
-                  { id: tempId, type: 'text', memberId: uid!, text, time: 'Sending…', day: todayIST(), pending: true, replyTo },
+                  {
+                    id: tempId,
+                    type: 'text',
+                    memberId: uid!,
+                    text,
+                    time: 'Sending…',
+                    day: todayIST(),
+                    at: new Date().toISOString(),
+                    pending: true,
+                    replyTo,
+                  },
                 ],
               }
             : d
@@ -1097,12 +1165,26 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       markChatSeen: () => {
         if (!gid) return;
         clearChatNotification(gid);
-        db()
-          .rpc('mark_chat_seen', { gid })
-          .then(
-            () => {},
-            () => {}
-          );
+        const call = () => {
+          lastSeenCall.current = Date.now();
+          seenTimer.current = null;
+          db()
+            .rpc('mark_chat_seen', { gid })
+            .then(
+              () => {},
+              () => {}
+            );
+        };
+        if (Date.now() - lastSeenCall.current > 4000) call();
+        else if (!seenTimer.current) seenTimer.current = setTimeout(call, 4000);
+      },
+      typing: Object.entries(typingMap)
+        .filter(([id, until]) => until > Date.now() && id !== uid && !(data?.blocked ?? []).includes(id))
+        .map(([id]) => id),
+      sendTyping: () => {
+        if (!channelRef.current || Date.now() - lastTypingSent.current < 2500) return;
+        lastTypingSent.current = Date.now();
+        channelRef.current.send({ type: 'broadcast', event: 'typing', payload: { u: uid } }).catch(() => {});
       },
       deleteMessage: async (messageId) => {
         setData((d) => (d ? { ...d, messages: d.messages.filter((m) => m.id !== messageId) } : d));
@@ -1402,7 +1484,25 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           if (error) throw error;
         }),
     };
-  }, [authChecked, session, groups, group, groupId, data, uid, today, busy, toast, act, show, revealed, addTextMessage, setReaction, prefs]);
+  }, [
+    authChecked,
+    session,
+    groups,
+    group,
+    groupId,
+    data,
+    uid,
+    today,
+    busy,
+    toast,
+    act,
+    show,
+    revealed,
+    addTextMessage,
+    setReaction,
+    prefs,
+    typingMap,
+  ]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
