@@ -1,6 +1,6 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -20,13 +20,13 @@ import { ChatScreen } from './src/screens/ChatScreen';
 import { PlansScreen } from './src/screens/PlansScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
 import { UsScreen } from './src/screens/UsScreen';
-import { colors, isDark, type } from './src/theme';
+import { colors, isDark } from './src/theme';
 import { onNotificationTap } from './src/lib/notifications';
 import { installGlobalErrorReporting } from './src/lib/errors';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
-import { tr } from './src/lib/i18n';
+import { LaunchLoader } from './src/components/LaunchLoader';
 
 installGlobalErrorReporting();
 
@@ -34,6 +34,8 @@ function Main() {
   const { status, toast, switchGroup, groups } = useStore();
   const [tab, setTab] = useState<TabKey>('today');
   const [invite, clearInvite] = usePendingInvite();
+  // The launch animation stays until your group has loaded, then fades out over the app.
+  const [loaderGone, setLoaderGone] = useState(false);
   const invitedTo = invite ? groups.find((g) => g.inviteCode === invite) : undefined;
 
   // An invite link for a group you're already in just opens that group.
@@ -59,12 +61,7 @@ function Main() {
 
   let body: React.ReactNode;
   if (status === 'loading') {
-    body = (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color={colors.violet} />
-        <Text style={type.small}>{tr('Loading your group…')}</Text>
-      </View>
-    );
+    body = null;
   } else if (status === 'signedOut') {
     body = <SignInScreen invited={!!invite} />;
   } else if (status === 'needsGroup') {
@@ -89,6 +86,7 @@ function Main() {
   return (
     <View style={{ flex: 1 }}>
       {body}
+      {!loaderGone && <LaunchLoader done={status !== 'loading'} onGone={() => setLoaderGone(true)} />}
       <UpdateBanner />
       <ToastBanner toast={toast} />
     </View>
@@ -103,7 +101,14 @@ export default function App() {
     DMSans_500Medium,
     DMSans_700Bold,
   });
-  if (!loaded) return <View style={styles.root} />;
+  if (!loaded)
+    return (
+      <SafeAreaProvider>
+        <View style={styles.root}>
+          <LaunchLoader />
+        </View>
+      </SafeAreaProvider>
+    );
 
   return (
     <SafeAreaProvider>
@@ -131,5 +136,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paper,
     ...(Platform.OS === 'web' ? { height: '100%' } : null),
   },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
 });

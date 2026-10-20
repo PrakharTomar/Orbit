@@ -797,6 +797,7 @@ export const HINGLISH: Record<string, string> = {
   'Pledge kept!': 'Pledge nibhaya!',
   'Former member': 'Purana member',
   'Loading your group…': 'Tumhara group load ho raha hai…',
+  'Still connecting…': 'Abhi connect ho raha hai…',
   'Sign in first': 'Pehle sign in karo',
   'No group has that invite code': 'Is invite code ka koi group nahi hai',
   'This group is full (15 members)': 'Yeh group full hai (15 members)',
