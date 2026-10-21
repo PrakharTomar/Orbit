@@ -86,6 +86,7 @@ export function PartyRound({ round, onClose }: { round: LiveRound; onClose: () =
   const def = partyDef(round.gameId as PartyGameId);
   const { handle: h, begin, finish } = usePartySession(round);
   const [scrollOn, setScrollOn] = useState(true);
+  const [settings, setSettings] = useState<Record<string, any>>(() => defaults(def.settings));
   const status = h?.ctx.round.status ?? round.status;
   const chip = status === 'lobby' ? { label: tr('Waiting to start'), color: colors.sun } : status === 'playing' ? { label: tr('Playing now'), color: colors.mint } : { label: tr('Game over'), color: colors.card };
 
@@ -107,7 +108,7 @@ export function PartyRound({ round, onClose }: { round: LiveRound; onClose: () =
       <ScrollLock.Provider value={(locked) => setScrollOn(!locked)}>
         <ScrollView scrollEnabled={scrollOn} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           {status === 'lobby' ? (
-            <Lobby def={def} round={round} begin={begin} />
+            <Lobby def={def} round={round} settings={settings} setSettings={setSettings} />
           ) : h ? (
             <Playing h={h} finish={finish} />
           ) : (
@@ -115,6 +116,7 @@ export function PartyRound({ round, onClose }: { round: LiveRound; onClose: () =
           )}
         </ScrollView>
       </ScrollLock.Provider>
+      {status === 'lobby' && <LobbyActions def={def} round={round} onStart={() => begin(settings)} />}
     </>
   );
 }
@@ -123,17 +125,24 @@ export function PartyRound({ round, onClose }: { round: LiveRound; onClose: () =
 // Lobby
 // ---------------------------------------------------------------------------
 
-function Lobby({ def, round, begin }: { def: PartyDef; round: LiveRound; begin: (s: Record<string, unknown>) => Promise<boolean> }) {
-  const { me, members, joinRound, endRound, busy } = useStore();
-  const [settings, setSettings] = useState<Record<string, any>>(() => defaults(def.settings));
+function Lobby({
+  def,
+  round,
+  settings,
+  setSettings,
+}: {
+  def: PartyDef;
+  round: LiveRound;
+  settings: Record<string, any>;
+  setSettings: (s: Record<string, any>) => void;
+}) {
+  const { me, members, endRound } = useStore();
   const host = round.startedBy === me.id;
-  const joined = round.players.some((p) => p.id === me.id);
   const enough = round.players.length >= def.minPlayers;
   const hostName = (members.find((m) => m.id === round.startedBy) ?? UNKNOWN_MEMBER).name;
   return (
     <View style={{ gap: 14 }}>
       <Text style={[type.body, { fontFamily: fonts.bodyMedium }]}>{tr(def.tagline)}</Text>
-      <HowTo def={def} />
       <Panel>
         <Text style={type.heading}>{tr('Who’s in ({0})', round.players.length)}</Text>
         <View style={styles.people}>
@@ -163,13 +172,27 @@ function Lobby({ def, round, begin }: { def: PartyDef; round: LiveRound; begin: 
           )}
         </Panel>
       )}
+      <HowTo def={def} />
+      {host && (
+        <Pressable onPress={() => endRound(round.id)} accessibilityRole="button">
+          <Text style={styles.link}>{tr('Cancel this game')}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Pinned under the lobby, so Start / Join is always in reach. */
+function LobbyActions({ def, round, onStart }: { def: PartyDef; round: LiveRound; onStart: () => void }) {
+  const { me, members, joinRound, busy } = useStore();
+  const host = round.startedBy === me.id;
+  const joined = round.players.some((p) => p.id === me.id);
+  const enough = round.players.length >= def.minPlayers;
+  const hostName = (members.find((m) => m.id === round.startedBy) ?? UNKNOWN_MEMBER).name;
+  return (
+    <View style={styles.footer}>
       {host ? (
-        <>
-          <Button label={enough ? tr('Start game') : tr('Need {0} players to start', def.minPlayers)} disabled={!enough || busy} onPress={() => begin(settings)} />
-          <Pressable onPress={() => endRound(round.id)} accessibilityRole="button">
-            <Text style={styles.link}>{tr('Cancel this game')}</Text>
-          </Pressable>
-        </>
+        <Button label={enough ? tr('Start game') : tr('Need {0} players to start', def.minPlayers)} disabled={!enough || busy} onPress={onStart} />
       ) : joined ? (
         <Waiting text={tr('You’re in! {0} will start the game soon.', hostName)} />
       ) : (
@@ -356,6 +379,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     backgroundColor: colors.paper,
   },
+  footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 2, borderTopColor: colors.line, backgroundColor: colors.paper },
   link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.danger, textDecorationLine: 'underline', textAlign: 'center' },
   softLink: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
