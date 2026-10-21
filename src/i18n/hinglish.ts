@@ -2,6 +2,9 @@
 // A phrase missing here shows in English. {0}, {1}… are filled in by the app; {group} by reminders.
 // To add or fix one: keep the English key exactly as it is in the code and change only the right side.
 export const HINGLISH: Record<string, string> = {
+  'Add a photo': 'Photo daalo',
+  'Take photo': 'Photo kheencho',
+  'Choose from gallery': 'Gallery se chuno',
   'Play today’s game': 'Aaj ka game khelo',
   '🎨 My Color Hunt: {0}': '🎨 Mera Color Hunt: {0}',
   '🧩 My Photo Bingo': '🧩 Mera Photo Bingo',
