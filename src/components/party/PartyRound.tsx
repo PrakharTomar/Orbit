@@ -117,6 +117,7 @@ export function PartyRound({ round, onClose }: { round: LiveRound; onClose: () =
         </ScrollView>
       </ScrollLock.Provider>
       {status === 'lobby' && <LobbyActions def={def} round={round} onStart={() => begin(settings)} />}
+      {h && status === 'playing' && h.ctx.round.kind === 'reveal' && <RevealActions h={h} finish={finish} />}
     </>
   );
 }
@@ -178,6 +179,29 @@ function Lobby({
           <Text style={styles.link}>{tr('Cancel this game')}</Text>
         </Pressable>
       )}
+    </View>
+  );
+}
+
+/** Pinned under a reveal: the host carries on (or finishes); everyone else sees who they're waiting for. */
+function RevealActions({ h, finish }: { h: PartyHandle; finish: () => Promise<void> }) {
+  const { busy } = useStore();
+  const hasNext = !!h.def.nextMatch(h.ctx);
+  const scored = !!h.def.scores;
+  if (!h.isHost) {
+    if (h.def.id === 'would-you-rather') return null;
+    return (
+      <View style={styles.footer}>
+        <Waiting text={tr('Waiting for {0} to carry on…', h.nameOf(h.round.startedBy))} />
+      </View>
+    );
+  }
+  const nextLabel =
+    h.def.id === 'story' ? tr('Write another story') : h.def.id === 'would-you-rather' ? tr('Next question') : h.def.id === 'spy' ? tr('Next game') : tr('Next round');
+  return (
+    <View style={[styles.footer, styles.footerRow]}>
+      <Button label={scored ? tr('Finish & post') : tr('Finish')} variant={hasNext ? 'secondary' : 'primary'} onPress={finish} disabled={busy} style={{ flex: 1 }} />
+      {hasNext && <Button label={nextLabel} onPress={h.skip} disabled={busy} style={{ flex: 1.3 }} />}
     </View>
   );
 }
@@ -273,7 +297,6 @@ function Playing({ h, finish }: { h: PartyHandle; finish: () => Promise<void> })
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [rules, setRules] = useState(false);
   const scored = !!h.def.scores;
-  const hasNext = reveal && !!h.def.nextMatch(h.ctx);
   const canSkip = !reveal && !done && r.kind !== 'setup' && !!h.def.next(h.ctx);
 
   // The timer bar's full length: the most seconds seen for this step.
@@ -309,19 +332,6 @@ function Playing({ h, finish }: { h: PartyHandle; finish: () => Promise<void> })
       )}
 
       <GameArea h={h} />
-
-      {reveal && !done && (
-        <View style={{ gap: 8 }}>
-          {h.isHost ? (
-            <>
-              {hasNext && <Button label={h.def.id === 'story' ? tr('Write another story') : h.def.id === 'would-you-rather' ? tr('Next question') : h.def.id === 'spy' ? tr('Next game') : tr('Next round')} onPress={h.skip} disabled={busy} />}
-              <Button label={scored ? tr('Finish & post results') : tr('Finish')} variant={hasNext ? 'secondary' : 'primary'} onPress={finish} disabled={busy} />
-            </>
-          ) : (
-            h.def.id !== 'would-you-rather' && <Waiting text={tr('Waiting for {0} to carry on…', h.nameOf(h.round.startedBy))} />
-          )}
-        </View>
-      )}
 
       {scored && (r.match > 1 || reveal || done) && <Leaderboard h={h} title={done ? tr('Final scores') : tr('Leaderboard')} highlight={reveal ? r.match : undefined} />}
 
@@ -379,6 +389,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
     backgroundColor: colors.paper,
   },
+  footerRow: { flexDirection: 'row', gap: 10 },
   footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 2, borderTopColor: colors.line, backgroundColor: colors.paper },
   link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.danger, textDecorationLine: 'underline', textAlign: 'center' },
   softLink: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
