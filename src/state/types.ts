@@ -1,9 +1,10 @@
 // What every screen can read and do. Two versions implement it:
 // sampleStore (the demo group, used in the web preview) and liveStore (real data from Supabase).
 import { ImageSourcePropType } from 'react-native';
-import { TodayGame, WeeklyGame } from '../lib/daily';
+import { GameId, TodayGame, WeeklyGame } from '../lib/daily';
 import { NotifyPrefs } from '../lib/notifyPrefs';
 import { tr } from '../lib/i18n';
+import type { PartyGameId, PartyState, StepSpec } from '../party/types';
 
 /** The quick row of reactions; "+" opens the full picker, and any emoji works. */
 export const REACTIONS: string[] = ['❤️', '😂', '🔥', '😮', '😢', '👏'];
@@ -87,7 +88,54 @@ export type Message = { day?: string; at?: string } & (
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
   | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string }
   | { id: string; type: 'pledge'; time: string; pledgeId: string; memberId: string }
+  | {
+      id: string;
+      type: 'photo';
+      time: string;
+      memberId: string;
+      photo: ImageSourcePropType | null;
+      caption?: string;
+      pending?: boolean;
+      replyTo?: ReplyRef;
+    }
+  | { id: string; type: 'audio'; time: string; memberId: string; url: string | null; durationMs: number; pending?: boolean; replyTo?: ReplyRef }
+  | { id: string; type: 'round'; time: string; memberId: string; roundId: string }
 );
+
+/** A live round: a game the group plays together, any time. Its moves are prefixed 'live:<code>:'. */
+export type LiveRound = {
+  id: string;
+  code: string;
+  gameId: GameId | PartyGameId;
+  status: 'lobby' | 'playing' | 'done';
+  startedBy: string | null;
+  createdAt: string;
+  players: { id: string; doneAt: string | null }[]; // in the order they joined
+  entries: GameEntry[]; // this round's moves, with the 'live:<code>:' prefix removed from gameId
+};
+
+/** Party games talk to the referee (the database, or a local one in the demo) through this. */
+export type PartyApi = {
+  load: (roundId: string) => Promise<PartyState | null>;
+  /** Calls onChange whenever anything in the session changes. Returns a function that stops watching. */
+  watch: (roundId: string, onChange: () => void) => () => void;
+  begin: (roundId: string, settings: Record<string, unknown>, first: StepSpec) => Promise<boolean>;
+  move: (roundId: string, kind: string, value?: string | null, target?: string | null, num?: number | null) => Promise<boolean>;
+  /** Moves the session on. Quiet: returns false if someone else already did, or it isn't time yet. */
+  advance: (roundId: string, fromMatch: number, fromStep: number, next: StepSpec) => Promise<boolean>;
+  spySetup: (roundId: string, crowd: string | null, odd: string | null, spies: string[] | null) => Promise<boolean>;
+};
+
+/** Something the group wants to do together. Ticking it off needs a photo. */
+export type BucketItem = {
+  id: string;
+  title: string;
+  createdBy: string | null;
+  createdAt: number;
+  doneAt: number | null;
+  doneBy: string | null;
+  photo: ImageSourcePropType | null;
+};
 
 export type Prediction = { memberId: string; willHappen: boolean; stake: number };
 
@@ -286,7 +334,21 @@ export type Store = {
   weekly: WeeklyState;
   playEntry: (input: PlayInput) => Promise<boolean>; // true when saved
   revealed: Record<string, string | null>; // "<game>|<author>|<day>" -> secret, once you may see it
-  revealSecret: (gameId: 'two-truths' | 'hum-it', authorId: string) => Promise<void>;
+  revealSecret: (gameId: string, authorId: string) => Promise<void>; // 'two-truths', 'hum-it', or a live round's 'live:<code>:<game>'
+
+  rounds: LiveRound[]; // live rounds from the last two days, newest first
+  startRound: (gameId: GameId | PartyGameId) => Promise<string | null>; // the new round's id
+  joinRound: (roundId: string) => Promise<void>;
+  beginRound: (roundId: string) => Promise<void>;
+  finishMyRound: (roundId: string) => Promise<void>;
+  endRound: (roundId: string) => Promise<void>;
+  liveRound?: LiveRound; // set inside a live round's screen
+  party: PartyApi;
+
+  bucket: BucketItem[]; // the group's bucket list, newest first
+  addBucketItem: (title: string) => Promise<void>;
+  removeBucketItem: (id: string) => Promise<void>;
+  completeBucketItem: (id: string, photoUri: string) => Promise<void>;
   practice: boolean; // true inside a practice round
 
   question: string;
@@ -296,6 +358,8 @@ export type Store = {
 
   messages: Message[];
   sendMessage: (text: string, replyTo?: ReplyRef) => Promise<void>;
+  sendPhoto: (uri: string, caption?: string, replyTo?: ReplyRef) => Promise<void>;
+  sendAudio: (uri: string, durationMs: number, replyTo?: ReplyRef) => Promise<void>;
   reactions: Record<string, Reaction[]>; // "message:<id>" or "post:<id>" -> everyone's reactions
   react: (kind: 'message' | 'post', id: string, emoji: Emoji | null) => Promise<void>; // null removes yours
 

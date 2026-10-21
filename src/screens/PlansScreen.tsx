@@ -9,6 +9,7 @@ import { PlanFollowThrough } from '../components/PlanFollowThrough';
 import { dayIST, dayName, weekdayShort } from '../lib/dates';
 import { timeWords } from '../lib/notifications';
 import { useStore } from '../state/store';
+import { BucketList } from '../components/BucketList';
 import { NewPlan, Plan, planStatus, Rsvp, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, sticker, textOn, type } from '../theme';
 import { tr } from '../lib/i18n';
@@ -122,6 +123,10 @@ export function PlansScreen() {
             style={{ marginTop: 20 }}
           />
         )}
+      </View>
+
+      <View style={{ marginTop: 32 }}>
+        <BucketList onPlan={(title) => openForm({ title })} />
       </View>
 
       {past.length > 0 && (

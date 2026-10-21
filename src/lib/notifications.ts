@@ -204,12 +204,12 @@ export async function scheduleWeek(opts: {
         kind: 'weekly',
       });
     }
-    if (weekday === 0) {
+    if (weekday === 0 && weeklyGame(day).id === 'secret-mission') {
       planned.push({
-        at: istMoment(day, '19:00'),
-        title: tr('🎧 The Sunday episode is ready'),
-        body: tr('Hear everyone’s week in their own voice.'),
-        tab: 'us',
+        at: istMoment(day, '10:00'),
+        title: tr('🕵️ Missions revealed!'),
+        body: tr('See who had you, and their proof. Play tab.'),
+        tab: 'play',
         kind: 'weekly',
       });
     }

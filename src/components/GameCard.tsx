@@ -106,13 +106,15 @@ export function GameCard() {
 }
 
 function PhotoGrid() {
-  const { gameState, fillCell, busy } = useStore();
+  const { gameState, fillCell, busy, liveRound, me } = useStore();
   const { game, myCells } = gameState;
   const bingo = game.id === 'photo-bingo' ? game.prompts : null;
   const accent = game.id === 'color-hunt' ? game.colorHex : colors.violet;
 
+  // In a live round, your grid is locked once you've tapped Done or the game is over.
+  const locked = !!liveRound && (liveRound.status === 'done' || liveRound.players.some((p) => p.id === me.id && p.doneAt));
   async function onCell(i: number) {
-    if (busy) return;
+    if (busy || locked) return;
     const uri = await pickPhoto();
     if (uri) await fillCell(i, uri);
   }
@@ -122,9 +124,11 @@ function PhotoGrid() {
       <Text style={[type.body, { marginTop: 4, marginBottom: 14 }]}>
         {game.id === 'color-hunt' ? (
           <>
-            Find 9 things that are <Text style={{ fontFamily: fonts.bodyBold, color: game.colorHex }}>{game.colorName}</Text> before midnight. Tap a
-            square to add a photo.
+            Find 9 things that are <Text style={{ fontFamily: fonts.bodyBold, color: game.colorHex }}>{game.colorName}</Text>
+            {liveRound ? '' : ' before midnight'}. Tap a square to add a photo.
           </>
+        ) : liveRound ? (
+          tr('Snap a photo for every square. Tap a square to add one.')
         ) : (
           tr('Snap a photo for every square before midnight. Tap a square to add one.')
         )}

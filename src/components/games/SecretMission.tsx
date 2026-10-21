@@ -1,16 +1,20 @@
 // Secret Mission (weekly): everyone gets a secret target and a sneaky task. Do it without getting caught,
 // guess who's after you, and on Sunday all missions are revealed.
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { useStore } from '../../state/store';
 import { weekdayIndex } from '../../lib/dates';
 import { colors, type } from '../../theme';
 import { Avatar, Button, Chip } from '../ui';
 import { gameStyles, MemberPicker, useMembers } from './shared';
 import { tr } from '../../lib/i18n';
+import { pickPhoto } from '../../lib/pickPhoto';
+import { PlayButton, Recorder } from '../Voice';
+import { GameEntry } from '../../state/types';
 
 export function SecretMission() {
-  const { weekly, me, playEntry, busy, today } = useStore();
+  const { weekly, me, playEntry, busy, today, voiceSupported } = useStore();
+  const [recordingProof, setRecordingProof] = useState(false);
   const { byId, nameOf, others } = useMembers();
   const [shown, setShown] = useState(false);
   const [showPast, setShowPast] = useState(false);
@@ -18,6 +22,9 @@ export function SecretMission() {
   const sunday = weekdayIndex(today) === 0;
 
   const done = (id: string) => entries.some((e) => e.gameId === 'secret-mission' && e.memberId === id);
+  // Proof (a photo or a voice note) stays hidden from everyone else until Sunday.
+  const proofOf = (id: string) => entries.find((e) => e.gameId === 'secret-mission:proof' && e.memberId === id) ?? null;
+  const myProof = proofOf(me.id);
   const mySpot =
     entries
       .filter((e) => e.gameId === 'secret-mission:spot' && e.memberId === me.id)
@@ -52,6 +59,47 @@ export function SecretMission() {
             )}
           </Pressable>
 
+          <View style={{ gap: 8 }}>
+            <Text style={type.bodyStrong}>{tr('Your proof')}</Text>
+            <Text style={type.small}>
+              {tr('Add a photo or a voice note that proves you did it (the selfie you got, the audio you recorded). Everyone sees it on Sunday.')}
+            </Text>
+            {myProof && <Proof entry={myProof} />}
+            {recordingProof ? (
+              <Recorder
+                intro={tr('Record your proof, up to a minute.')}
+                sendLabel={tr('Save proof')}
+                onCancel={() => setRecordingProof(false)}
+                onSend={async (uri, ms) => {
+                  setRecordingProof(false);
+                  await playEntry({ gameId: 'secret-mission:proof', audio: { uri, ms }, toast: tr('Proof saved. Revealed on Sunday.') });
+                }}
+              />
+            ) : (
+              <View style={gameStyles.row}>
+                <Button
+                  label={myProof?.photo ? tr('📷 Change photo') : tr('📷 Add a photo')}
+                  small
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={async () => {
+                    const uri = await pickPhoto();
+                    if (uri) await playEntry({ gameId: 'secret-mission:proof', photoUri: uri, toast: tr('Proof saved. Revealed on Sunday.') });
+                  }}
+                />
+                {voiceSupported && (
+                  <Button
+                    label={myProof?.audioUrl ? tr('🎙️ Re-record') : tr('🎙️ Voice note')}
+                    small
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() => setRecordingProof(true)}
+                  />
+                )}
+              </View>
+            )}
+          </View>
+
           <View style={gameStyles.row}>
             {done(me.id) ? (
               <Chip label={tr('Mission done')} color={colors.mint} />
@@ -59,11 +107,13 @@ export function SecretMission() {
               <Button
                 label={tr('I did it')}
                 small
-                disabled={busy}
+                disabled={busy || !myProof}
                 onPress={() => playEntry({ gameId: 'secret-mission', value: 'done', toast: tr('+10  Mission done!') })}
               />
             )}
-            <Text style={[type.small, { flex: 1 }]}>{tr('Missions are revealed on Sunday.')}</Text>
+            <Text style={[type.small, { flex: 1 }]}>
+              {!done(me.id) && !myProof ? tr('Add your proof first.') : tr('Missions are revealed on Sunday.')}
+            </Text>
           </View>
 
           <View style={{ gap: 8 }}>
@@ -108,6 +158,15 @@ export function SecretMission() {
                 {thisWeek && done(r.memberId) && <Chip label={tr('Done')} color={colors.mint} />}
               </View>
             ))}
+            {thisWeek &&
+              reveal
+                .filter((r) => proofOf(r.memberId))
+                .map((r) => (
+                  <View key={`proof-${r.memberId}`} style={{ gap: 4 }}>
+                    <Text style={type.small}>{tr('{0}’s proof', nameOf(r.memberId))}</Text>
+                    <Proof entry={proofOf(r.memberId)!} />
+                  </View>
+                ))}
           </View>
         ) : (
           <Pressable onPress={() => setShowPast(true)} accessibilityRole="button">
@@ -116,4 +175,18 @@ export function SecretMission() {
         ))}
     </View>
   );
+}
+
+/** A mission proof: the photo, or a play button for the voice note. */
+function Proof({ entry }: { entry: GameEntry }) {
+  if (entry.photo)
+    return <Image source={entry.photo} style={{ width: 180, height: 180, borderRadius: 14, borderWidth: 2, borderColor: colors.ink }} />;
+  if (entry.audioUrl)
+    return (
+      <View style={gameStyles.row}>
+        <PlayButton playKey={`proof-${entry.memberId}-${entry.day}`} url={entry.audioUrl} label={tr('proof')} />
+        <Text style={type.small}>{tr('Voice note')}</Text>
+      </View>
+    );
+  return null;
 }
