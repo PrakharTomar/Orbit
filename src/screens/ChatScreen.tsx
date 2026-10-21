@@ -7,6 +7,7 @@ import {
   Image,
   PanResponder,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -20,7 +21,10 @@ import {
 } from 'react-native';
 import { Avatar, Card, Chip } from '../components/ui';
 import { Collage } from '../components/Collage';
-import { VoiceBubble } from '../components/Voice';
+import { PlayButton, Recorder, VoiceBubble } from '../components/Voice';
+import { pickPhoto } from '../lib/pickPhoto';
+import { shareImage } from '../lib/sharePhoto';
+import { formatDuration } from '../lib/voice';
 import { byLabel } from '../components/Pledges';
 import { ChevronDown, SendIcon } from '../components/Icons';
 import * as Clipboard from 'expo-clipboard';
@@ -52,7 +56,7 @@ export function chatDayLabel(day: string, now = Date.now()): string {
 export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
     useStore();
-  const { markChatSeen, typing, sendTyping } = useStore();
+  const { markChatSeen, typing, sendTyping, sendPhoto, sendAudio, voiceSupported } = useStore();
   // While you're on this screen the group's notification is cleared and its unread count reset,
   // including for messages that arrive while you're reading.
   useEffect(() => {
@@ -158,8 +162,8 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   }
 
   function startReply(msg: Message) {
-    if (msg.type !== 'text' && msg.type !== 'voice') return;
-    setReplyTo({ kind: 'message', id: msg.id, memberId: msg.memberId, text: msg.type === 'text' ? msg.text : tr('Voice note') });
+    if (msg.type === 'plan' || msg.type === 'pledge') return;
+    setReplyTo({ kind: 'message', id: msg.id, memberId: msg.memberId, text: previewText(msg) });
     setPicked(null);
     setTimeout(() => input.current?.focus(), 50);
   }
@@ -179,7 +183,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   const [copied, setCopied] = useState(false);
 
   // ---- Seen by: under your latest message, who has opened the chat since you sent it.
-  const myLast = [...messages].reverse().find((m) => m.memberId === me.id && (m.type === 'text' || m.type === 'voice') && m.at);
+  const myLast = [...messages].reverse().find((m) => m.memberId === me.id && m.type !== 'plan' && m.type !== 'pledge' && m.at);
   const others = members.filter((m) => m.id !== me.id);
   const seenBy =
     myLast && !(myLast.type === 'text' && myLast.pending)
@@ -209,8 +213,29 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
         ? tr('{0} and {1} are typing…', typingNames[0], typingNames[1])
         : tr('{0} people are typing…', typingNames.length);
 
+  // ---- Photos and voice notes
+  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [viewing, setViewing] = useState<Extract<Message, { type: 'photo' }> | null>(null);
+  async function attach() {
+    const uri = await pickPhoto();
+    if (uri) {
+      setPendingPhoto(uri);
+      setTimeout(() => input.current?.focus(), 50);
+    }
+  }
+
   async function send() {
     const text = draft.trim();
+    if (pendingPhoto) {
+      const uri = pendingPhoto;
+      setPendingPhoto(null);
+      setDraft('');
+      const reply = replyTo ?? undefined;
+      setReplyTo(null);
+      await sendPhoto(uri, text || undefined, reply);
+      return;
+    }
     if (!text || busy) return;
     setDraft('');
     const reply = replyTo ?? undefined;
@@ -263,8 +288,8 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
     }
     const mine = msg.memberId === me.id;
     const sender = byId(msg.memberId);
-    const sameAsPrev = (prev?.type === 'text' || prev?.type === 'voice') && prev.memberId === msg.memberId;
-    const pending = msg.type === 'text' && msg.pending;
+    const sameAsPrev = !!prev && prev.type !== 'plan' && prev.type !== 'pledge' && prev.memberId === msg.memberId;
+    const pending = 'pending' in msg && !!msg.pending;
     const list = reactions[`message:${msg.id}`];
     return (
       <SwipeToReply
@@ -300,11 +325,38 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
                   {sender.title ? <Text style={styles.senderTitle}> · {sender.title}</Text> : null}
                 </Text>
               )}
-              {msg.type === 'text' && msg.replyTo && (
+              {msg.type !== 'voice' && msg.replyTo && (
                 <Quote reply={msg.replyTo} mine={mine} onPress={msg.replyTo.kind === 'message' ? () => jumpTo(msg.replyTo!.id) : undefined} />
               )}
               {msg.type === 'voice' ? (
                 <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
+              ) : msg.type === 'photo' ? (
+                <>
+                  {msg.photo ? (
+                    <Pressable
+                      onPress={() => setViewing(msg)}
+                      onLongPress={() => {
+                        tap();
+                        setPicked(msg);
+                      }}
+                      delayLongPress={300}
+                      disabled={pending}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel={tr('Open photo')}
+                    >
+                      <Image source={msg.photo} style={styles.chatPhoto} />
+                    </Pressable>
+                  ) : (
+                    <Text style={[type.small, mine && { color: colors.onAccentSoft }]}>{tr('This photo is no longer available.')}</Text>
+                  )}
+                  {msg.caption ? <Text style={[type.body, { marginTop: 6 }, mine && { color: colors.onAccent }]}>{msg.caption}</Text> : null}
+                </>
+              ) : msg.type === 'audio' ? (
+                <View style={styles.audioRow}>
+                  <PlayButton playKey={`chat-${msg.id}`} url={msg.url} label={tr('voice note')} />
+                  <View style={[styles.wave, { backgroundColor: mine ? colors.onAccentSoft : colors.inkSoft }]} />
+                  <Text style={[styles.audioLen, mine && { color: colors.onAccent }]}>{formatDuration(msg.durationMs)}</Text>
+                </View>
               ) : (
                 <Text style={[type.body, mine && { color: colors.onAccent }]}>{msg.text}</Text>
               )}
@@ -429,10 +481,10 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             </View>
           )}
         </View>
-        {picked && (picked.type === 'text' || picked.type === 'voice') && (
+        {picked && picked.type !== 'plan' && picked.type !== 'pledge' && (
           <View style={styles.actions}>
             <Text style={type.small} numberOfLines={1}>
-              {picked.memberId === me.id ? tr('You') : byId(picked.memberId).name}: {picked.type === 'text' ? picked.text : tr('Voice note')}
+              {picked.memberId === me.id ? tr('You') : byId(picked.memberId).name}: {previewText(picked)}
             </Text>
             <ReactionBar
               mine={reactions[`message:${picked.id}`]?.find((r) => r.memberId === me.id)?.emoji ?? null}
@@ -458,6 +510,19 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
                   accessibilityRole="button"
                 >
                   <Text style={type.bodyStrong}>{tr('Copy')}</Text>
+                </Pressable>
+              )}
+              {picked.type === 'photo' && photoUri(picked) && (
+                <Pressable
+                  onPress={() => {
+                    const uri = photoUri(picked);
+                    setPicked(null);
+                    if (uri) shareImage(uri);
+                  }}
+                  style={styles.actionBtn}
+                  accessibilityRole="button"
+                >
+                  <Text style={type.bodyStrong}>{tr('Save / share')}</Text>
                 </Pressable>
               )}
               {(picked.memberId === me.id || isAdmin) && !picked.id.startsWith('tmp-') && (
@@ -503,7 +568,39 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             </Pressable>
           </View>
         )}
+        {pendingPhoto && (
+          <View style={styles.replyBar}>
+            <Image source={{ uri: pendingPhoto }} style={styles.pendingThumb} />
+            <Text style={[type.small, { flex: 1 }]}>{tr('Add a caption, then send.')}</Text>
+            <Pressable
+              onPress={() => setPendingPhoto(null)}
+              accessibilityRole="button"
+              accessibilityLabel={tr('Remove photo')}
+              style={{ padding: 6 }}
+            >
+              <Text style={type.bodyStrong}>✕</Text>
+            </Pressable>
+          </View>
+        )}
+        {recording && (
+          <View style={styles.actions}>
+            <Recorder
+              intro={tr('Tap the button and talk. Up to a minute.')}
+              sendLabel={tr('Send voice note')}
+              onCancel={() => setRecording(false)}
+              onSend={async (uri, ms) => {
+                setRecording(false);
+                const reply = replyTo ?? undefined;
+                setReplyTo(null);
+                await sendAudio(uri, ms, reply);
+              }}
+            />
+          </View>
+        )}
         <View style={styles.composer}>
+          <Pressable onPress={attach} style={styles.attach} accessibilityRole="button" accessibilityLabel={tr('Send a photo')}>
+            <Text style={styles.attachText}>＋</Text>
+          </Pressable>
           <TextInput
             ref={input}
             value={draft}
@@ -518,12 +615,77 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             onSubmitEditing={send}
             returnKeyType="send"
           />
-          <Pressable onPress={send} style={styles.send} accessibilityRole="button" accessibilityLabel="Send message">
-            <SendIcon color={onBright} />
-          </Pressable>
+          {!draft.trim() && !pendingPhoto && voiceSupported ? (
+            <Pressable
+              onPress={() => setRecording((r) => !r)}
+              style={[styles.send, recording && { backgroundColor: colors.pink }]}
+              accessibilityRole="button"
+              accessibilityLabel={tr('Record a voice note')}
+            >
+              <Text style={styles.micText}>🎙️</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={send} style={styles.send} accessibilityRole="button" accessibilityLabel="Send message">
+              <SendIcon color={onBright} />
+            </Pressable>
+          )}
         </View>
+        <PhotoViewer
+          photo={viewing}
+          who={viewing ? (viewing.memberId === me.id ? tr('You') : byId(viewing.memberId).name) : ''}
+          onClose={() => setViewing(null)}
+        />
       </KeyboardAvoidingView>
     </View>
+  );
+}
+
+/** One line describing a message, for replies and the long-press menu. */
+function previewText(m: Message): string {
+  if (m.type === 'text') return m.text;
+  if (m.type === 'photo') return m.caption ? `📷 ${m.caption}` : tr('📷 Photo');
+  if (m.type === 'audio' || m.type === 'voice') return tr('🎙️ Voice note');
+  return '';
+}
+
+/** The web link of a chat photo, for saving or sharing it. */
+function photoUri(m: Message): string | null {
+  if (m.type !== 'photo' || !m.photo || typeof m.photo !== 'object' || !('uri' in m.photo)) return null;
+  return (m.photo as { uri?: string }).uri ?? null;
+}
+
+/** A chat photo full screen, with Save / share. */
+function PhotoViewer({ photo, who, onClose }: { photo: Extract<Message, { type: 'photo' }> | null; who: string; onClose: () => void }) {
+  const [note, setNote] = useState<string | null>(null);
+  const uri = photo ? photoUri(photo) : null;
+  return (
+    <Modal visible={!!photo} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.viewer}>
+        <View style={styles.viewerHead}>
+          <View style={{ flex: 1 }}>
+            <Text style={[type.bodyStrong, { color: '#FFFFFF' }]}>{who}</Text>
+            {photo && <Text style={[type.small, { color: '#D9D6EE' }]}>{photo.time}</Text>}
+          </View>
+          <Pressable
+            onPress={async () => {
+              if (!uri) return;
+              const ok = await shareImage(uri);
+              if (!ok) setNote(tr('Couldn’t open sharing on this phone.'));
+            }}
+            style={styles.viewerBtn}
+            accessibilityRole="button"
+          >
+            <Text style={type.bodyStrong}>{tr('Save / share')}</Text>
+          </Pressable>
+          <Pressable onPress={onClose} style={styles.viewerBtn} accessibilityRole="button" accessibilityLabel={tr('Close')}>
+            <Text style={type.bodyStrong}>✕</Text>
+          </Pressable>
+        </View>
+        {photo?.photo && <Image source={photo.photo} style={{ flex: 1 }} resizeMode="contain" />}
+        {photo?.caption ? <Text style={styles.viewerCaption}>{photo.caption}</Text> : null}
+        {note && <Text style={styles.viewerCaption}>{note}</Text>}
+      </View>
+    </Modal>
   );
 }
 
@@ -648,6 +810,27 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
   },
   seen: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.inkSoft, marginTop: 3 },
+  chatPhoto: { width: 220, height: 220, borderRadius: 14, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.paper },
+  audioRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 170 },
+  wave: { flex: 1, height: 4, borderRadius: 2, opacity: 0.6 },
+  audioLen: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  pendingThumb: { width: 44, height: 44, borderRadius: 10, borderWidth: 2, borderColor: colors.ink },
+  attach: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachText: { fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
+  micText: { fontSize: 20 },
+  viewer: { flex: 1, backgroundColor: '#0E0B22', paddingTop: 44, paddingBottom: 24 },
+  viewerHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
+  viewerBtn: { backgroundColor: colors.card, borderRadius: 999, borderWidth: 2, borderColor: colors.ink, paddingHorizontal: 12, paddingVertical: 6 },
+  viewerCaption: { fontFamily: fonts.body, fontSize: 15, color: '#FFFFFF', paddingHorizontal: 16, paddingTop: 10 },
   unreadRow: { alignItems: 'center', backgroundColor: colors.violetSoft, borderRadius: 999, paddingVertical: 4, marginVertical: 2 },
   unreadText: { fontFamily: fonts.bodyBold, fontSize: 12, color: onBright },
   jump: {

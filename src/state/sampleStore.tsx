@@ -246,7 +246,21 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       voiceSupported: isPractice && Platform.OS !== 'web',
       voiceNotes: [],
       postVoice: async () => {},
-      messages: messages.filter((m) => !((m.type === 'text' || m.type === 'voice') && blocked.includes(m.memberId))),
+      messages: messages.filter((m) => !(m.type !== 'plan' && m.type !== 'pledge' && blocked.includes(m.memberId))),
+      sendPhoto: async (uri, caption, replyTo) => {
+        const at = new Date().toISOString();
+        setMessages((ms) => [
+          ...ms,
+          { id: `p${Date.now()}`, type: 'photo', memberId: ME, photo: { uri }, caption, time: timeNow(), day: todayIST(), at, replyTo },
+        ]);
+      },
+      sendAudio: async (uri, durationMs, replyTo) => {
+        const at = new Date().toISOString();
+        setMessages((ms) => [
+          ...ms,
+          { id: `a${Date.now()}`, type: 'audio', memberId: ME, url: uri, durationMs, time: timeNow(), day: todayIST(), at, replyTo },
+        ]);
+      },
       sendMessage: async (text, replyTo) => {
         const at = new Date().toISOString();
         setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'text', memberId: ME, text, time: timeNow(), day: todayIST(), at, replyTo }]);

@@ -87,6 +87,17 @@ export type Message = { day?: string; at?: string } & (
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
   | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string }
   | { id: string; type: 'pledge'; time: string; pledgeId: string; memberId: string }
+  | {
+      id: string;
+      type: 'photo';
+      time: string;
+      memberId: string;
+      photo: ImageSourcePropType | null;
+      caption?: string;
+      pending?: boolean;
+      replyTo?: ReplyRef;
+    }
+  | { id: string; type: 'audio'; time: string; memberId: string; url: string | null; durationMs: number; pending?: boolean; replyTo?: ReplyRef }
 );
 
 export type Prediction = { memberId: string; willHappen: boolean; stake: number };
@@ -296,6 +307,8 @@ export type Store = {
 
   messages: Message[];
   sendMessage: (text: string, replyTo?: ReplyRef) => Promise<void>;
+  sendPhoto: (uri: string, caption?: string, replyTo?: ReplyRef) => Promise<void>;
+  sendAudio: (uri: string, durationMs: number, replyTo?: ReplyRef) => Promise<void>;
   reactions: Record<string, Reaction[]>; // "message:<id>" or "post:<id>" -> everyone's reactions
   react: (kind: 'message' | 'post', id: string, emoji: Emoji | null) => Promise<void>; // null removes yours
 

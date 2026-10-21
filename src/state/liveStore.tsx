@@ -137,7 +137,7 @@ async function loadMessages(gid: string) {
   const full = await db()
     .from('messages')
     .select(
-      'id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
     )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
@@ -146,7 +146,7 @@ async function loadMessages(gid: string) {
   reportError(full.error, 'load-messages');
   return db()
     .from('messages')
-    .select('id, user_id, kind, body, plan_id, voice_id, pledge_id, created_at, reply_to, reply_post')
+    .select('id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, created_at, reply_to, reply_post')
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
     .limit(100);
@@ -347,13 +347,16 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     ...weekRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
     ...pastRows.map((p) => p.photo_path as string),
     ...((msgRes.data ?? []) as any[]).filter((m) => m.rp?.photo_path).map((m) => m.rp.photo_path as string),
+    ...((msgRes.data ?? []) as any[]).filter((m) => m.photo_path && m.photo_path !== 'expired').map((m) => m.photo_path as string),
     ...((plansRes.data ?? []) as any[]).flatMap((p) => (p.plan_photos ?? []).map((ph: any) => ph.photo_path as string)),
     ...throwbackRows.filter((r) => r.day === throwbackPick?.day).map((r) => r.photo_path as string),
   ];
   const voiceRows = (voiceRes.data ?? []) as any[];
-  // Hum It stores each hum's voice-note path in the entry's value.
-  const humPaths = entryRows.filter((e) => e.game_id === 'hum-it' && e.value).map((e) => e.value as string);
-  const voicePaths = [...voiceRows.map((v) => v.audio_path as string), ...humPaths];
+  // Games keep a voice note's path in the entry's value (Hum It, Secret Mission proof).
+  const isVoicePath = (v: unknown) => typeof v === 'string' && v.endsWith('.m4a');
+  const gameVoice = [...entryRows, ...weekRows].filter((e) => isVoicePath(e.value)).map((e) => e.value as string);
+  const chatVoice = ((msgRes.data ?? []) as any[]).filter((m) => isVoicePath(m.audio_path)).map((m) => m.audio_path as string);
+  const voicePaths = [...voiceRows.map((v) => v.audio_path as string), ...gameVoice, ...chatVoice];
   const [urls, voiceUrls] = await Promise.all([
     paths.length ? viewUrls(paths) : Promise.resolve({} as Record<string, string>),
     voicePaths.length ? viewUrls(voicePaths, 'voice') : Promise.resolve({} as Record<string, string>),
@@ -364,7 +367,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     cell: e.cell,
     value: e.value,
     photo: e.photo_path && urls[e.photo_path] ? { uri: urls[e.photo_path] } : null,
-    audioUrl: e.game_id === 'hum-it' && e.value ? (voiceUrls[e.value] ?? null) : null,
+    audioUrl: isVoicePath(e.value) ? (voiceUrls[e.value] ?? null) : null,
     day: e.day,
   });
   const entries = entryRows.map(toEntry);
@@ -452,7 +455,9 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
         kind: 'message',
         id: String(m.reply_to),
         memberId: q?.user_id ?? 'unknown',
-        text: q ? (q.body ?? (q.kind === 'voice' ? tr('Voice note') : tr('Earlier message'))) : tr('Earlier message'),
+        text: q
+          ? (q.body ?? (q.kind === 'voice' || q.kind === 'audio' ? tr('🎙️ Voice note') : q.kind === 'photo' ? tr('📷 Photo') : tr('Earlier message')))
+          : tr('Earlier message'),
       };
     } else if (m.reply_post)
       replyTo = {
@@ -464,6 +469,9 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
           return rp && urls[rp.photo_path] ? { uri: urls[rp.photo_path] } : null;
         })(),
       };
+    if (m.kind === 'photo')
+      return { ...base, type: 'photo', photo: urls[m.photo_path] ? { uri: urls[m.photo_path] } : null, caption: m.body ?? undefined, replyTo };
+    if (m.kind === 'audio') return { ...base, type: 'audio', url: voiceUrls[m.audio_path] ?? null, durationMs: m.duration_ms ?? 0, replyTo };
     return { ...base, type: 'text', text: m.body ?? '', replyTo };
   });
 
@@ -1097,7 +1105,79 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }),
 
       // Messages from people you've blocked are hidden (plan and pledge cards stay).
-      messages: (data?.messages ?? []).filter((m) => !((m.type === 'text' || m.type === 'voice') && data?.blocked.includes(m.memberId))),
+      messages: (data?.messages ?? []).filter((m) => !(m.type !== 'plan' && m.type !== 'pledge' && data?.blocked.includes(m.memberId))),
+      // Photos and voice notes show at once as "Sending…" while they upload, then the chat reloads.
+      sendPhoto: async (uri, caption, replyTo) => {
+        const tempId = `tmp-${Date.now()}`;
+        const temp: Message = {
+          id: tempId,
+          type: 'photo',
+          memberId: uid!,
+          photo: { uri },
+          caption,
+          time: tr('Sending…'),
+          day: todayIST(),
+          at: new Date().toISOString(),
+          pending: true,
+          replyTo,
+        };
+        setData((d) => (d ? { ...d, messages: [...d.messages, temp] } : d));
+        try {
+          const path = await uploadPhoto(uri, gid, uid!, today);
+          const { error } = await db()
+            .from('messages')
+            .insert({
+              group_id: gid,
+              user_id: uid,
+              kind: 'photo',
+              photo_path: path,
+              body: caption?.trim() || null,
+              reply_to: replyTo?.kind === 'message' ? Number(replyTo.id) : null,
+              reply_post: replyTo?.kind === 'post' ? replyTo.id : null,
+            });
+          if (error) throw error;
+          await reload();
+        } catch (e) {
+          setData((d) => (d ? { ...d, messages: d.messages.filter((m) => m.id !== tempId) } : d));
+          show(friendly(e), 'error');
+        }
+      },
+      sendAudio: async (uri, durationMs, replyTo) => {
+        const tempId = `tmp-${Date.now()}`;
+        const ms = Math.max(500, Math.min(180_000, Math.round(durationMs)));
+        const temp: Message = {
+          id: tempId,
+          type: 'audio',
+          memberId: uid!,
+          url: null,
+          durationMs: ms,
+          time: tr('Sending…'),
+          day: todayIST(),
+          at: new Date().toISOString(),
+          pending: true,
+          replyTo,
+        };
+        setData((d) => (d ? { ...d, messages: [...d.messages, temp] } : d));
+        try {
+          const path = await uploadVoice(uri, gid, uid!, today);
+          const { error } = await db()
+            .from('messages')
+            .insert({
+              group_id: gid,
+              user_id: uid,
+              kind: 'audio',
+              audio_path: path,
+              duration_ms: ms,
+              reply_to: replyTo?.kind === 'message' ? Number(replyTo.id) : null,
+              reply_post: replyTo?.kind === 'post' ? replyTo.id : null,
+            });
+          if (error) throw error;
+          await reload();
+        } catch (e) {
+          setData((d) => (d ? { ...d, messages: d.messages.filter((m) => m.id !== tempId) } : d));
+          show(friendly(e), 'error');
+        }
+      },
       // Shows the message at once as "Sending…", then swaps in the saved one. No full reload.
       sendMessage: async (text, replyTo) => {
         const tempId = `tmp-${Date.now()}`;

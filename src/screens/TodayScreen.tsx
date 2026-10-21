@@ -16,7 +16,6 @@ import { PhotoSheet, ReactionPills } from '../components/Reactions';
 import { ChevronDown } from '../components/Icons';
 import { isGridGame } from '../lib/daily';
 import { hasPlayed } from '../state/gameDerive';
-import { EpisodeCard, isSunday, VoiceDiaryCard } from '../components/Voice';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { CameraIcon } from '../components/Icons';
 import { pickPhoto } from '../lib/pickPhoto';
@@ -113,16 +112,6 @@ export function TodayScreen() {
 
         <View ref={spots.question} collapsable={false}>
           <DailyQuestion />
-        </View>
-
-        <View style={styles.section}>
-          <SectionTitle title={tr('Voice diary')} />
-          {isSunday(today) && (
-            <View style={{ marginBottom: 12 }}>
-              <EpisodeCard sunday />
-            </View>
-          )}
-          <VoiceDiaryCard />
         </View>
 
         {/* Less urgent things fold away so Today stays short. */}
