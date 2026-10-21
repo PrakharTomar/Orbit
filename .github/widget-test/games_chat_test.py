@@ -42,7 +42,9 @@ def pick_gallery_photo():
     # Android's photo picker: tap the first photo in the grid.
     for _ in range(15):
         calm()
-        for sel in [d(descriptionContains='Photo taken'), d(descriptionStartsWith='Photo'), d(resourceIdMatches='.*icon_thumbnail.*'), d(className='android.widget.ImageView', clickable=True)]:
+        if d(text='No photos or videos').exists:
+            time.sleep(1); continue
+        for sel in [d(descriptionContains='Photo taken'), d(descriptionStartsWith='Photo'), d(resourceIdMatches='.*icon_thumbnail.*')]:
             if sel.exists:
                 sel.click(); time.sleep(2)
                 if d(text='Add').exists: d(text='Add').click(); time.sleep(1)
@@ -53,8 +55,12 @@ def pick_gallery_photo():
 
 # Put a few photos on the phone for the picker.
 for i, name in enumerate(['chai.jpg', 'cricket.jpg', 'laptop.jpg']):
-    subprocess.run(['adb', 'push', f'assets/samples/{name}', f'/sdcard/Pictures/orbit{i}.jpg'], capture_output=True)
-    adb('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', f'file:///sdcard/Pictures/orbit{i}.jpg')
+    r = subprocess.run(['adb', 'push', f'assets/samples/{name}', f'/sdcard/DCIM/Camera/orbit{i}.jpg'], capture_output=True, text=True)
+    print('pushed', name, r.returncode, r.stderr.strip()[:80])
+# Ask Android to index the new photos (the old scan broadcast is ignored on recent versions).
+print(adb('content', 'call', '--method', 'scan_volume', '--uri', 'content://media', '--arg', 'external_primary'))
+time.sleep(5)
+print('photos indexed:', adb('content', 'query', '--uri', 'content://media/external/images/media', '--projection', '_display_name').count('orbit'))
 
 w, h = d.window_size()
 time.sleep(25); calm()
@@ -64,13 +70,15 @@ tap(d(textContains='Continue with Google'), 'sign-in'); time.sleep(4)
 
 # ---- Live round: Color Hunt
 tap(d(text='Play'), 'play-tab'); time.sleep(2)
-d(scrollable=True).scroll.to(text='Play now')
+for _ in range(8):
+    if d(text='Play now').exists: break
+    d.swipe(w * 0.5, h * 0.75, w * 0.5, h * 0.3, 0.2); time.sleep(1)
 tap(d(text='Play now'), 'play-now'); time.sleep(4); calm(); shot('lobby')
 tap(d(text='Start game'), 'start-game'); time.sleep(2); shot('playing')
 tap(d(description='Square 1'), 'square-1'); time.sleep(3); calm(); shot('picker')
 ok = pick_gallery_photo(); time.sleep(4); calm(); shot('filled')
 print('photo added to grid:', ok)
-d(scrollable=True).scroll.to(text='I’m done')
+d.swipe(w * 0.5, h * 0.75, w * 0.5, h * 0.3, 0.2); time.sleep(1)
 tap(d(text='I’m done'), 'im-done'); time.sleep(8); calm(); shot('done')
 print('round over:', d(text='Game over').exists)
 tap(d(text='Close'), 'close'); time.sleep(2)
