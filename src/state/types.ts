@@ -1,7 +1,7 @@
 // What every screen can read and do. Two versions implement it:
 // sampleStore (the demo group, used in the web preview) and liveStore (real data from Supabase).
 import { ImageSourcePropType } from 'react-native';
-import { TodayGame, WeeklyGame } from '../lib/daily';
+import { GameId, TodayGame, WeeklyGame } from '../lib/daily';
 import { NotifyPrefs } from '../lib/notifyPrefs';
 import { tr } from '../lib/i18n';
 
@@ -98,7 +98,20 @@ export type Message = { day?: string; at?: string } & (
       replyTo?: ReplyRef;
     }
   | { id: string; type: 'audio'; time: string; memberId: string; url: string | null; durationMs: number; pending?: boolean; replyTo?: ReplyRef }
+  | { id: string; type: 'round'; time: string; memberId: string; roundId: string }
 );
+
+/** A live round: a game the group plays together, any time. Its moves are prefixed 'live:<code>:'. */
+export type LiveRound = {
+  id: string;
+  code: string;
+  gameId: GameId;
+  status: 'lobby' | 'playing' | 'done';
+  startedBy: string | null;
+  createdAt: string;
+  players: { id: string; doneAt: string | null }[];
+  entries: GameEntry[]; // this round's moves, with the 'live:<code>:' prefix removed from gameId
+};
 
 export type Prediction = { memberId: string; willHappen: boolean; stake: number };
 
@@ -297,7 +310,15 @@ export type Store = {
   weekly: WeeklyState;
   playEntry: (input: PlayInput) => Promise<boolean>; // true when saved
   revealed: Record<string, string | null>; // "<game>|<author>|<day>" -> secret, once you may see it
-  revealSecret: (gameId: 'two-truths' | 'hum-it', authorId: string) => Promise<void>;
+  revealSecret: (gameId: string, authorId: string) => Promise<void>; // 'two-truths', 'hum-it', or a live round's 'live:<code>:<game>'
+
+  rounds: LiveRound[]; // live rounds from the last two days, newest first
+  startRound: (gameId: GameId) => Promise<string | null>; // the new round's id
+  joinRound: (roundId: string) => Promise<void>;
+  beginRound: (roundId: string) => Promise<void>;
+  finishMyRound: (roundId: string) => Promise<void>;
+  endRound: (roundId: string) => Promise<void>;
+  liveRound?: LiveRound; // set inside a live round's screen
   practice: boolean; // true inside a practice round
 
   question: string;

@@ -4,6 +4,7 @@ import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Chip, SectionTitle } from '../components/ui';
 import { PledgesSection } from '../components/Pledges';
+import { RoundCard, RoundSheet } from '../components/LiveRound';
 import { GameCard, WeeklyCard } from '../components/GameCard';
 import { gameDescription } from '../components/games/shared';
 import { ToastBanner } from '../components/Chrome';
@@ -19,7 +20,9 @@ const TILE_TINTS = [colors.tintPeach, colors.tintLilac, colors.tintMint, colors.
 type PracticeGame = { id: GameId | WeeklyGameId; name: string; weekly: boolean };
 
 export function PlayScreen({ onPlay }: { onPlay: () => void }) {
-  const { members, me, gameState } = useStore();
+  const { members, me, gameState, rounds, startRound, busy } = useStore();
+  const [openRound, setOpenRound] = useState<string | null>(null);
+  const live = rounds.filter((r) => r.status !== 'done');
   const { game, progress } = gameState;
   const grid = isGridGame(game.id);
   const [practice, setPractice] = useState<PracticeGame | null>(null);
@@ -29,6 +32,15 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
   return (
     <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>{tr('Play')}</Text>
+
+      {live.length > 0 && (
+        <View style={{ marginTop: 16, gap: 10 }}>
+          <SectionTitle title={tr('Playing now')} />
+          {live.map((r) => (
+            <RoundCard key={r.id} roundId={r.id} />
+          ))}
+        </View>
+      )}
 
       <View style={[styles.today, sticker(5)]}>
         <Text style={type.small}>{tr('Game of the day, picked at 8 am')}</Text>
@@ -54,7 +66,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
             </View>
           ))}
         </View>
-        <Button label={myDone ? tr('You’ve played today') : tr('Play now')} onPress={onPlay} style={{ marginTop: 16 }} disabled={myDone} />
+        <Button label={myDone ? tr('You’ve played today') : tr('Play today’s game')} onPress={onPlay} style={{ marginTop: 16 }} disabled={myDone} />
       </View>
 
       <View style={{ marginTop: 28 }}>
@@ -71,7 +83,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
         <SectionTitle title={tr('All games')} action={<Chip label={tr('{0} games', GAME_LIBRARY.length)} color={colors.card} />} />
         <Text style={[type.small, { marginBottom: 12 }]}>
           {tr(
-            'One game is picked each day, and a game never repeats within a week. Secret Mission and Alphabet Hunt take turns as the weekly game. Tap “Try it” for a practice round with a pretend group.'
+            'Tap “Play now” to start any game with your group, any time: everyone gets a notification and joins from the chat. One game is also picked each day. “Try it” is a practice round on your own.'
           )}
         </Text>
         <View style={styles.library}>
@@ -80,17 +92,26 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
               <Text style={styles.gameName}>{g.name}</Text>
               <Text style={styles.gameBlurb}>{g.blurb}</Text>
               {(g.weekly || g.history) && <Text style={styles.note}>{g.weekly ? tr('Weekly') : tr('Joins once the group is 2 weeks old')}</Text>}
-              <Button
-                label={tr('Try it')}
-                small
-                variant="secondary"
-                onPress={() => setPractice(g)}
-                style={{ alignSelf: 'flex-start', marginTop: 'auto' }}
-              />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 'auto' }}>
+                {!g.weekly && (
+                  <Button
+                    label={tr('Play now')}
+                    small
+                    disabled={busy}
+                    onPress={async () => {
+                      const id = await startRound(g.id as GameId);
+                      if (id) setOpenRound(id);
+                    }}
+                  />
+                )}
+                <Button label={tr('Try it')} small variant="secondary" onPress={() => setPractice(g)} />
+              </View>
             </View>
           ))}
         </View>
       </View>
+
+      {openRound && <RoundSheet roundId={openRound} onClose={() => setOpenRound(null)} />}
 
       <Modal visible={!!practice} animationType="slide" onRequestClose={() => setPractice(null)}>
         {practice && <PracticeRound game={practice} onClose={() => setPractice(null)} />}

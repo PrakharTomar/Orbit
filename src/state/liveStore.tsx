@@ -34,6 +34,7 @@ import {
   ReplyRef,
   GameState,
   GroupInfo,
+  LiveRound,
   Member,
   Message,
   Mission,
@@ -87,6 +88,7 @@ type GroupData = {
   throwback: Throwback | null;
   dropIns: DropIn[];
   talkSignals: TalkSignal[];
+  rounds: LiveRound[];
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -137,7 +139,7 @@ async function loadMessages(gid: string) {
   const full = await db()
     .from('messages')
     .select(
-      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
     )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
@@ -146,7 +148,7 @@ async function loadMessages(gid: string) {
   reportError(full.error, 'load-messages');
   return db()
     .from('messages')
-    .select('id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, created_at, reply_to, reply_post')
+    .select('id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, created_at, reply_to, reply_post')
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
     .limit(100);
@@ -159,13 +161,23 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   const weekStart = dayIST(-6);
   // Fail any pledges nobody marked in time (so payouts show up), and read game picks from the
   // points shop, since a pick decides today's game.
-  const [, picksRes] = await Promise.all([
+  const [, picksRes, roundsRes] = await Promise.all([
     c.rpc('settle_pledges', { gid }).then(
       () => undefined,
       () => undefined
     ),
     c.from('game_picks').select('day, user_id, game_id').eq('group_id', gid).gte('day', today),
+    c
+      .from('game_rounds')
+      .select('id, code, game_id, status, started_by, created_at, round_players(user_id, done_at)')
+      .eq('group_id', gid)
+      .gte('created_at', new Date(Date.now() - 2 * 86400000).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(20),
   ]);
+  // Live rounds from the last two days. Open ones may need extra data (Whose Photo?, Know Me).
+  const roundRows = (roundsRes.error ? [] : (roundsRes.data ?? [])) as any[];
+  const roundGames = new Set(roundRows.filter((r) => r.status !== 'done').map((r) => r.game_id as string));
   const picks: Shop['picks'] = {};
   for (const p of (picksRes.data ?? []) as any[]) picks[String(p.day)] = { memberId: p.user_id, gameId: p.game_id };
   const game = gameOfTheDay(gid, today, startDay, picks[today]?.gameId as GameId | undefined);
@@ -195,6 +207,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     throwbackRes,
     dropRes,
     talkRes,
+    liveRes,
   ] = await Promise.all([
     c
       .from('group_members')
@@ -240,10 +253,10 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .eq('group_id', gid)
       .gte('day', week.weekStart)
       .like('game_id', `${week.id}%`),
-    game.id === 'whose-photo'
+    game.id === 'whose-photo' || roundGames.has('whose-photo')
       ? c.from('daily_posts').select('id, user_id, day, photo_path').eq('group_id', gid).gte('day', dayIST(-7)).lte('day', dayIST(-2))
       : none,
-    game.id === 'know-me' ? c.rpc('know_me_quiz', { gid, d: today }) : none,
+    game.id === 'know-me' || roundGames.has('know-me') ? c.rpc('know_me_quiz', { gid, d: today }) : none,
     week.id === 'secret-mission' ? c.rpc('my_mission', { gid }) : none,
     week.id === 'secret-mission' ? c.rpc('mission_reveal', { gid }) : none,
     c.from('reactions').select('user_id, target_kind, target_id, emoji').eq('group_id', gid).order('created_at', { ascending: false }).limit(600),
@@ -287,6 +300,14 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .eq('group_id', gid)
       .eq('ended', false)
       .gt('until', new Date().toISOString()),
+    roundRows.length
+      ? c
+          .from('game_entries')
+          .select('user_id, game_id, cell, photo_path, value, day')
+          .eq('group_id', gid)
+          .like('game_id', 'live:%')
+          .gte('created_at', new Date(Date.now() - 2 * 86400000).toISOString())
+      : none,
   ]);
   const talkSignals: TalkSignal[] = ((talkRes.error ? [] : (talkRes.data ?? [])) as any[]).map((t) => ({
     id: t.id,
@@ -306,6 +327,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     cant: ((d.drop_in_replies ?? []) as any[]).filter((r) => !r.coming).map((r) => r.user_id as string),
   }));
   const throwbackRows = (throwbackRes.error ? [] : (throwbackRes.data ?? [])) as any[];
+  const liveRows = ((liveRes as any)?.error ? [] : ((liveRes as any)?.data ?? [])) as any[];
   const throwbackPick = throwbackDays(today).find((t) => throwbackRows.some((r) => r.day === t.day));
   const giftPools: GiftPool[] = ((poolsRes.error ? [] : (poolsRes.data ?? [])) as any[]).map((p) => ({
     id: p.id,
@@ -350,11 +372,12 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     ...((msgRes.data ?? []) as any[]).filter((m) => m.photo_path && m.photo_path !== 'expired').map((m) => m.photo_path as string),
     ...((plansRes.data ?? []) as any[]).flatMap((p) => (p.plan_photos ?? []).map((ph: any) => ph.photo_path as string)),
     ...throwbackRows.filter((r) => r.day === throwbackPick?.day).map((r) => r.photo_path as string),
+    ...liveRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
   ];
   const voiceRows = (voiceRes.data ?? []) as any[];
   // Games keep a voice note's path in the entry's value (Hum It, Secret Mission proof).
   const isVoicePath = (v: unknown) => typeof v === 'string' && v.endsWith('.m4a');
-  const gameVoice = [...entryRows, ...weekRows].filter((e) => isVoicePath(e.value)).map((e) => e.value as string);
+  const gameVoice = [...entryRows, ...weekRows, ...liveRows].filter((e) => isVoicePath(e.value)).map((e) => e.value as string);
   const chatVoice = ((msgRes.data ?? []) as any[]).filter((m) => isVoicePath(m.audio_path)).map((m) => m.audio_path as string);
   const voicePaths = [...voiceRows.map((v) => v.audio_path as string), ...gameVoice, ...chatVoice];
   const [urls, voiceUrls] = await Promise.all([
@@ -371,6 +394,21 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     day: e.day,
   });
   const entries = entryRows.map(toEntry);
+  const rounds: LiveRound[] = roundRows.map((r) => {
+    const prefix = `live:${r.code}:`;
+    return {
+      id: r.id,
+      code: r.code,
+      gameId: r.game_id,
+      status: r.status,
+      startedBy: r.started_by,
+      createdAt: r.created_at,
+      players: ((r.round_players ?? []) as any[]).map((p) => ({ id: p.user_id, doneAt: p.done_at })),
+      entries: liveRows
+        .filter((e) => String(e.game_id).startsWith(prefix))
+        .map((e) => ({ ...toEntry(e), gameId: String(e.game_id).slice(prefix.length) })),
+    };
+  });
   const weekEntries = weekRows.map(toEntry);
   const pastPhotos: PastPhoto[] = pastRows
     .filter((p) => urls[p.photo_path])
@@ -448,6 +486,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     if (m.kind === 'plan') return { ...base, type: 'plan', planId: m.plan_id };
     if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
     if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
+    if (m.kind === 'round') return { ...base, type: 'round', roundId: m.round_id };
     let replyTo: ReplyRef | undefined;
     if (m.reply_to) {
       const q = quoted(m);
@@ -559,6 +598,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     giftPools,
     dropIns,
     talkSignals,
+    rounds,
     throwback: throwbackPick
       ? {
           ...throwbackPick,
@@ -763,6 +803,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       'gift_pools',
       'drop_ins',
       'talk_signals',
+      'game_rounds',
     ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
@@ -794,6 +835,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       'gift_chips',
       'drop_in_replies',
       'talk_signal_to',
+      'round_players',
     ]) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, reloadSoon);
     }
@@ -1078,6 +1120,37 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         if (!error) setRevealed((r) => ({ ...r, [key]: (s as string | null) ?? null }));
       },
       practice: false,
+
+      rounds: data?.rounds ?? [],
+      startRound: async (gameId) => {
+        let id: string | null = null;
+        await act(async () => {
+          const { data: r, error } = await db().rpc('start_round', { gid, game: gameId });
+          if (error) throw error;
+          id = (r as any)?.id ?? null;
+        });
+        return id;
+      },
+      joinRound: (rid) =>
+        act(async () => {
+          const { error } = await db().rpc('join_round', { rid });
+          if (error) throw error;
+        }),
+      beginRound: (rid) =>
+        act(async () => {
+          const { error } = await db().rpc('begin_round', { rid });
+          if (error) throw error;
+        }),
+      finishMyRound: (rid) =>
+        act(async () => {
+          const { error } = await db().rpc('finish_my_round', { rid });
+          if (error) throw error;
+        }),
+      endRound: (rid) =>
+        act(async () => {
+          const { error } = await db().rpc('end_round', { rid });
+          if (error) throw error;
+        }),
 
       question: questionOfTheDay(gid || 'none', today),
       answer: data?.answer ?? null,

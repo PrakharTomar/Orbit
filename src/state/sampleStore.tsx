@@ -26,6 +26,7 @@ import {
   TalkSignal,
   FreeTime,
   GameEntry,
+  LiveRound,
   GiftPool,
   PRICES,
   Reaction,
@@ -63,6 +64,10 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
   // Sample birthdays: Kabir's is today, Riya's is in 5 days (with a gift pool going), Zoya's in a few weeks.
   // Demo only: after you send a message, Riya "types" for a moment and then has seen it.
   const [typing, setTyping] = useState<string[]>([]);
+  // Demo live rounds: friends join a moment after you start, and finish a moment after you.
+  type DemoRound = Omit<LiveRound, 'entries'>;
+  const [demoRounds, setDemoRounds] = useState<DemoRound[]>([]);
+  const patchRound = (id: string, f: (r: DemoRound) => DemoRound) => setDemoRounds((rs) => rs.map((r) => (r.id === id ? f(r) : r)));
   const [members, setMembers] = useState<Member[]>(() => {
     const bdays: Record<string, number> = { kabir: 0, riya: 5, zoya: 23, dev: 140 };
     return initialMembers.map((m) => (m.id in bdays ? { ...m, birthday: birthdayIn(bdays[m.id], todayIST()) } : m));
@@ -236,6 +241,46 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         setRevealed((r) => ({ ...r, [`${gameId}|${authorId}|${today}`]: secrets[`${gameId}|${authorId}`] ?? null }));
       },
       practice: isPractice,
+      rounds: demoRounds.map((r) => ({
+        ...r,
+        entries: entries
+          .filter((e) => e.gameId.startsWith(`live:${r.code}:`))
+          .map((e) => ({ ...e, gameId: e.gameId.slice(`live:${r.code}:`.length) })),
+      })),
+      startRound: async (gameId) => {
+        const id = `round-${Date.now()}`;
+        const code = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+        const at = new Date().toISOString();
+        setDemoRounds((rs) => [{ id, code, gameId, status: 'lobby', startedBy: ME, createdAt: at, players: [{ id: ME, doneAt: null }] }, ...rs]);
+        setMessages((ms) => [...ms, { id: `g${Date.now()}`, type: 'round', memberId: ME, roundId: id, time: timeNow(), day: todayIST(), at }]);
+        setTimeout(() => patchRound(id, (r) => ({ ...r, players: [...r.players, { id: 'riya', doneAt: null }] })), 1200);
+        setTimeout(() => patchRound(id, (r) => ({ ...r, players: [...r.players, { id: 'kabir', doneAt: null }] })), 2400);
+        return id;
+      },
+      joinRound: async (rid) =>
+        patchRound(rid, (r) => (r.players.some((p) => p.id === ME) ? r : { ...r, players: [...r.players, { id: ME, doneAt: null }] })),
+      beginRound: async (rid) => {
+        const r = demoRounds.find((x) => x.id === rid);
+        if (r && r.players.length < 2) {
+          key.current += 1;
+          setToast({ key: key.current, text: tr('Wait for at least one friend to join'), kind: 'error' });
+          return;
+        }
+        patchRound(rid, (x) => ({ ...x, status: 'playing' }));
+      },
+      finishMyRound: async (rid) => {
+        patchRound(rid, (r) => ({ ...r, players: r.players.map((p) => (p.id === ME ? { ...p, doneAt: new Date().toISOString() } : p)) }));
+        setTimeout(
+          () =>
+            patchRound(rid, (r) => ({
+              ...r,
+              status: 'done',
+              players: r.players.map((p) => ({ ...p, doneAt: p.doneAt ?? new Date().toISOString() })),
+            })),
+          1500
+        );
+      },
+      endRound: async (rid) => patchRound(rid, (r) => ({ ...r, status: 'done' })),
       question: questionOfTheDay(SAMPLE_GROUP.id, today),
       answer,
       answers: answer === null ? [] : [{ memberId: ME, text: answer }, ...sampleAnswers],
@@ -514,6 +559,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       },
     };
   }, [
+    demoRounds,
     typing,
     talkSignals,
     dropIns,

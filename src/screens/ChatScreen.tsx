@@ -29,6 +29,7 @@ import { byLabel } from '../components/Pledges';
 import { ChevronDown, SendIcon } from '../components/Icons';
 import * as Clipboard from 'expo-clipboard';
 import { ReactionBar, ReactionPills } from '../components/Reactions';
+import { RoundCard } from '../components/LiveRound';
 import { ReportPanel } from '../components/Safety';
 import { tap } from '../lib/haptics';
 import { useStore } from '../state/store';
@@ -162,7 +163,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   }
 
   function startReply(msg: Message) {
-    if (msg.type === 'plan' || msg.type === 'pledge') return;
+    if (!isBubble(msg)) return;
     setReplyTo({ kind: 'message', id: msg.id, memberId: msg.memberId, text: previewText(msg) });
     setPicked(null);
     setTimeout(() => input.current?.focus(), 50);
@@ -183,7 +184,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   const [copied, setCopied] = useState(false);
 
   // ---- Seen by: under your latest message, who has opened the chat since you sent it.
-  const myLast = [...messages].reverse().find((m) => m.memberId === me.id && m.type !== 'plan' && m.type !== 'pledge' && m.at);
+  const myLast = [...messages].reverse().find((m) => m.memberId === me.id && isBubble(m) && m.at);
   const others = members.filter((m) => m.id !== me.id);
   const seenBy =
     myLast && !(myLast.type === 'text' && myLast.pending)
@@ -286,9 +287,21 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
         </Card>
       );
     }
+    if (msg.type === 'round') {
+      return (
+        <View
+          key={msg.id}
+          onLayout={(e) => {
+            msgTops.current[msg.id] = e.nativeEvent.layout.y;
+          }}
+        >
+          <RoundCard roundId={msg.roundId} />
+        </View>
+      );
+    }
     const mine = msg.memberId === me.id;
     const sender = byId(msg.memberId);
-    const sameAsPrev = !!prev && prev.type !== 'plan' && prev.type !== 'pledge' && prev.memberId === msg.memberId;
+    const sameAsPrev = !!prev && isBubble(prev) && prev.memberId === msg.memberId;
     const pending = 'pending' in msg && !!msg.pending;
     const list = reactions[`message:${msg.id}`];
     return (
@@ -481,7 +494,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             </View>
           )}
         </View>
-        {picked && picked.type !== 'plan' && picked.type !== 'pledge' && (
+        {picked && isBubble(picked) && (
           <View style={styles.actions}>
             <Text style={type.small} numberOfLines={1}>
               {picked.memberId === me.id ? tr('You') : byId(picked.memberId).name}: {previewText(picked)}
@@ -638,6 +651,11 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
       </KeyboardAvoidingView>
     </View>
   );
+}
+
+/** A chat bubble (text, photo or voice), as opposed to a plan, pledge or game card. */
+function isBubble(m: Message): m is Extract<Message, { type: 'text' | 'voice' | 'photo' | 'audio' }> {
+  return m.type === 'text' || m.type === 'voice' || m.type === 'photo' || m.type === 'audio';
 }
 
 /** One line describing a message, for replies and the long-press menu. */
