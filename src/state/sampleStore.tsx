@@ -27,6 +27,7 @@ import {
   FreeTime,
   GameEntry,
   LiveRound,
+  BucketItem,
   GiftPool,
   PRICES,
   Reaction,
@@ -46,6 +47,9 @@ import { StoreContext } from './context';
 import { deriveGame } from './gameDerive';
 import { DEFAULT_PREFS, NotifyPrefs } from '../lib/notifyPrefs';
 import { tr } from '../lib/i18n';
+import { LocalSession } from '../party/local';
+import { botMove } from '../party/bots';
+import type { PartyGameId } from '../party/types';
 
 function timeNow() {
   const d = new Date();
@@ -68,6 +72,38 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
   type DemoRound = Omit<LiveRound, 'entries'>;
   const [demoRounds, setDemoRounds] = useState<DemoRound[]>([]);
   const patchRound = (id: string, f: (r: DemoRound) => DemoRound) => setDemoRounds((rs) => rs.map((r) => (r.id === id ? f(r) : r)));
+  const demoRoundsRef = useRef(demoRounds);
+  demoRoundsRef.current = demoRounds;
+  // Demo party games: a local referee per round (same rules as the database), with pretend friends.
+  const partySessions = useRef(new Map<string, LocalSession>());
+  const partyWatchers = useRef(new Map<string, Set<() => void>>());
+  const botPlans = useRef(new Set<string>());
+  const notifyParty = useRef((rid: string) => {
+    partyWatchers.current.get(rid)?.forEach((f) => f());
+    const s = partySessions.current.get(rid);
+    if (!s || s.round.status !== 'playing') return;
+    for (const bot of s.players.filter((p) => p !== ME)) {
+      const key = `${rid}|${s.round.version}|${bot}`;
+      if (botPlans.current.has(key) || !botMove(s, bot)) continue;
+      botPlans.current.add(key);
+      setTimeout(
+        () => {
+          try {
+            botMove(s, bot)?.();
+          } catch {
+            // the step moved on meanwhile
+          }
+          notifyParty.current(rid);
+        },
+        900 + Math.random() * 2400
+      );
+    }
+  });
+  const [bucket, setBucket] = useState<BucketItem[]>(() => [
+    { id: 'b1', title: 'Sunrise at Sunset Point, Mount Abu', createdBy: 'riya', createdAt: Date.now() - 9 * 86400_000, doneAt: null, doneBy: null, photo: null },
+    { id: 'b2', title: 'Paranthe Wali Gali at midnight', createdBy: 'kabir', createdAt: Date.now() - 20 * 86400_000, doneAt: Date.now() - 3 * 86400_000, doneBy: 'zoya', photo: yesterdayCollage[0] },
+    { id: 'b3', title: 'A road trip to Rishikesh, all of us', createdBy: ME, createdAt: Date.now() - 30 * 86400_000, doneAt: null, doneBy: null, photo: null },
+  ]);
   const [members, setMembers] = useState<Member[]>(() => {
     const bdays: Record<string, number> = { kabir: 0, riya: 5, zoya: 23, dev: 140 };
     return initialMembers.map((m) => (m.id in bdays ? { ...m, birthday: birthdayIn(bdays[m.id], todayIST()) } : m));
@@ -142,6 +178,18 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     },
     [isPractice]
   );
+
+  /** Runs a demo referee call; shows its complaint (e.g. "Time's up") as a toast. */
+  const demoTry = (fn: () => void): boolean => {
+    try {
+      fn();
+      return true;
+    } catch (e) {
+      key.current += 1;
+      setToast({ key: key.current, text: tr(e instanceof Error ? e.message : String(e)), kind: 'error' });
+      return false;
+    }
+  };
 
   const playEntry = useCallback(
     async (input: PlayInput) => {
@@ -255,6 +303,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         setMessages((ms) => [...ms, { id: `g${Date.now()}`, type: 'round', memberId: ME, roundId: id, time: timeNow(), day: todayIST(), at }]);
         setTimeout(() => patchRound(id, (r) => ({ ...r, players: [...r.players, { id: 'riya', doneAt: null }] })), 1200);
         setTimeout(() => patchRound(id, (r) => ({ ...r, players: [...r.players, { id: 'kabir', doneAt: null }] })), 2400);
+        setTimeout(() => patchRound(id, (r) => (r.status === 'lobby' ? { ...r, players: [...r.players, { id: 'zoya', doneAt: null }] } : r)), 3600);
         return id;
       },
       joinRound: async (rid) =>
@@ -280,7 +329,82 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           1500
         );
       },
-      endRound: async (rid) => patchRound(rid, (r) => ({ ...r, status: 'done' })),
+      endRound: async (rid) => {
+        patchRound(rid, (r) => ({ ...r, status: 'done' }));
+        partySessions.current.get(rid)?.end();
+        notifyParty.current(rid);
+      },
+      party: {
+        load: async (rid) => {
+          const s = partySessions.current.get(rid);
+          if (s) return s.state(ME);
+          const r = demoRoundsRef.current.find((x) => x.id === rid);
+          if (!r) return null;
+          return {
+            round: { status: r.status, settings: {}, match: 0, step: 0, kind: null, users: [], turn: null, data: {}, endsAt: null, version: 0 },
+            moves: [],
+            words: [],
+            prompt: null,
+            clockOffset: 0,
+          };
+        },
+        watch: (rid, onChange) => {
+          const set = partyWatchers.current.get(rid) ?? new Set();
+          set.add(onChange);
+          partyWatchers.current.set(rid, set);
+          return () => set.delete(onChange);
+        },
+        begin: async (rid, settings, first) => {
+          const r = demoRoundsRef.current.find((x) => x.id === rid);
+          if (!r) return false;
+          const s = new LocalSession(r.gameId as PartyGameId, r.code, ME, r.players.map((p) => p.id));
+          if (!demoTry(() => s.begin(ME, settings, first))) return false;
+          partySessions.current.set(rid, s);
+          patchRound(rid, (x) => ({ ...x, status: 'playing' }));
+          notifyParty.current(rid);
+          return true;
+        },
+        move: async (rid, kind, value = null, target = null, num = null) => {
+          const s = partySessions.current.get(rid);
+          const ok = !!s && demoTry(() => s.move(ME, kind, value, target, num));
+          notifyParty.current(rid);
+          return ok;
+        },
+        advance: async (rid, fm, fs, next) => {
+          const s = partySessions.current.get(rid);
+          let ok = false;
+          try {
+            ok = !!s && s.advance(ME, fm, fs, next);
+          } catch {
+            ok = false;
+          }
+          notifyParty.current(rid);
+          return ok;
+        },
+        spySetup: async (rid, crowd, odd, spies) => {
+          const s = partySessions.current.get(rid);
+          const ok = !!s && demoTry(() => s.spySetup(ME, crowd, odd, spies));
+          notifyParty.current(rid);
+          return ok;
+        },
+      },
+      bucket,
+      addBucketItem: async (title) => {
+        setBucket((b) => [{ id: `b${Date.now()}`, title: title.trim(), createdBy: ME, createdAt: Date.now(), doneAt: null, doneBy: null, photo: null }, ...b]);
+      },
+      removeBucketItem: async (id) => setBucket((b) => b.filter((x) => x.id !== id)),
+      completeBucketItem: async (id, photoUri) => {
+        const item = bucket.find((x) => x.id === id);
+        setBucket((b) => b.map((x) => (x.id === id ? { ...x, doneAt: Date.now(), doneBy: ME, photo: { uri: photoUri } } : x)));
+        if (item) {
+          setMessages((ms) => [
+            ...ms,
+            { id: `p${Date.now()}`, type: 'photo', memberId: ME, photo: { uri: photoUri }, caption: tr('✅ Bucket list: {0}', item.title), time: timeNow(), day: todayIST(), at: new Date().toISOString() },
+          ]);
+        }
+        key.current += 1;
+        setToast({ key: key.current, text: tr('Ticked off! The photo is in the chat too.'), kind: 'points' });
+      },
       question: questionOfTheDay(SAMPLE_GROUP.id, today),
       answer,
       answers: answer === null ? [] : [{ memberId: ME, text: answer }, ...sampleAnswers],
@@ -560,6 +684,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     };
   }, [
     demoRounds,
+    bucket,
     typing,
     talkSignals,
     dropIns,

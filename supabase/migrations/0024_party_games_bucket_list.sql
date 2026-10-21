@@ -479,6 +479,7 @@ begin
   secs := nullif(r.settings ->> 'timer', '')::int;
   perform private.set_step(rid, jsonb_build_object(
     'match', r.match, 'step', r.step + 1, 'kind', 'clue1', 'seconds', secs,
+    'data', jsonb_build_object('round', 1, 'base', r.step + 1), -- clue round n is step base + n - 1
     'users', (select jsonb_agg(w.user_id) from public.round_words w where w.round_id = rid and w.match = r.match and w.role <> 'moderator')
   ), uid);
 end $$;

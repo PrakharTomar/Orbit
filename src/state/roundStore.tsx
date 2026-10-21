@@ -3,14 +3,14 @@
 // (only this round's, saved as 'live:<code>:<game>'), and the secrets. Everything else (members, chat,
 // uploads) is the real store, so a move in a round is saved exactly like a daily one.
 import React, { useMemo } from 'react';
-import { gameOfTheDay, TodayGame } from '../lib/daily';
+import { gameOfTheDay, GameId, TodayGame } from '../lib/daily';
 import { StoreContext, useStore } from './context';
 import { deriveGame } from './gameDerive';
 import { LiveRound, Store } from './types';
 
 /** The game for a round: same rules as the daily game, settings seeded by the round's code. */
 export function roundGame(round: Pick<LiveRound, 'code' | 'gameId'>): TodayGame {
-  const g = gameOfTheDay(round.code, round.code, undefined, round.gameId);
+  const g = gameOfTheDay(round.code, round.code, undefined, round.gameId as GameId);
   // Same Shot normally opens at 5 pm; in a round it's open as soon as you start.
   return g.id === 'same-shot' ? { ...g, opensAt: '00:00' } : g;
 }

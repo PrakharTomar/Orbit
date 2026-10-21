@@ -30,6 +30,8 @@ import {
   Shop,
   FreeTime,
   GameEntry,
+  BucketItem,
+  PartyApi,
   Reaction,
   ReplyRef,
   GameState,
@@ -89,6 +91,7 @@ type GroupData = {
   dropIns: DropIn[];
   talkSignals: TalkSignal[];
   rounds: LiveRound[];
+  bucket: BucketItem[];
 };
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -169,7 +172,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     c.from('game_picks').select('day, user_id, game_id').eq('group_id', gid).gte('day', today),
     c
       .from('game_rounds')
-      .select('id, code, game_id, status, started_by, created_at, round_players(user_id, done_at)')
+      .select('id, code, game_id, status, started_by, created_at, round_players(user_id, done_at, joined_at)')
       .eq('group_id', gid)
       .gte('created_at', new Date(Date.now() - 2 * 86400000).toISOString())
       .order('created_at', { ascending: false })
@@ -208,6 +211,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     dropRes,
     talkRes,
     liveRes,
+    bucketRes,
   ] = await Promise.all([
     c
       .from('group_members')
@@ -308,6 +312,12 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
           .like('game_id', 'live:%')
           .gte('created_at', new Date(Date.now() - 2 * 86400000).toISOString())
       : none,
+    c
+      .from('bucket_items')
+      .select('id, title, created_by, created_at, done_at, done_by, photo_path')
+      .eq('group_id', gid)
+      .order('created_at', { ascending: false })
+      .limit(200),
   ]);
   const talkSignals: TalkSignal[] = ((talkRes.error ? [] : (talkRes.data ?? [])) as any[]).map((t) => ({
     id: t.id,
@@ -328,6 +338,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   }));
   const throwbackRows = (throwbackRes.error ? [] : (throwbackRes.data ?? [])) as any[];
   const liveRows = ((liveRes as any)?.error ? [] : ((liveRes as any)?.data ?? [])) as any[];
+  const bucketRows = (bucketRes.error ? [] : (bucketRes.data ?? [])) as any[];
   const throwbackPick = throwbackDays(today).find((t) => throwbackRows.some((r) => r.day === t.day));
   const giftPools: GiftPool[] = ((poolsRes.error ? [] : (poolsRes.data ?? [])) as any[]).map((p) => ({
     id: p.id,
@@ -373,6 +384,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     ...((plansRes.data ?? []) as any[]).flatMap((p) => (p.plan_photos ?? []).map((ph: any) => ph.photo_path as string)),
     ...throwbackRows.filter((r) => r.day === throwbackPick?.day).map((r) => r.photo_path as string),
     ...liveRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
+    ...bucketRows.filter((b) => b.photo_path && b.photo_path !== 'expired').map((b) => b.photo_path as string),
   ];
   const voiceRows = (voiceRes.data ?? []) as any[];
   // Games keep a voice note's path in the entry's value (Hum It, Secret Mission proof).
@@ -403,7 +415,9 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       status: r.status,
       startedBy: r.started_by,
       createdAt: r.created_at,
-      players: ((r.round_players ?? []) as any[]).map((p) => ({ id: p.user_id, doneAt: p.done_at })),
+      players: ((r.round_players ?? []) as any[])
+        .sort((a, b) => String(a.joined_at).localeCompare(String(b.joined_at)))
+        .map((p) => ({ id: p.user_id, doneAt: p.done_at })),
       entries: liveRows
         .filter((e) => String(e.game_id).startsWith(prefix))
         .map((e) => ({ ...toEntry(e), gameId: String(e.game_id).slice(prefix.length) })),
@@ -599,6 +613,15 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     dropIns,
     talkSignals,
     rounds,
+    bucket: bucketRows.map((b) => ({
+      id: b.id,
+      title: b.title,
+      createdBy: b.created_by ?? null,
+      createdAt: Date.parse(b.created_at),
+      doneAt: b.done_at ? Date.parse(b.done_at) : null,
+      doneBy: b.done_by ?? null,
+      photo: b.photo_path && urls[b.photo_path] ? { uri: urls[b.photo_path] } : null,
+    })),
     throwback: throwbackPick
       ? {
           ...throwbackPick,
@@ -747,6 +770,8 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   // "Seen" times change every time someone reads the chat, so they're patched in place (no reload).
   const membersRef = useRef<Member[]>([]);
   membersRef.current = data?.members ?? [];
+  const roundStatusRef = useRef<Record<string, string>>({});
+  roundStatusRef.current = Object.fromEntries((data?.rounds ?? []).map((r) => [r.id, r.status]));
   const setSeen = useCallback((memberId: string, at: string | null) => {
     setData((d) => (d ? { ...d, members: d.members.map((m) => (m.id === memberId ? { ...m, chatSeenAt: at } : m)) } : d));
   }, []);
@@ -804,6 +829,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       'drop_ins',
       'talk_signals',
       'game_rounds',
+      'bucket_items',
     ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
@@ -811,6 +837,9 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         if (table === 'messages' && change.eventType === 'INSERT' && change.new?.kind === 'text') addTextMessage(change.new);
         else if (table === 'group_members' && change.eventType === 'UPDATE' && isSeenOnly(change.new))
           setSeen(change.new.user_id, change.new.chat_seen_at);
+        // A party game moving on changes its round row on every move; the game screen follows those
+        // itself, so the app only reloads when a round starts or ends.
+        else if (table === 'game_rounds' && change.eventType === 'UPDATE' && roundStatusRef.current[change.new?.id] === change.new?.status) return;
         else reloadSoon();
       });
     }
@@ -969,6 +998,73 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     const me = members.find((m) => m.id === uid) ?? { ...PLACEHOLDER_ME, id: uid ?? 'me' };
     const gid = groupId ?? '';
     const game = data?.gameState.game ?? gameOfTheDay(gid || 'none', today, group?.startDay);
+
+    // Party games: every call goes to the database, which referees (see migration 0024).
+    const ok = async (fn: () => Promise<void>) => {
+      let done = false;
+      await act(async () => {
+        await fn();
+        done = true;
+      }, 'none');
+      return done;
+    };
+    const party: PartyApi = {
+      load: async (rid) => {
+        const asked = Date.now();
+        const { data: st, error } = await db().rpc('party_state', { rid });
+        if (error || !st) return null;
+        const x = st as any;
+        const back = Date.now();
+        return {
+          round: {
+            status: x.round.status,
+            settings: x.round.settings ?? {},
+            match: x.round.match,
+            step: x.round.step,
+            kind: x.round.kind ?? null,
+            users: x.round.users ?? [],
+            turn: x.round.turn ?? null,
+            data: x.round.data ?? {},
+            endsAt: x.round.endsAt ?? null,
+            version: x.round.version ?? 0,
+          },
+          moves: x.moves ?? [],
+          words: x.words ?? [],
+          prompt: x.prompt ?? null,
+          clockOffset: Date.parse(x.now) - (asked + back) / 2,
+        };
+      },
+      watch: (rid, onChange) => {
+        const ch = db().channel(`party-${rid}-${Math.random().toString(36).slice(2, 8)}`);
+        ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'game_rounds', filter: `id=eq.${rid}` }, () => onChange());
+        ch.on('postgres_changes', { event: '*', schema: 'public', table: 'round_players', filter: `round_id=eq.${rid}` }, () => onChange());
+        ch.subscribe();
+        const resume = AppState.addEventListener('change', (st) => st === 'active' && onChange());
+        return () => {
+          resume.remove();
+          db().removeChannel(ch);
+        };
+      },
+      begin: (rid, settings, first) =>
+        ok(async () => {
+          const { error } = await db().rpc('begin_party', { rid, s: settings, first });
+          if (error) throw error;
+        }),
+      move: (rid, kind, value = null, target = null, num = null) =>
+        ok(async () => {
+          const { error } = await db().rpc('party_move', { rid, kind, val: value, tgt: target, n: num });
+          if (error) throw error;
+        }),
+      advance: async (rid, fm, fs, next) => {
+        const { data: moved, error } = await db().rpc('party_advance', { rid, fm, fs, next });
+        return !error && moved === true;
+      },
+      spySetup: (rid, crowd, odd, spies) =>
+        ok(async () => {
+          const { error } = await db().rpc('spy_setup', { rid, crowd, odd, spies });
+          if (error) throw error;
+        }),
+    };
 
     // Saves a game row (with any photo or voice note uploaded first) and optional secret.
     const playEntry: Store['playEntry'] = async (input) => {
@@ -1150,6 +1246,26 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         act(async () => {
           const { error } = await db().rpc('end_round', { rid });
           if (error) throw error;
+        }),
+      party,
+
+      bucket: data?.bucket ?? [],
+      addBucketItem: (title) =>
+        act(async () => {
+          const { error } = await db().from('bucket_items').insert({ group_id: gid, created_by: uid, title: title.trim() });
+          if (error) throw error;
+        }),
+      removeBucketItem: (id) =>
+        act(async () => {
+          const { error } = await db().from('bucket_items').delete().eq('id', id);
+          if (error) throw error;
+        }),
+      completeBucketItem: (id, photoUri) =>
+        act(async () => {
+          const path = await uploadPhoto(photoUri, gid, uid!, today);
+          const { error } = await db().rpc('complete_bucket_item', { bid: id, path });
+          if (error) throw error;
+          show(tr('Ticked off! The photo is in the chat too.'), 'points');
         }),
 
       question: questionOfTheDay(gid || 'none', today),

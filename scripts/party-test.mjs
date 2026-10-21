@@ -25,6 +25,7 @@ const G = require(join(out, 'games', 'guessing.js'));
 const Gr = require(join(out, 'games', 'group.js'));
 const T = require(join(out, 'text.js'));
 const C = require(join(out, 'content.js'));
+const Bots = require(join(out, 'bots.js'));
 
 let passed = 0;
 let failed = 0;
@@ -356,6 +357,44 @@ check('every phone gets the same content', C.mindMeldPrompt('X', 2, 'Food') === 
   check('the story goes to the chat', g.def.summary(g.ctx(), nameOf).startsWith('📖 Our story: A dragon'));
   g.force();
   check('the next story starts with the next writer', g.ctx().round.turn === B && g.ctx().round.match === 2);
+}
+
+// ---------------- Every game plays through to the end with pretend friends ----------------
+for (const def of P.PARTY_DEFS) {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const players = [A, B, Cc, D];
+  const s = new LocalSession(def.id, 'BOTS0001', A, players);
+  const ctx = () => Bots.botCtx(s, A);
+  const settings = {};
+  for (const x of def.settings) settings[x.key] = x.default;
+  s.round = { ...s.round, settings };
+  s.begin(A, settings, def.first(ctx()));
+  let reveals = 0;
+  for (let i = 0; i < 2000 && reveals < 2; i++) {
+    const c = ctx();
+    if (c.round.kind === 'setup') s.spySetup(A, null, null, null, rand);
+    else if (c.round.kind === 'reveal') {
+      reveals++;
+      const n = def.nextMatch(c);
+      if (n) s.advance(A, c.round.match, c.round.step, n);
+    } else if (def.complete(c)) s.advance(A, c.round.match, c.round.step, def.next(c));
+    else {
+      let acted = false;
+      for (const p of players) {
+        const act = Bots.botMove(s, p, rand);
+        if (act) {
+          try {
+            act();
+            acted = true;
+          } catch {}
+        }
+      }
+      if (!acted && def.id === 'fastest-finger' && c.round.kind === 'hints' && i % 50 === 49) s.advance(A, c.round.match, c.round.step, def.next(c));
+    }
+  }
+  check(`${def.name} plays through two rounds with pretend friends`, reveals >= 2, JSON.stringify(ctx().round));
+  if (def.scores) check(`${def.name} scores add up`, E.leaderboard(def, ctx()).length === 4);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

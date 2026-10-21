@@ -5,8 +5,8 @@
 //
 // Steps: setup -> clue1 -> clue2 -> clue3 -> vote -> reveal. (The database deals words at setup and
 // stamps each vote with the clue round it came after, which decides its points.)
-import { add, allMoved, matchMoves, newMatch, reveal, standingsLine, stepIn, timer } from '../engine';
-import { PartyDef } from '../types';
+import { add, allMoved, matchMoves, newMatch, standingsLine, stepIn, timer } from '../engine';
+import { PartyCtx, PartyDef } from '../types';
 import { timerSetting } from './common';
 
 export const spy: PartyDef = {
@@ -35,14 +35,15 @@ export const spy: PartyDef = {
 
   next(c) {
     const k = c.round.kind;
-    if (k === 'clue1') return stepIn(c, 'clue2', c.round.users, { seconds: timer(c) });
+    const base = Number(c.round.data?.base) || c.round.step;
+    if (k === 'clue1') return stepIn(c, 'clue2', c.round.users, { seconds: timer(c), data: { round: 2, base } });
     if (k === 'clue2' || k === 'clue3') {
       const voted = new Set(matchMoves(c, c.round.match, 'vote').map((m) => m.user));
       const left = c.round.users.filter((u) => !voted.has(u));
-      if (!left.length) return reveal(c);
-      return stepIn(c, k === 'clue2' ? 'clue3' : 'vote', left, { seconds: timer(c) });
+      if (!left.length) return stepIn(c, 'reveal', [], { data: { base } });
+      return stepIn(c, k === 'clue2' ? 'clue3' : 'vote', left, { seconds: timer(c), data: { round: k === 'clue2' ? 3 : 4, base } });
     }
-    if (k === 'vote') return reveal(c);
+    if (k === 'vote') return stepIn(c, 'reveal', [], { data: { base } });
     return null; // setup (words are dealt by the database) and reveal (the host decides)
   },
 
@@ -66,3 +67,10 @@ export const spy: PartyDef = {
 
   summary: (c, nameOf) => standingsLine(spy, c, nameOf),
 };
+
+/** Which clue round (1-3) a Spy move was made in. Clue round n is step base + n - 1 (base is set when words are dealt). */
+export function spyRoundOf(c: PartyCtx, step: number, match = c.round.match): number {
+  const moves = matchMoves(c, match);
+  const base = match === c.round.match && c.round.data?.base ? Number(c.round.data.base) : Math.min(...moves.map((m) => m.step));
+  return step - base + 1;
+}

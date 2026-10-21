@@ -17,6 +17,8 @@ import { colors, fonts, onBright, outline, type } from '../theme';
 import { Avatar, Button, Chip } from './ui';
 import { GameCard } from './GameCard';
 import { ToastBanner } from './Chrome';
+import { PartyRound } from './party/PartyRound';
+import { isPartyGame, partyDef } from '../party';
 
 const STATUS = {
   lobby: { label: () => tr('Waiting to start'), color: colors.sun },
@@ -43,10 +45,10 @@ export function RoundCard({ roundId }: { roundId: string }) {
   return (
     <View style={[styles.card, { backgroundColor: colors.tintLilac }]}>
       <View style={styles.row}>
-        <Text style={styles.kicker}>{tr('🎮 Group game')}</Text>
+        <Text style={styles.kicker}>{isPartyGame(r.gameId) ? tr('🎉 Party game') : tr('🎮 Group game')}</Text>
         <Chip label={s.label()} color={s.color} />
       </View>
-      <Text style={type.heading}>{gameName(r.gameId)}</Text>
+      <Text style={type.heading}>{roundName(r.gameId)}</Text>
       <Text style={type.small}>{tr('Started by {0}', name(r.startedBy))}</Text>
       <View style={[styles.row, { marginTop: 8 }]}>
         <View style={styles.faces}>
@@ -72,6 +74,15 @@ export function RoundCard({ roundId }: { roundId: string }) {
   );
 }
 
+/** A round's game name ("🕵️ Spy Among Us" for party games). */
+export function roundName(gameId: LiveRound['gameId']): string {
+  if (isPartyGame(gameId)) {
+    const d = partyDef(gameId);
+    return `${d.emoji} ${d.name}`;
+  }
+  return gameName(gameId);
+}
+
 /** The round itself, full screen. */
 export function RoundSheet({ roundId, onClose }: { roundId: string; onClose: () => void }) {
   const parent = useStore();
@@ -79,7 +90,9 @@ export function RoundSheet({ roundId, onClose }: { roundId: string; onClose: () 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
-        {round ? (
+        {round && isPartyGame(round.gameId) ? (
+          <PartyRound round={round} onClose={onClose} />
+        ) : round ? (
           <RoundStoreProvider round={round}>
             <RoundBody round={round} onClose={onClose} />
           </RoundStoreProvider>

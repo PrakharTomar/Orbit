@@ -14,6 +14,9 @@ import { hasPlayed } from '../state/gameDerive';
 import { GAME_LIBRARY, GameId, isGridGame, WeeklyGameId } from '../lib/daily';
 import { colors, fonts, outline, sticker, type } from '../theme';
 import { tr } from '../lib/i18n';
+import { PARTY_DEFS } from '../party';
+import { PartyDef } from '../party/types';
+import { HowTo } from '../components/party/kit';
 
 const TILE_TINTS = [colors.tintPeach, colors.tintLilac, colors.tintMint, colors.tintPink, colors.tintSky, colors.tintCream];
 
@@ -26,6 +29,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
   const { game, progress } = gameState;
   const grid = isGridGame(game.id);
   const [practice, setPractice] = useState<PracticeGame | null>(null);
+  const [rules, setRules] = useState<PartyDef | null>(null);
   const rows = members.map((m) => ({ m, n: progress[m.id] ?? 0 })).sort((a, b) => b.n - a.n);
   const myDone = hasPlayed(game, progress, me.id);
 
@@ -80,10 +84,39 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
       </View>
 
       <View style={{ marginTop: 28 }}>
+        <SectionTitle title={tr('Party games')} action={<Chip label={tr('{0} games', PARTY_DEFS.length)} color={colors.card} />} />
+        <Text style={[type.small, { marginBottom: 12 }]}>
+          {tr('Play together, live, as many rounds as you like. Start one and everyone gets a notification and a card in the chat to join. Scores add up until the host ends it, then the results go to the chat.')}
+        </Text>
+        <View style={styles.library}>
+          {PARTY_DEFS.map((d, i) => (
+            <View key={d.id} style={[styles.gameTile, { backgroundColor: TILE_TINTS[(i + 2) % TILE_TINTS.length] }]}>
+              <Text style={styles.partyEmoji}>{d.emoji}</Text>
+              <Text style={styles.gameName}>{d.name}</Text>
+              <Text style={styles.gameBlurb}>{tr(d.tagline)}</Text>
+              <Text style={styles.note}>{tr('{0}+ players', d.minPlayers)}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 'auto' }}>
+                <Button
+                  label={tr('Play now')}
+                  small
+                  disabled={busy}
+                  onPress={async () => {
+                    const id = await startRound(d.id);
+                    if (id) setOpenRound(id);
+                  }}
+                />
+                <Button label={tr('Rules')} small variant="secondary" onPress={() => setRules(d)} />
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={{ marginTop: 28 }}>
         <SectionTitle title={tr('All games')} action={<Chip label={tr('{0} games', GAME_LIBRARY.length)} color={colors.card} />} />
         <Text style={[type.small, { marginBottom: 12 }]}>
           {tr(
-            'Tap “Play now” to start any game with your group, any time: everyone gets a notification and joins from the chat. One game is also picked each day. “Try it” is a practice round on your own.'
+            'The daily games. Tap “Play now” to start one with your group any time; one is also picked each day. “Try it” is a practice round on your own.'
           )}
         </Text>
         <View style={styles.library}>
@@ -112,6 +145,22 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
       </View>
 
       {openRound && <RoundSheet roundId={openRound} onClose={() => setOpenRound(null)} />}
+
+      <Modal visible={!!rules} animationType="slide" onRequestClose={() => setRules(null)}>
+        {rules && (
+          <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
+            <View style={styles.modalHead}>
+              <Text style={styles.partyEmoji}>{rules.emoji}</Text>
+              <Text style={[type.title, { flex: 1 }]}>{rules.name}</Text>
+              <Button label={tr('Close')} small variant="secondary" onPress={() => setRules(null)} />
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }}>
+              <Text style={type.body}>{tr(rules.tagline)}</Text>
+              <HowTo def={rules} />
+            </ScrollView>
+          </SafeAreaView>
+        )}
+      </Modal>
 
       <Modal visible={!!practice} animationType="slide" onRequestClose={() => setPractice(null)}>
         {practice && <PracticeRound game={practice} onClose={() => setPractice(null)} />}
@@ -159,6 +208,7 @@ const styles = StyleSheet.create({
   gameName: { fontFamily: fonts.display, fontSize: 17, lineHeight: 20, color: colors.ink },
   gameBlurb: { fontFamily: fonts.body, fontSize: 13, lineHeight: 17, color: colors.ink },
   note: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.inkSoft },
+  partyEmoji: { fontSize: 26 },
   modal: { flex: 1, backgroundColor: colors.paper, width: '100%', maxWidth: 440, alignSelf: 'center' },
   modalHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
 });

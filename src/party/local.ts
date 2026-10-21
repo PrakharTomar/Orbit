@@ -189,7 +189,14 @@ export class LocalSession {
       }
     }
     const active = this.wordRows.filter((w) => w.match === r.match && w.role !== 'moderator').map((w) => w.user);
-    this.setStep({ match: r.match, step: r.step + 1, kind: 'clue1', users: active, seconds: Number(r.settings.timer) || null });
+    this.setStep({
+      match: r.match,
+      step: r.step + 1,
+      kind: 'clue1',
+      users: active,
+      seconds: Number(r.settings.timer) || null,
+      data: { round: 1, base: r.step + 1 },
+    });
   }
 
   end() {
