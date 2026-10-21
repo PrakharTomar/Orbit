@@ -2,7 +2,7 @@
   "expo": {
     "name": "Orbit",
     "slug": "orbit",
-    "version": "1.3.2",
+    "version": "1.3.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -19,7 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "in.orbitapp.friends",
-      "versionCode": 7,
+      "versionCode": 8,
       "googleServicesFile": "./google-services.json",
       "intentFilters": [
         {
@@ -34,7 +34,8 @@
           ],
           "category": ["BROWSABLE", "DEFAULT"]
         }
-      ]
+      ],
+      "permissions": ["android.permission.CAMERA"]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -64,7 +65,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Orbit uses your photos for the daily photo and photo games.",
-          "cameraPermission": false
+          "cameraPermission": "Orbit uses the camera so you can snap photos for the daily photo, games, plans and chat."
         }
       ],
       [
