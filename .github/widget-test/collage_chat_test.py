@@ -131,17 +131,17 @@ box = d(className='android.widget.EditText')
 box.click(); box.set_text('collage looks great'); time.sleep(0.5)
 tap(d(description='Send message'), 'send'); time.sleep(0.8)
 d.press('back'); time.sleep(0.5)  # keyboard away
-tap(d(text='Today'), 'today'); time.sleep(6); calm()
+tap(d(description='Today'), 'today'); time.sleep(6); calm()
 badge = [e.info.get('contentDescription') for e in d(descriptionStartsWith='Chat')]
 print('chat badge after a reply:', badge)
 shot('badge')
 ok3 = any('1 new' in (b or '') for b in badge)
-tap(d(text='Chat'), 'chat-again'); time.sleep(2); calm()
+tap(d(descriptionStartsWith='Chat'), 'chat-again'); time.sleep(2); calm()
 divider_now = d(textContains='unread message').exists
 print('unread line on return shows the new reply:', divider_now)
 shot('chat-return')
-tap(d(text='Play'), 'play'); time.sleep(1.5)
-tap(d(text='Chat'), 'chat-third'); time.sleep(2); calm()
+tap(d(description='Play'), 'play'); time.sleep(1.5)
+tap(d(descriptionStartsWith='Chat'), 'chat-third'); time.sleep(2); calm()
 divider_gone = not d(textContains='unread message').exists
 print('unread line gone after leaving and coming back:', divider_gone)
 badge_gone = not any('new' in (e.info.get('contentDescription') or '') for e in d(descriptionStartsWith='Chat'))
@@ -161,10 +161,10 @@ d.press('back'); time.sleep(0.5)
 tap(d(text='Send poll'), 'send-poll'); time.sleep(4); calm()
 poll_ok = wait(d(text='Movie night?'), 10)
 votes_in = wait(d(descriptionContains='Friday, 1 vote'), 8) and d(descriptionContains='Sunday, 1 vote').exists
-tap(d(descriptionContains='Saturday, 0 votes'), 'vote-saturday'); time.sleep(1)
-voted = d(descriptionContains='Saturday, 1 vote').exists
-tap(d(descriptionContains='Saturday, 1 vote'), 'vote-again'); time.sleep(1)
-took_back = d(descriptionContains='Saturday, 0 votes').exists
+tap(d(descriptionContains='Saturday, 0 votes'), 'vote-saturday')
+t0 = time.time(); voted = wait(d(descriptionContains='Saturday, 1 vote'), 6); print('vote showed after %.1fs' % (time.time() - t0))
+tap(d(descriptionContains='Saturday, 1 vote'), 'vote-again')
+took_back = wait(d(descriptionContains='Saturday, 0 votes'), 6)
 shot('poll')
 tap(d(text='Close poll'), 'close-poll'); time.sleep(1)
 closed = d(textContains='closed').exists
@@ -173,7 +173,7 @@ print('poll posted:', poll_ok, 'friends voted:', votes_in, 'my vote:', voted, 't
 ok5 = poll_ok and votes_in and voted and took_back and closed
 
 # ---- Memories: the collage made above is there, with awards; it can be saved
-tap(d(text='Today'), 'today-mem'); time.sleep(1.5)
+tap(d(description='Today'), 'today-mem'); time.sleep(1.5)
 for _ in range(10):
     if d(description='Open Memories').exists:
         break
@@ -195,8 +195,8 @@ tap(d(text='Close'), 'memories-close'); time.sleep(1)
 
 # ---- Fresh tabs: leave a scrolled tab and come back at the top
 d.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.25), 0.2); time.sleep(1)
-tap(d(text='Play'), 'play-fresh'); time.sleep(1.5)
-tap(d(text='Today'), 'today-fresh'); time.sleep(1.5)
+tap(d(description='Play'), 'play-fresh'); time.sleep(1.5)
+tap(d(description='Today'), 'today-fresh'); time.sleep(1.5)
 fresh = d(textContains='Your tile is still empty').exists or d(textContains='You’re in orbit today').exists
 print('today back at the top:', fresh)
 shot('today-fresh')

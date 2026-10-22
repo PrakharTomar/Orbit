@@ -1058,8 +1058,8 @@ export const HINGLISH: Record<string, string> = {
   'Everyone gets their own colour today. Yours is {0}: find 9 things in it.': 'Aaj sabka alag colour hai. Tumhara {0} hai: is colour ki 9 cheezein dhoondo.',
   // Saving photos, the weekly collage, streaks (V5.1)
   'Pick where to save': 'Kahan save karein, chuno',
-  'Choose a folder for Orbit’s photos once (Pictures is a good one). Orbit saves there from now on and they show up in your gallery.':
-    'Orbit ki photos ke liye ek baar folder chuno (Pictures sahi rahega). Orbit ab se wahin save karega aur photos gallery mein dikhengi.',
+  'Choose a folder for Orbit’s photos once. Pictures is a good one: open it, then tap “Use this folder”. Orbit saves there from now on and the photos show up in your gallery.':
+    'Orbit ki photos ke liye ek baar folder chuno. Pictures sahi rahega: use kholo, phir “Use this folder” dabao. Orbit ab se wahin save karega aur photos gallery mein dikhengi.',
   Cancel: 'Rehne do',
   'Pick folder': 'Folder chuno',
   'Saved ✓': 'Save ho gaya ✓',

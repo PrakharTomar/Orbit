@@ -12,7 +12,7 @@ function ask(): Promise<boolean> {
   return new Promise((resolve) =>
     Alert.alert(
       tr('Pick where to save'),
-      tr('Choose a folder for Orbit’s photos once (Pictures is a good one). Orbit saves there from now on and they show up in your gallery.'),
+      tr('Choose a folder for Orbit’s photos once. Pictures is a good one: open it, then tap “Use this folder”. Orbit saves there from now on and the photos show up in your gallery.'),
       [
         { text: tr('Cancel'), style: 'cancel', onPress: () => resolve(false) },
         { text: tr('Pick folder'), onPress: () => resolve(true) },
