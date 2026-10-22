@@ -1082,4 +1082,6 @@ export const HINGLISH: Record<string, string> = {
   'We’ve been told about it. Try again, or close this and open it once more.': 'Humein pata chal gaya hai. Dobara try karo, ya band karke phir kholo.',
   'Try again': 'Dobara try karo',
   'Three games are already open. End one under “Playing now” first.': 'Teen games pehle se khule hain. Pehle “Abhi chal raha hai” mein se ek khatam karo.',
+  'That week’s collage · {0}': 'Us hafte ka collage · {0}',
+  'That week’s collage': 'Us hafte ka collage',
 };

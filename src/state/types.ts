@@ -65,7 +65,14 @@ export type GiftPool = {
 };
 
 /** Today's look back: the group's daily photos from a day like "1 month ago today". */
-export type Throwback = { label: string; day: string; photos: { memberId: string; image: ImageSourcePropType }[] };
+export type Throwback = {
+  label: string;
+  day: string;
+  photos: { memberId: string; image: ImageSourcePropType }[];
+  /** When that day's photos have been cleaned up: the weekly collage of its week (Monday = week). */
+  collage?: ImageSourcePropType;
+  week?: string;
+};
 
 /** "I'm at Hauz Khas, free till 7, come by." Hidden once `until` passes or it's ended. */
 export type DropIn = { id: string; memberId: string; place: string; note: string | null; until: number; coming: string[]; cant: string[] };

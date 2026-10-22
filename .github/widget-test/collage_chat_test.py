@@ -45,6 +45,9 @@ def wait(sel, secs=20):
     return False
 
 
+w, h = d.window_size()
+
+
 def saved_files():
     return sorted(x for x in adb('ls', '/sdcard/Pictures').split() if x.startswith('Orbit-'))
 
@@ -57,7 +60,15 @@ tap(d(textContains='Continue with Google'), 'sign-in')
 # ---- The collage: made a few seconds after the app is ready, then posted to the chat
 time.sleep(20)
 tap(d(text='Chat'), 'chat')
-found = wait(d(textContains='Last week in Orbit'), 40)
+found = False
+for _ in range(12):
+    if d(descriptionContains='latest').exists:
+        d(descriptionContains='latest').click(); time.sleep(1.5)
+    else:
+        d.swipe(w // 2, int(h * 0.7), w // 2, int(h * 0.3), 0.2); time.sleep(1)
+    if d(textContains='Last week in Orbit').exists:
+        found = True; break
+    time.sleep(4)
 print('collage posted to chat:', found)
 shot('chat-collage')
 if not found:

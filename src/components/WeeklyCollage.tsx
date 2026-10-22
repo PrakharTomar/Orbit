@@ -15,6 +15,7 @@ import { shortDate, weekdayShort, weekNumber } from '../lib/dates';
 import { fonts } from '../theme';
 import { tr } from '../lib/i18n';
 import { ErrorBoundary } from './ErrorBoundary';
+import { reportError } from '../lib/errors';
 
 export const COLLAGE_W = 360;
 export const COLLAGE_H = 450; // 4:5, saved at 1080 x 1350
@@ -473,8 +474,9 @@ export function WeeklyCollageMaker() {
         const uri = await captureRef(shot.current, { format: 'jpg', quality: 0.92, result: 'tmpfile', width: 1080, height: 1350 });
         await postCollage(work.job, uri, work.preset, collageCaption(work.job.week, work.photos));
       }
-    } catch {
-      // Another phone can take the job over in 10 minutes; nothing else to do here.
+    } catch (e) {
+      // Another phone can take the job over in 10 minutes; we just hear about it.
+      reportError(e, 'weekly collage');
     } finally {
       setWork(null);
     }
