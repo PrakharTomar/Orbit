@@ -48,9 +48,7 @@ def wait(sel, secs=20):
 w, h = d.window_size()
 
 # A 4-second audio clip in the phone's Downloads, for the upload test.
-r = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:a', 'aac', '/tmp/tone.m4a'], capture_output=True, text=True)
-print('made clip:', r.returncode, r.stderr[:120])
-print(subprocess.run(['adb', 'push', '/tmp/tone.m4a', '/sdcard/Download/orbit-tone.m4a'], capture_output=True, text=True).returncode)
+print(subprocess.run(['adb', 'push', '.github/widget-test/tone.m4a', '/sdcard/Download/orbit-tone.m4a'], capture_output=True, text=True).returncode)
 print(adb('content', 'call', '--method', 'scan_volume', '--uri', 'content://media', '--arg', 'external_primary'))
 
 time.sleep(25); calm()
