@@ -115,7 +115,7 @@ export async function pickAudioFile(maxMs: number): Promise<PickedAudio> {
     if (size > MAX_UPLOAD_BYTES) return { problem: tr('That file is over 2 MB. Pick a shorter clip.') };
     // Copy it into the app's cache, so it can be played and uploaded like a recording.
     const copy = new File(Paths.cache, `upload-${Date.now()}.audio`);
-    picked.copy(copy);
+    await picked.copy(copy); // copying is asynchronous: wait for it before reading the file
     const ms = await audioLength(copy.uri);
     if (ms === null) return { problem: tr('Couldn’t read that file. Is it an audio clip?') };
     if (ms < 1000) return { problem: tr('That clip is too short.') };
