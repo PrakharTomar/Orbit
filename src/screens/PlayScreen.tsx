@@ -1,6 +1,7 @@
 // Play: today's game and how everyone is doing, this week's game, pledges, and every game to try.
-import React, { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { useScrollTopOnVisit } from '../lib/tabVisit';
+import { Modal, ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Chip, SectionTitle } from '../components/ui';
 import { PledgesSection } from '../components/Pledges';
@@ -23,6 +24,8 @@ const TILE_TINTS = [colors.tintPeach, colors.tintLilac, colors.tintMint, colors.
 type PracticeGame = { id: GameId | WeeklyGameId; name: string; weekly: boolean };
 
 export function PlayScreen({ onPlay }: { onPlay: () => void }) {
+  const scroll = useRef<ScrollViewInstance>(null);
+  useScrollTopOnVisit(scroll);
   const { members, me, gameState, rounds, startRound } = useStore();
   const [openRound, setOpenRound] = useState<string | null>(null);
   const live = rounds.filter((r) => r.status !== 'done');
@@ -46,7 +49,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
   const myDone = hasPlayed(game, progress, me.id);
 
   return (
-    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>{tr('Play')}</Text>
 
       {live.length > 0 && (

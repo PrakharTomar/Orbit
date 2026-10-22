@@ -29,18 +29,21 @@ import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
 import { LaunchLoader } from './src/components/LaunchLoader';
 import { Freeze } from './src/components/Freeze';
+import { TabVisit } from './src/lib/tabVisit';
 import { CollagePreview, WeeklyCollageMaker } from './src/components/WeeklyCollage';
 import { photos as samplePhotos } from './src/data/sample';
 
 installGlobalErrorReporting();
 
 /** One tab: mounted on first visit, then kept (frozen while you're on another tab). */
-function Tab({ name, active, seen, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; children: React.ReactNode }) {
+function Tab({ name, active, seen, visit, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; visit: number; children: React.ReactNode }) {
   if (name !== active && !seen.has(name)) return null;
   const on = name === active;
   return (
     <View style={on ? { flex: 1 } : { display: 'none' }}>
-      <Freeze freeze={!on}>{children}</Freeze>
+      <Freeze freeze={!on}>
+        <TabVisit.Provider value={visit}>{children}</TabVisit.Provider>
+      </Freeze>
     </View>
   );
 }
@@ -52,12 +55,14 @@ function Main() {
   const { markChatSeen } = useStore();
   // Each return to the chat tab is a new visit; leaving it counts everything there as read.
   // (Counted while rendering, so the chat already knows it's a new visit when it appears.)
-  const [chatVisit, setChatVisit] = useState(0);
+  // Every tab counts its visits: coming back to one starts it fresh (at the top; the chat at the newest message).
+  const [visits, setVisits] = useState<Record<TabKey, number>>({ today: 0, chat: 0, plans: 0, play: 0, us: 0 });
   const [visitTab, setVisitTab] = useState(tab);
   if (visitTab !== tab) {
     setVisitTab(tab);
-    if (tab === 'chat') setChatVisit((v) => v + 1);
+    setVisits((v) => ({ ...v, [tab]: v[tab] + 1 }));
   }
+  const chatVisit = visits.chat;
   const prevTab = useRef(tab);
   useEffect(() => {
     if (tab !== 'chat' && prevTab.current === 'chat') markChatSeen(true);
@@ -125,10 +130,10 @@ function Main() {
         <Header />
         <View style={{ flex: 1 }}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
-          <Tab name="today" active={tab} seen={seen}>
+          <Tab name="today" active={tab} seen={seen} visit={visits.today}>
             <TodayScreen />
           </Tab>
-          <Tab name="chat" active={tab} seen={seen}>
+          <Tab name="chat" active={tab} seen={seen} visit={visits.chat}>
             <ChatScreen
               key={group?.id}
               active={tab === 'chat'}
@@ -137,13 +142,13 @@ function Main() {
               onOpenPlay={() => setTab('play')}
             />
           </Tab>
-          <Tab name="plans" active={tab} seen={seen}>
+          <Tab name="plans" active={tab} seen={seen} visit={visits.plans}>
             <PlansScreen />
           </Tab>
-          <Tab name="play" active={tab} seen={seen}>
+          <Tab name="play" active={tab} seen={seen} visit={visits.play}>
             <PlayScreen onPlay={() => setTab('today')} />
           </Tab>
-          <Tab name="us" active={tab} seen={seen}>
+          <Tab name="us" active={tab} seen={seen} visit={visits.us}>
             <UsScreen />
           </Tab>
         </View>

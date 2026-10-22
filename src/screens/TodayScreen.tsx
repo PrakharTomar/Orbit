@@ -1,5 +1,6 @@
 // Today: the home screen. Post your photo, see the group's day, play the game of the day, answer the daily question.
 import React, { useRef, useState } from 'react';
+import { useScrollTopOnVisit } from '../lib/tabVisit';
 import { Image, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View, ViewInstance } from 'react-native';
 import { OrbitRing } from '../components/OrbitRing';
 import { Collage } from '../components/Collage';
@@ -34,6 +35,7 @@ export function TodayScreen() {
   const posted = Boolean(me.photo);
   const { done: doneToday } = useTodayProgress(); // any one of the three keeps the streak
   const scroll = useRef<ScrollViewInstance>(null);
+  useScrollTopOnVisit(scroll);
   // Jump targets are measured when tapped, since photos and games change size as they load.
   const spots = { photo: useRef<ViewInstance>(null), game: useRef<ViewInstance>(null), question: useRef<ViewInstance>(null) };
   const offset = useRef(0);
