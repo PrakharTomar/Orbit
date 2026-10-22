@@ -62,25 +62,30 @@ export function ChatScreen({
   onOpenPlay,
   active = true,
   visit = 0,
+  isOpen,
 }: {
   onOpenPlans: () => void;
   onOpenPlay: () => void;
   active?: boolean;
   visit?: number; // goes up each time you come back to the chat tab
+  isOpen?: () => boolean; // whether the chat tab is the one on screen right now
 }) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
     useStore();
   const { markChatSeen, typing } = useStore();
   // The chat stays alive in the background when you switch tabs (so it opens instantly), so everything
   // that happens "when you open the chat" runs when it becomes the visible tab.
+  // (A sleeping tab can still be re-run by React with its old props, so "is the chat open right now?"
+  // is asked of the app, which always knows.)
+  const isOpenNow = () => (isOpen ? isOpen() : active);
   const activeRef = useRef(active);
   activeRef.current = active;
   // While you're on this screen the group's notification is cleared and its unread count reset,
   // including for messages that arrive while you're reading.
   useEffect(() => {
-    if (!active) return;
+    if (!active || !isOpenNow()) return;
     markChatSeen();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && activeRef.current && markChatSeen());
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && activeRef.current && isOpenNow() && markChatSeen());
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [group?.id, messages.length, active]);

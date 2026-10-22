@@ -1,5 +1,5 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -64,6 +64,9 @@ function Main() {
   }
   const chatVisit = visits.chat;
   const prevTab = useRef(tab);
+  const tabNow = useRef(tab);
+  tabNow.current = tab;
+  const chatOpen = useCallback(() => tabNow.current === 'chat', []);
   useEffect(() => {
     if (tab !== 'chat' && prevTab.current === 'chat') markChatSeen(true);
     prevTab.current = tab;
@@ -138,6 +141,7 @@ function Main() {
               key={group?.id}
               active={tab === 'chat'}
               visit={chatVisit}
+              isOpen={chatOpen}
               onOpenPlans={() => setTab('plans')}
               onOpenPlay={() => setTab('play')}
             />

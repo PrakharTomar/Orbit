@@ -114,7 +114,7 @@ ok1 = len(after) == len(before) + 1
 # ---- A second save goes straight in (no picker)
 time.sleep(3)
 tap(d(text='Save'), 'save-again'); time.sleep(4)
-asked = d(textMatches='(?i)pick folder').exists
+asked = bool(d(textMatches='(?i)pick folder').exists)
 after2 = saved_files()
 print('second save asked for a folder again:', asked, 'files:', after2)
 ok2 = not asked and len(after2) == len(after) + 1
@@ -131,8 +131,13 @@ box = d(className='android.widget.EditText')
 box.click(); box.set_text('collage looks great'); time.sleep(0.5)
 tap(d(description='Send message'), 'send'); time.sleep(0.8)
 d.press('back'); time.sleep(0.5)  # keyboard away
-tap(d(description='Today'), 'today'); time.sleep(6); calm()
-badge = [e.info.get('contentDescription') for e in d(descriptionStartsWith='Chat')]
+tap(d(description='Today'), 'today'); calm()
+badge = []
+for _ in range(20):
+    badge = [e.info.get('contentDescription') for e in d(descriptionStartsWith='Chat')]
+    if any('new' in (b or '') for b in badge):
+        break
+    time.sleep(0.5)
 print('chat badge after a reply:', badge)
 shot('badge')
 ok3 = any('1 new' in (b or '') for b in badge)
@@ -160,14 +165,14 @@ shot('poll-compose')
 d.press('back'); time.sleep(0.5)
 tap(d(text='Send poll'), 'send-poll'); time.sleep(4); calm()
 poll_ok = wait(d(text='Movie night?'), 10)
-votes_in = wait(d(descriptionContains='Friday, 1 vote'), 8) and d(descriptionContains='Sunday, 1 vote').exists
+votes_in = bool(wait(d(descriptionContains='Friday, 1 vote'), 8) and d(descriptionContains='Sunday, 1 vote').exists)
 tap(d(descriptionContains='Saturday, 0 votes'), 'vote-saturday')
 t0 = time.time(); voted = wait(d(descriptionContains='Saturday, 1 vote'), 6); print('vote showed after %.1fs' % (time.time() - t0))
 tap(d(descriptionContains='Saturday, 1 vote'), 'vote-again')
 took_back = wait(d(descriptionContains='Saturday, 0 votes'), 6)
 shot('poll')
 tap(d(text='Close poll'), 'close-poll'); time.sleep(1)
-closed = d(textContains='closed').exists
+closed = bool(d(textContains='closed').exists)
 shot('poll-closed')
 print('poll posted:', poll_ok, 'friends voted:', votes_in, 'my vote:', voted, 'took back:', took_back, 'closed:', closed)
 ok5 = poll_ok and votes_in and voted and took_back and closed
@@ -183,7 +188,7 @@ tiles = d(descriptionStartsWith='Week of').count
 print('memory tiles:', tiles)
 shot('memories')
 tap(d(descriptionStartsWith='Week of'), 'memory'); time.sleep(2)
-awards = d(textContains='Last week’s awards').exists
+awards = bool(d(textContains='Last week’s awards').exists)
 shot('memory-open')
 before_m = saved_files()
 tap(d(text='Save'), 'memory-save'); time.sleep(4)
@@ -197,7 +202,7 @@ tap(d(text='Close'), 'memories-close'); time.sleep(1)
 d.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.25), 0.2); time.sleep(1)
 tap(d(description='Play'), 'play-fresh'); time.sleep(1.5)
 tap(d(description='Today'), 'today-fresh'); time.sleep(1.5)
-fresh = d(textContains='Your tile is still empty').exists or d(textContains='You’re in orbit today').exists
+fresh = bool(d(textContains='Your tile is still empty').exists or d(textContains='You’re in orbit today').exists)
 print('today back at the top:', fresh)
 shot('today-fresh')
 ok7 = fresh
