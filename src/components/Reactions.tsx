@@ -11,6 +11,7 @@ import { Avatar, Button } from './ui';
 import { ReportPanel } from './Safety';
 import { EmojiPicker } from './EmojiPicker';
 import { tr } from '../lib/i18n';
+import { imageUri, SaveImageButton } from './SaveImage';
 
 /** The quick emojis, plus "+" for the full picker. Tapping your current one removes it. */
 export function ReactionBar({ mine, onPick }: { mine: Emoji | null; onPick: (e: Emoji | null) => void }) {
@@ -80,6 +81,7 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
   const [reporting, setReporting] = useState(false);
   const [draft, setDraft] = useState('');
   const [sent, setSent] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   if (!member?.photo || !member.postId) return null;
   const key = `post:${member.postId}`;
   const list = reactions[key] ?? [];
@@ -96,12 +98,14 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
             <Text style={[type.bodyStrong, { color: colors.onAccent }]}>{isMe ? tr('Your photo') : tr('{0}’s photo', member.name)}</Text>
             {member.postedAt && <Text style={[type.small, { color: colors.onAccentSoft }]}>{tr('Posted at {0}', member.postedAt)}</Text>}
           </View>
+          <SaveImageButton uri={imageUri(member.photo)} style={styles.saveBtn} onNote={setNote} />
           <Button label={tr('Close')} small variant="secondary" onPress={onClose} />
         </View>
         <View style={styles.photoWrap}>
           <Image source={member.photo} style={styles.photo} resizeMode="contain" />
         </View>
         <View style={{ gap: 12, padding: 16 }}>
+          {note && <Text style={[type.small, { color: colors.onAccent, textAlign: 'center' }]}>{note}</Text>}
           <ReactionBar mine={mine} onPick={(e) => react('post', member.postId!, e)} />
           {list.length > 0 && (
             <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center' }]}>
@@ -172,6 +176,7 @@ const styles = StyleSheet.create({
   pillMine: { borderColor: colors.violet },
   pillText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
   sheet: { flex: 1, backgroundColor: 'rgba(26,20,70,0.96)' },
+  saveBtn: { backgroundColor: colors.card, borderRadius: 999, borderWidth: 2, borderColor: colors.ink, paddingHorizontal: 12, paddingVertical: 6 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8 },
   photoWrap: { flex: 1, margin: 16, borderRadius: 20, overflow: 'hidden', borderWidth: outline, borderColor: colors.ink, backgroundColor: '#000' },
   photo: { width: '100%', height: '100%' },

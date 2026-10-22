@@ -221,7 +221,9 @@ export const STORY_THEMES = ['Funny', 'Spooky', 'Romance', 'Mystery', 'Sci-fi', 
 // ---------------------------------------------------------------------------
 function nth<T>(list: T[], code: string, salt: string, match: number): T {
   const order = pickN(list, list.length, seeded(`${code}|${salt}`));
-  return order[(match - 1) % order.length];
+  // (match 0 is the lobby; it shows match 1's content rather than nothing)
+  const i = Math.max(0, match - 1) % order.length;
+  return order[i];
 }
 
 export const bluffFact = (code: string, match: number) => nth(BLUFF_FACTS, code, 'bluff', match);

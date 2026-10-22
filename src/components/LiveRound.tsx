@@ -17,6 +17,7 @@ import { colors, fonts, onBright, outline, type } from '../theme';
 import { Avatar, Button, Chip } from './ui';
 import { GameCard } from './GameCard';
 import { ToastBanner } from './Chrome';
+import { ErrorBoundary } from './ErrorBoundary';
 import { PartyRound } from './party/PartyRound';
 import { isPartyGame, partyDef } from '../party';
 
@@ -91,11 +92,15 @@ export function RoundSheet({ roundId, onClose }: { roundId: string; onClose: () 
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
         {round && isPartyGame(round.gameId) ? (
-          <PartyRound round={round} onClose={onClose} />
+          <ErrorBoundary local onClose={onClose}>
+            <PartyRound round={round} onClose={onClose} />
+          </ErrorBoundary>
         ) : round ? (
-          <RoundStoreProvider round={round}>
-            <RoundBody round={round} onClose={onClose} />
-          </RoundStoreProvider>
+          <ErrorBoundary local onClose={onClose}>
+            <RoundStoreProvider round={round}>
+              <RoundBody round={round} onClose={onClose} />
+            </RoundStoreProvider>
+          </ErrorBoundary>
         ) : (
           <View style={{ padding: 16, gap: 12 }}>
             <Text style={type.body}>{tr('This game has ended.')}</Text>

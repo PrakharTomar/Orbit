@@ -1,6 +1,6 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
-import React, { useEffect, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -11,6 +11,7 @@ import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { StoreProvider, useStore } from './src/state/store';
+import { unreadChat } from './src/state/unread';
 import { Header, TabBar, TabKey, ToastBanner } from './src/components/Chrome';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { SignInScreen } from './src/screens/SignInScreen';
@@ -28,23 +29,46 @@ import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
 import { LaunchLoader } from './src/components/LaunchLoader';
 import { Freeze } from './src/components/Freeze';
+import { TabVisit } from './src/lib/tabVisit';
+import { CollagePreview, WeeklyCollageMaker } from './src/components/WeeklyCollage';
+import { photos as samplePhotos } from './src/data/sample';
 
 installGlobalErrorReporting();
 
 /** One tab: mounted on first visit, then kept (frozen while you're on another tab). */
-function Tab({ name, active, seen, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; children: React.ReactNode }) {
+function Tab({ name, active, seen, visit, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; visit: number; children: React.ReactNode }) {
   if (name !== active && !seen.has(name)) return null;
   const on = name === active;
   return (
     <View style={on ? { flex: 1 } : { display: 'none' }}>
-      <Freeze freeze={!on}>{children}</Freeze>
+      <Freeze freeze={!on}>
+        <TabVisit.Provider value={visit}>{children}</TabVisit.Provider>
+      </Freeze>
     </View>
   );
 }
 
 function Main() {
-  const { status, toast, switchGroup, groups, group } = useStore();
+  const { status, toast, switchGroup, groups, group, messages, me, members } = useStore();
+  const chatUnread = useMemo(() => unreadChat(messages, me.id, members.find((m) => m.id === me.id)?.chatSeenAt ?? null), [messages, me.id, members]);
   const [tab, setTab] = useState<TabKey>('today');
+  const { markChatSeen } = useStore();
+  // Each return to the chat tab is a new visit; leaving it counts everything there as read.
+  // (Counted while rendering, so the chat already knows it's a new visit when it appears.)
+  // Every tab counts its visits: coming back to one starts it fresh (at the top; the chat at the newest message).
+  const [visits, setVisits] = useState<Record<TabKey, number>>({ today: 0, chat: 0, plans: 0, play: 0, us: 0 });
+  const [visitTab, setVisitTab] = useState(tab);
+  if (visitTab !== tab) {
+    setVisitTab(tab);
+    setVisits((v) => ({ ...v, [tab]: v[tab] + 1 }));
+  }
+  const chatVisit = visits.chat;
+  const prevTab = useRef(tab);
+  useEffect(() => {
+    if (tab !== 'chat' && prevTab.current === 'chat') markChatSeen(true);
+    prevTab.current = tab;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   // Tabs opened so far (each stays mounted after its first visit).
   const [seen, setSeen] = useState<Set<TabKey>>(() => new Set(['today']));
   useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
@@ -106,23 +130,30 @@ function Main() {
         <Header />
         <View style={{ flex: 1 }}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
-          <Tab name="today" active={tab} seen={seen}>
+          <Tab name="today" active={tab} seen={seen} visit={visits.today}>
             <TodayScreen />
           </Tab>
-          <Tab name="chat" active={tab} seen={seen}>
-            <ChatScreen key={group?.id} active={tab === 'chat'} onOpenPlans={() => setTab('plans')} onOpenPlay={() => setTab('play')} />
+          <Tab name="chat" active={tab} seen={seen} visit={visits.chat}>
+            <ChatScreen
+              key={group?.id}
+              active={tab === 'chat'}
+              visit={chatVisit}
+              onOpenPlans={() => setTab('plans')}
+              onOpenPlay={() => setTab('play')}
+            />
           </Tab>
-          <Tab name="plans" active={tab} seen={seen}>
+          <Tab name="plans" active={tab} seen={seen} visit={visits.plans}>
             <PlansScreen />
           </Tab>
-          <Tab name="play" active={tab} seen={seen}>
+          <Tab name="play" active={tab} seen={seen} visit={visits.play}>
             <PlayScreen onPlay={() => setTab('today')} />
           </Tab>
-          <Tab name="us" active={tab} seen={seen}>
+          <Tab name="us" active={tab} seen={seen} visit={visits.us}>
             <UsScreen />
           </Tab>
         </View>
-        <TabBar active={tab} onChange={setTab} />
+        <TabBar active={tab} onChange={setTab} badges={{ chat: chatUnread }} />
+        <WeeklyCollageMaker />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>
     );
@@ -154,6 +185,15 @@ export default function App() {
         </View>
       </SafeAreaProvider>
     );
+
+  // Web only: every weekly-collage look with sample photos (for checking the designs).
+  if (Platform.OS === 'web' && typeof location !== 'undefined' && location.search.includes('collage-preview')) {
+    return (
+      <ScrollView>
+        <CollagePreview photos={Object.values(samplePhotos)} />
+      </ScrollView>
+    );
+  }
 
   return (
     <SafeAreaProvider>

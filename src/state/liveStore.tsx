@@ -7,7 +7,7 @@ import { Session } from '@supabase/supabase-js';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { db } from '../lib/supabase';
-import { dayIST, dayNumber, timeLabel, todayIST, weekNumber } from '../lib/dates';
+import { dayIST, dayNumber, mondayOf, timeLabel, todayIST, weekNumber } from '../lib/dates';
 import { GameId, gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily';
 import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
@@ -235,6 +235,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     talkRes,
     liveRes,
     bucketRes,
+    collageBackRes,
   ] = await Promise.all([
     c
       .from('group_members')
@@ -341,6 +342,16 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .eq('group_id', gid)
       .order('created_at', { ascending: false })
       .limit(200),
+    // Weekly collages from the weeks of "1 month ago today" and the like (the daily photos are gone by then).
+    c
+      .from('weekly_collages')
+      .select('week_start, photo_path')
+      .eq('group_id', gid)
+      .eq('status', 'done')
+      .in(
+        'week_start',
+        throwbackDays(today).map((t) => mondayOf(t.day))
+      ),
   ]);
   const talkSignals: TalkSignal[] = ((talkRes.error ? [] : (talkRes.data ?? [])) as any[]).map((t) => ({
     id: t.id,
@@ -362,7 +373,14 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
   const throwbackRows = (throwbackRes.error ? [] : (throwbackRes.data ?? [])) as any[];
   const liveRows = ((liveRes as any)?.error ? [] : ((liveRes as any)?.data ?? [])) as any[];
   const bucketRows = (bucketRes.error ? [] : (bucketRes.data ?? [])) as any[];
-  const throwbackPick = throwbackDays(today).find((t) => throwbackRows.some((r) => r.day === t.day));
+  const collageBackRows = (collageBackRes.error ? [] : (collageBackRes.data ?? [])) as any[];
+  // The longest ago wins: that day's photos if they're still kept, otherwise that week's collage.
+  const throwbackPick = throwbackDays(today).find(
+    (t) => throwbackRows.some((r) => r.day === t.day) || collageBackRows.some((r) => r.week_start === mondayOf(t.day) && r.photo_path !== 'expired')
+  );
+  const throwbackCollage = throwbackRows.some((r) => r.day === throwbackPick?.day)
+    ? null
+    : (collageBackRows.find((r) => r.week_start === mondayOf(throwbackPick?.day ?? '')) ?? null);
   const giftPools: GiftPool[] = ((poolsRes.error ? [] : (poolsRes.data ?? [])) as any[]).map((p) => ({
     id: p.id,
     forId: p.for_user,
@@ -406,6 +424,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     ...((msgRes.data ?? []) as any[]).filter((m) => m.photo_path && m.photo_path !== 'expired').map((m) => m.photo_path as string),
     ...((plansRes.data ?? []) as any[]).flatMap((p) => (p.plan_photos ?? []).map((ph: any) => ph.photo_path as string)),
     ...throwbackRows.filter((r) => r.day === throwbackPick?.day).map((r) => r.photo_path as string),
+    ...(throwbackCollage ? [throwbackCollage.photo_path as string] : []),
     ...liveRows.filter((e) => e.photo_path).map((e) => e.photo_path as string),
     ...bucketRows.filter((b) => b.photo_path && b.photo_path !== 'expired').map((b) => b.photo_path as string),
   ];
@@ -651,6 +670,8 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
           photos: throwbackRows
             .filter((r) => r.day === throwbackPick.day && urls[r.photo_path])
             .map((r) => ({ memberId: r.user_id as string, image: { uri: urls[r.photo_path] } })),
+          collage: throwbackCollage && urls[throwbackCollage.photo_path] ? { uri: urls[throwbackCollage.photo_path] } : undefined,
+          week: throwbackCollage ? mondayOf(throwbackPick.day) : undefined,
         }
       : null,
   };
@@ -952,12 +973,14 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     if (!data || !group || !uid) return;
     const meNow = data.members.find((m) => m.id === uid);
     if (!meNow) return;
+    const activeToday = data.postedToday || data.answer !== null || hasPlayed(data.gameState.game, data.gameState.progress, uid);
     updateWidget({
       name: meNow.name,
       color: meNow.color,
       streak: meNow.streak,
-      // A live streak without today's photo means the last post was yesterday.
-      postedDay: data.postedToday ? today : meNow.streak > 0 ? dayIST(-1) : null,
+      // Any of the day's 3 things keeps the streak; a live streak with none done today means yesterday.
+      postedDay: activeToday ? today : meNow.streak > 0 ? dayIST(-1) : null,
+      photoToday: data.postedToday,
       day: today,
       groupName: group.name,
       posted: data.members.filter((m) => m.photo).length,
@@ -1469,9 +1492,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db().rpc('make_admin', { gid, who: memberId });
           if (error) throw error;
         }),
-      markChatSeen: () => {
+      markChatSeen: (now) => {
         if (!gid) return;
         clearChatNotification(gid);
+        if (uid) setSeen(uid, new Date().toISOString()); // the chat badge and unread line go at once
         const call = () => {
           lastSeenCall.current = Date.now();
           seenTimer.current = null;
@@ -1482,8 +1506,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
               () => {}
             );
         };
-        if (Date.now() - lastSeenCall.current > 4000) call();
-        else if (!seenTimer.current) seenTimer.current = setTimeout(call, 4000);
+        if (now || Date.now() - lastSeenCall.current > 4000) {
+          if (seenTimer.current) clearTimeout(seenTimer.current);
+          call();
+        } else if (!seenTimer.current) seenTimer.current = setTimeout(call, 4000);
       },
       typing: Object.entries(typingMap)
         .filter(([id, until]) => until > Date.now() && id !== uid && !(data?.blocked ?? []).includes(id))
@@ -1692,6 +1718,39 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           show(b ? tr('Birthday saved 🎂') : tr('Birthday removed'), 'points');
         }),
       throwback: data?.throwback ?? null,
+      collageJob: async () => {
+        if (!gid || !uid) return null;
+        try {
+          const { data: week, error } = await db().rpc('collage_job', { gid });
+          if (error || !week) return null;
+          const { data: rows, error: e2 } = await db().rpc('collage_photos', { gid, wk: week });
+          if (e2 || !rows?.length) return null;
+          const urls = await viewUrls((rows as any[]).map((r) => r.photo_path as string));
+          const photos = (rows as any[])
+            .filter((r) => urls[r.photo_path])
+            .map((r) => ({ memberId: r.user_id as string, day: String(r.day), photo: { uri: urls[r.photo_path] } }));
+          return photos.length ? { week: String(week), photos } : null;
+        } catch {
+          return null;
+        }
+      },
+      postCollage: async (job, uri, preset, caption) => {
+        if (!gid || !uid) return false;
+        try {
+          const path = await uploadPhoto(uri, gid, uid, `collage-${job.week}`, 0.85);
+          const { error } = await db().rpc('finish_collage', { gid, wk: job.week, path, preset, caption });
+          if (error) {
+            await db().storage.from('photos').remove([path]);
+            reportError(error, 'weekly collage post');
+            return false;
+          }
+          reload();
+          return true;
+        } catch (e) {
+          reportError(e, 'weekly collage upload');
+          return false;
+        }
+      },
       dropIns: data?.dropIns ?? [],
       talkSignals: data?.talkSignals ?? [],
       sendTalk: async (people, kind, note) => {

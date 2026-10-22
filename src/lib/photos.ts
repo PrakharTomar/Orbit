@@ -9,16 +9,16 @@ import * as Crypto from 'expo-crypto';
 import { db } from './supabase';
 import { tr } from './i18n';
 
-export async function shrink(uri: string): Promise<string> {
+export async function shrink(uri: string, compress = 0.6): Promise<string> {
   const context = ImageManipulator.ImageManipulator.manipulate(uri, { maxWidth: 1080 });
   const rendered = await context.renderAsync();
-  const saved = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress: 0.6 });
+  const saved = await rendered.saveAsync({ format: ImageManipulator.SaveFormat.JPEG, compress });
   return saved.uri;
 }
 
 /** Uploads a photo and returns its storage path: <group>/<user>/<day>-<random>.jpg */
-export async function uploadPhoto(uri: string, groupId: string, userId: string, day: string): Promise<string> {
-  const small = await shrink(uri);
+export async function uploadPhoto(uri: string, groupId: string, userId: string, day: string, compress = 0.6): Promise<string> {
+  const small = await shrink(uri, compress);
   // In a browser the shrunk photo is a blob link, which fetch reads; on phones it's a file.
   const bytes = Platform.OS === 'web' ? await (await fetch(small)).arrayBuffer() : await new File(small).arrayBuffer();
   const path = `${groupId}/${userId}/${day}-${Crypto.randomUUID().slice(0, 8)}.jpg`;

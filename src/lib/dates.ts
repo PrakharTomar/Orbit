@@ -86,3 +86,10 @@ export function parseShortDate(text: string, now = Date.now()): string | null {
   }
   return candidate;
 }
+
+/** The Monday of the week a YYYY-MM-DD date is in. */
+export function mondayOf(day: string): string {
+  if (!day) return day;
+  const back = (weekdayIndex(day) + 6) % 7;
+  return new Date(Date.parse(`${day}T00:00:00Z`) - back * DAY_MS).toISOString().slice(0, 10);
+}

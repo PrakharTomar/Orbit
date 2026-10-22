@@ -65,7 +65,14 @@ export type GiftPool = {
 };
 
 /** Today's look back: the group's daily photos from a day like "1 month ago today". */
-export type Throwback = { label: string; day: string; photos: { memberId: string; image: ImageSourcePropType }[] };
+export type Throwback = {
+  label: string;
+  day: string;
+  photos: { memberId: string; image: ImageSourcePropType }[];
+  /** When that day's photos have been cleaned up: the weekly collage of its week (Monday = week). */
+  collage?: ImageSourcePropType;
+  week?: string;
+};
 
 /** "I'm at Hauz Khas, free till 7, come by." Hidden once `until` passes or it's ended. */
 export type DropIn = { id: string; memberId: string; place: string; note: string | null; until: number; coming: string[]; cant: string[] };
@@ -299,6 +306,9 @@ export type Wrapped = {
   people: WrappedPerson[]; // most points first
 };
 
+/** Last week's daily photos, for the weekly collage. week is the Monday (YYYY-MM-DD). */
+export type CollageJob = { week: string; photos: { memberId: string; day: string; photo: ImageSourcePropType }[] };
+
 export type Toast = { key: number; text: string; kind: 'points' | 'error' } | null;
 
 export type Status = 'loading' | 'signedOut' | 'needsGroup' | 'ready';
@@ -389,6 +399,11 @@ export type Store = {
 
   throwback: Throwback | null;
 
+  /** The weekly collage: last week's photos if this phone should make the collage now, else null. */
+  collageJob: () => Promise<CollageJob | null>;
+  /** Posts the finished collage (a picture on the phone) to the chat. */
+  postCollage: (job: CollageJob, uri: string, preset: number, caption: string) => Promise<boolean>;
+
   // Need to talk
   talkSignals: TalkSignal[];
   sendTalk: (people: string[], kind: TalkKind, note: string) => Promise<boolean>;
@@ -416,7 +431,7 @@ export type Store = {
   makeAdmin: (memberId: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
   /** You're looking at the chat: resets the unread count in the group's notification and clears it. */
-  markChatSeen: () => void;
+  markChatSeen: (now?: boolean) => void; // now: tell the server straight away (leaving the chat)
   /** People typing in the chat right now (not you). */
   typing: string[];
   /** Tell the group you're typing (call it as you type; it's throttled). */

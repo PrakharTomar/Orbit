@@ -1,5 +1,6 @@
 // Plans: the weekly captain proposes, everyone votes, and the fuse burns the plan if it doesn't lock in time.
 import React, { useEffect, useRef, useState } from 'react';
+import { useScrollTopOnVisit } from '../lib/tabVisit';
 import { Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { FlameIcon, PlusIcon } from '../components/Icons';
@@ -44,6 +45,7 @@ export function PlansScreen() {
   const [proposing, setProposing] = useState<NewPlan | null>(null);
   const [openPast, setOpenPast] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
+  useScrollTopOnVisit(scroll);
   const formY = useRef(0);
   const openForm = (prefill: Partial<NewPlan>) => {
     setProposing({

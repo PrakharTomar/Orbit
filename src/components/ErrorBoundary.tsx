@@ -9,7 +9,11 @@ import { tr } from '../lib/i18n';
 
 type State = { failed: boolean };
 
-export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
+/**
+ * `local`: a small boundary around one part (like a game), so a bug there shows a note in that spot and
+ * the rest of the app carries on, instead of the whole-app "Orbit tripped" screen.
+ */
+export class ErrorBoundary extends React.Component<{ children: React.ReactNode; local?: boolean; onClose?: () => void }, State> {
   state: State = { failed: false };
 
   static getDerivedStateFromError(): State {
@@ -22,6 +26,18 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.local) {
+      return (
+        <View style={styles.local}>
+          <Text style={type.heading}>{tr('Something went wrong here')}</Text>
+          <Text style={[type.body, { textAlign: 'center' }]}>{tr('We’ve been told about it. Try again, or close this and open it once more.')}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label={tr('Try again')} small onPress={() => this.setState({ failed: false })} />
+            {this.props.onClose && <Button label={tr('Close')} small variant="secondary" onPress={this.props.onClose} />}
+          </View>
+        </View>
+      );
+    }
     return (
       <View style={styles.wrap}>
         <Text style={type.title}>{tr('Oops, Orbit tripped')}</Text>
@@ -38,5 +54,6 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 }
 
 const styles = StyleSheet.create({
+  local: { alignItems: 'center', gap: 10, padding: 20, margin: 16, borderRadius: 20, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card },
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, backgroundColor: colors.paper },
 });

@@ -1,6 +1,7 @@
 // Us: this week's leaderboard, inviting friends, group reminders, and account settings.
-import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, Share, Switch, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { useScrollTopOnVisit } from '../lib/tabVisit';
+import { AppState, Pressable, ScrollView, ScrollViewInstance, Share, Switch, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
 import { MyStations } from '../components/Meet';
@@ -31,6 +32,8 @@ function clock(hhmm: string) {
 }
 
 export function UsScreen() {
+  const scroll = useRef<ScrollViewInstance>(null);
+  useScrollTopOnVisit(scroll);
   const { members, me, reminders, group } = useStore();
   const [adding, setAdding] = useState(false);
   const ranked = [...members].sort((a, b) => b.points - a.points || b.streak - a.streak);
@@ -38,7 +41,7 @@ export function UsScreen() {
   const topStreak = [...members].sort((a, b) => b.streak - a.streak)[0];
 
   return (
-    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>{tr('Us')}</Text>
       <View style={{ marginTop: 10 }}>
         <HomeScreenTip />

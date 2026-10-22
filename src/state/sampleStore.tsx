@@ -165,6 +165,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
   const [freeTimes, setFreeTimes] = useState<FreeTime[]>(initialFreeTimes);
   const [toast, setToast] = useState<Toast>(null);
   const key = useRef(0);
+  const collageMade = useRef(false);
 
   const celebrate = useCallback(
     (points: number, text: string) => {
@@ -542,7 +543,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       resetInvite: async () => {},
       removeMember: async (id) => setMembers((ms) => ms.filter((m) => m.id !== id)),
       makeAdmin: async (id) => setMembers((ms) => ms.map((m) => (m.id === id ? { ...m, role: 'admin' } : m))),
-      markChatSeen: () => {},
+      markChatSeen: () => setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, chatSeenAt: new Date().toISOString() } : m))),
       typing,
       sendTyping: () => {},
       deleteMessage: async (id) => setMessages((ms) => ms.filter((m) => m.id !== id)),
@@ -591,6 +592,25 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           { memberId: 'zoya', image: photos.sunset },
           { memberId: 'dev', image: photos.night },
         ],
+      },
+      // The emulator test app makes a demo collage once per launch (to test the real maker).
+      collageJob: async () => {
+        if (Platform.OS === 'web' || process.env.EXPO_PUBLIC_SAMPLE_APP !== '1' || isPractice || collageMade.current) return null;
+        collageMade.current = true;
+        const monday = addDays(today, -((weekdayIndex(today) + 6) % 7) - 7);
+        const pics = Object.values(photos);
+        const ids = members.map((m) => m.id);
+        return {
+          week: monday,
+          photos: Array.from({ length: 21 }, (_, i) => ({ memberId: ids[i % ids.length], day: addDays(monday, i % 7), photo: pics[i % pics.length] })),
+        };
+      },
+      postCollage: async (_job, uri, _preset, caption) => {
+        setMessages((ms) => [
+          ...ms,
+          { id: `p${Date.now()}`, type: 'photo', memberId: ME, photo: { uri }, caption, time: timeNow(), day: todayIST(), at: new Date().toISOString() },
+        ]);
+        return true;
       },
       talkSignals: talkSignals.filter((t) => t.until > Date.now()),
       sendTalk: async (people, kind, note) => {

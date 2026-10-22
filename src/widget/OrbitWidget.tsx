@@ -72,7 +72,7 @@ const safeColor = (c: string | undefined): Hex => (c && /^#[0-9a-fA-F]{6}$/.test
 export function widgetModel(data: WidgetData | null, days: number, now = Date.now()) {
   const today = todayIST(now);
   const postedToday = data?.postedDay === today;
-  // A streak survives until midnight after your last post; after that it's gone.
+  // A streak survives until midnight after the last day you did something; after that it's gone.
   const alive = !!data && (postedToday || data.postedDay === dayIST(-1, now));
   const streak = alive ? Math.max(0, data!.streak) : 0;
   const lastTick = postedToday ? 0 : -1; // the newest day with a tick, counted back from today
@@ -82,7 +82,15 @@ export function widgetModel(data: WidgetData | null, days: number, now = Date.no
     const kind: DotKind = tick ? 'tick' : offset === 0 ? 'today' : 'empty';
     return { label: weekday(dayIST(offset, now)), kind, isToday: offset === 0 };
   });
-  const status = !data ? tr('Tap to set up') : postedToday ? tr('✓ Posted today') : streak > 0 ? tr('Post by midnight!') : tr('Start a streak!');
+  const status = !data
+    ? tr('Tap to set up')
+    : postedToday
+      ? data.photoToday === false
+        ? tr('✓ Streak safe today')
+        : tr('✓ Posted today')
+      : streak > 0
+        ? tr('Post by midnight!')
+        : tr('Start a streak!');
   return { postedToday, streak, row, status };
 }
 

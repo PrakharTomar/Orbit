@@ -1,11 +1,12 @@
 // Today: the home screen. Post your photo, see the group's day, play the game of the day, answer the daily question.
 import React, { useRef, useState } from 'react';
+import { useScrollTopOnVisit } from '../lib/tabVisit';
 import { Image, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View, ViewInstance } from 'react-native';
 import { OrbitRing } from '../components/OrbitRing';
 import { Collage } from '../components/Collage';
 import { GameCard } from '../components/GameCard';
 import { Grid } from '../components/Grid';
-import { TodayChecklist, TodaySection } from '../components/TodayChecklist';
+import { TodayChecklist, TodaySection, useTodayProgress } from '../components/TodayChecklist';
 import { Confetti } from '../components/Confetti';
 import { BirthdayBanner } from '../components/Birthdays';
 import { ThrowbackCard } from '../components/Throwback';
@@ -32,7 +33,9 @@ function todayLabel() {
 export function TodayScreen() {
   const { members, me, postPhoto, busy, yesterday, gameState, today } = useStore();
   const posted = Boolean(me.photo);
+  const { done: doneToday } = useTodayProgress(); // any one of the three keeps the streak
   const scroll = useRef<ScrollViewInstance>(null);
+  useScrollTopOnVisit(scroll);
   // Jump targets are measured when tapped, since photos and games change size as they load.
   const spots = { photo: useRef<ViewInstance>(null), game: useRef<ViewInstance>(null), question: useRef<ViewInstance>(null) };
   const offset = useRef(0);
@@ -85,9 +88,11 @@ export function TodayScreen() {
         <Text style={[type.small, styles.center]}>
           {posted
             ? tr('Posted at {0}. The collage builds itself at midnight.', me.postedAt)
-            : me.streak
-              ? tr('Post before midnight to keep your {0}-day streak.', me.streak)
-              : tr('Post before midnight to start your streak.')}
+            : doneToday > 0
+              ? tr('Your streak is safe today. Post a photo for this week’s collage!')
+              : me.streak
+                ? tr('Do any one of today’s 3 things to keep your {0}-day streak.', me.streak)
+                : tr('Do any one of today’s 3 things to start your streak.')}
         </Text>
 
         <QuickActions />
