@@ -32,6 +32,8 @@ import {
   GameEntry,
   BucketItem,
   PartyApi,
+  Poll,
+  Memory,
   Reaction,
   ReplyRef,
   GameState,
@@ -92,6 +94,7 @@ type GroupData = {
   talkSignals: TalkSignal[];
   rounds: LiveRound[];
   bucket: BucketItem[];
+  polls: Record<string, Poll>;
 };
 
 /**
@@ -165,7 +168,7 @@ async function loadMessages(gid: string) {
   const full = await db()
     .from('messages')
     .select(
-      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
     )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
@@ -174,7 +177,9 @@ async function loadMessages(gid: string) {
   reportError(full.error, 'load-messages');
   return db()
     .from('messages')
-    .select('id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, created_at, reply_to, reply_post')
+    .select(
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, created_at, reply_to, reply_post'
+    )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
     .limit(100);
@@ -236,6 +241,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     liveRes,
     bucketRes,
     collageBackRes,
+    pollsRes,
   ] = await Promise.all([
     c
       .from('group_members')
@@ -352,6 +358,14 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
         'week_start',
         throwbackDays(today).map((t) => mondayOf(t.day))
       ),
+    // Polls from the last 60 days with their votes.
+    c
+      .from('polls')
+      .select('id, question, options, created_by, closed_at, poll_votes(user_id, option)')
+      .eq('group_id', gid)
+      .gte('created_at', new Date(Date.now() - 60 * 86400_000).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(60),
   ]);
   const talkSignals: TalkSignal[] = ((talkRes.error ? [] : (talkRes.data ?? [])) as any[]).map((t) => ({
     id: t.id,
@@ -543,6 +557,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     if (m.kind === 'voice') return { ...base, type: 'voice', voiceId: m.voice_id };
     if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
     if (m.kind === 'round') return { ...base, type: 'round', roundId: m.round_id };
+    if (m.kind === 'poll') return { ...base, type: 'poll', pollId: m.poll_id };
     let replyTo: ReplyRef | undefined;
     if (m.reply_to) {
       const q = quoted(m);
@@ -655,6 +670,19 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     dropIns,
     talkSignals,
     rounds,
+    polls: Object.fromEntries(
+      ((pollsRes.error ? [] : (pollsRes.data ?? [])) as any[]).map((p) => [
+        p.id,
+        {
+          id: p.id,
+          question: p.question,
+          options: p.options ?? [],
+          createdBy: p.created_by ?? null,
+          closed: !!p.closed_at,
+          votes: Object.fromEntries(((p.poll_votes ?? []) as any[]).filter((v) => v.option !== null).map((v) => [v.user_id, v.option as number])),
+        } as Poll,
+      ])
+    ),
     bucket: bucketRows.map((b) => ({
       id: b.id,
       title: b.title,
@@ -812,6 +840,18 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // A poll vote (yours at once, others' as they come in), without a full reload.
+  const setPollVote = useCallback((pollId: string, memberId: string, option: number | null) => {
+    setData((d) => {
+      const p = d?.polls[pollId];
+      if (!d || !p) return d;
+      const votes = { ...p.votes };
+      if (option === null || option === undefined) delete votes[memberId];
+      else votes[memberId] = option;
+      return { ...d, polls: { ...d.polls, [pollId]: { ...p, votes } } };
+    });
+  }, []);
+
   // "Seen" times change every time someone reads the chat, so they're patched in place (no reload).
   const membersRef = useRef<Member[]>([]);
   membersRef.current = data?.members ?? [];
@@ -875,6 +915,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       'talk_signals',
       'game_rounds',
       'bucket_items',
+      'polls',
     ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
@@ -893,6 +934,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       const m = membersRef.current.find((x) => x.id === row?.user_id);
       return !!m && m.color === row.color && (m.role ?? 'member') === row.role;
     }
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes', filter: `group_id=eq.${groupId}` }, (change: any) => {
+      const row = change.new;
+      if (row?.poll_id && row?.user_id) setPollVote(row.poll_id, row.user_id, row.option ?? null);
+    });
     // Reactions also skip the full reload: they're applied straight to the list.
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, (change: any) => {
       const row = change.eventType === 'DELETE' ? change.old : change.new;
@@ -1310,6 +1355,52 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }),
       party,
 
+      polls: data?.polls ?? {},
+      createPoll: async (question, options) => {
+        try {
+          const { error } = await db().rpc('create_poll', { gid, q: question, opts: options });
+          if (error) throw error;
+          reload();
+          return true;
+        } catch (e) {
+          show(friendly(e), 'error');
+          return false;
+        }
+      },
+      votePoll: async (pollId, option) => {
+        if (uid) setPollVote(pollId, uid, option); // shows at once
+        const { error } = await db().rpc('vote_poll', { pid: pollId, opt: option });
+        if (error) {
+          show(friendly(error), 'error');
+          reload();
+        }
+      },
+      closePoll: (pollId) =>
+        act(async () => {
+          const { error } = await db().rpc('close_poll', { pid: pollId });
+          if (error) throw error;
+        }),
+      loadMemories: async () => {
+        if (!gid) return [];
+        const { data: rows, error } = await db()
+          .from('weekly_collages')
+          .select('week_start, photo_path, awards')
+          .eq('group_id', gid)
+          .eq('status', 'done')
+          .order('week_start', { ascending: false })
+          .limit(60);
+        if (error) {
+          show(friendly(error), 'error');
+          return [];
+        }
+        const list = (rows ?? []) as any[];
+        const urls = await viewUrls(list.map((r) => r.photo_path as string).filter((p) => p && p !== 'expired'));
+        return list.map((r) => ({
+          week: String(r.week_start),
+          photo: urls[r.photo_path] ? { uri: urls[r.photo_path] } : null,
+          awards: r.awards ?? null,
+        }));
+      },
       bucket: data?.bucket ?? [],
       addBucketItem: (title) =>
         act(async () => {
@@ -1866,6 +1957,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     revealed,
     addTextMessage,
     setReaction,
+    setPollVote,
     prefs,
     typingMap,
   ]);

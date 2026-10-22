@@ -31,6 +31,7 @@ import { byLabel } from '../components/Pledges';
 import { ChevronDown, SendIcon } from '../components/Icons';
 import * as Clipboard from 'expo-clipboard';
 import { ReactionBar, ReactionPills } from '../components/Reactions';
+import { PollCard, PollComposer } from '../components/Poll';
 import { RoundCard } from '../components/LiveRound';
 import { ReportPanel } from '../components/Safety';
 import { tap } from '../lib/haptics';
@@ -305,6 +306,18 @@ export function ChatScreen({
           }}
         >
           <RoundCard roundId={msg.roundId} />
+        </View>
+      );
+    }
+    if (msg.type === 'poll') {
+      return (
+        <View
+          key={msg.id}
+          onLayout={(e) => {
+            msgTops.current[msg.id] = e.nativeEvent.layout.y;
+          }}
+        >
+          <PollCard pollId={msg.pollId} askedBy={msg.memberId} />
         </View>
       );
     }
@@ -637,7 +650,10 @@ function Composer({
   const input = inputRef;
   const setReplyTo = (r: null) => r === null && clearReply();
 
+  const [menu, setMenu] = useState(false);
+  const [asking, setAsking] = useState(false);
   async function attach() {
+    setMenu(false);
     const uri = await pickPhoto();
     if (uri) {
       setPendingPhoto(uri);
@@ -689,9 +705,32 @@ function Composer({
           />
         </View>
       )}
+      {menu && (
+        <View style={styles.attachMenu}>
+          <Pressable onPress={attach} style={styles.attachChoice} accessibilityRole="button">
+            <Text style={type.bodyStrong}>{tr('📷 Photo')}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              setMenu(false);
+              setAsking(true);
+            }}
+            style={styles.attachChoice}
+            accessibilityRole="button"
+          >
+            <Text style={type.bodyStrong}>{tr('📊 Poll')}</Text>
+          </Pressable>
+        </View>
+      )}
+      <PollComposer visible={asking} onClose={() => setAsking(false)} />
       <View style={styles.composer}>
-        <Pressable onPress={attach} style={styles.attach} accessibilityRole="button" accessibilityLabel={tr('Send a photo')}>
-          <Text style={styles.attachText}>＋</Text>
+        <Pressable
+          onPress={() => setMenu((m) => !m)}
+          style={[styles.attach, menu && { backgroundColor: colors.sun }]}
+          accessibilityRole="button"
+          accessibilityLabel={tr('Send a photo or a poll')}
+        >
+          <Text style={styles.attachText}>{menu ? '✕' : '＋'}</Text>
         </Pressable>
         <TextInput
           ref={input}
@@ -917,6 +956,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  attachMenu: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8 },
+  attachChoice: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 8 },
   attachText: { fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
   micText: { fontSize: 20 },
   viewer: { flex: 1, backgroundColor: '#0E0B22', paddingTop: 44, paddingBottom: 24 },

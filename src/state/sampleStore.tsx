@@ -9,6 +9,7 @@ import {
   initialPledges,
   initialReactions,
   initialReminders,
+  initialPolls,
   ME,
   photos,
   SAMPLE_GROUP,
@@ -42,6 +43,7 @@ import {
   Status,
   Store,
   Toast,
+  Poll,
 } from './types';
 import { StoreContext } from './context';
 import { deriveGame } from './gameDerive';
@@ -159,6 +161,17 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
   const [shop, setShop] = useState<Shop>({ freezes: 1, titles: [], picks: {} });
   const [answer, setAnswer] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [polls, setPolls] = useState<Record<string, Poll>>(initialPolls);
+  const [madeCollage, setMadeCollage] = useState<string | null>(null); // the emulator test's collage
+  const voteAs = (pollId: string, memberId: string, option: number | null) =>
+    setPolls((ps) => {
+      const p = ps[pollId];
+      if (!p || p.closed) return ps;
+      const votes = { ...p.votes };
+      if (option === null) delete votes[memberId];
+      else votes[memberId] = option;
+      return { ...ps, [pollId]: { ...p, votes } };
+    });
   const [plans, setPlans] = useState<Plan[]>(() => initialPlans(Date.now()));
   const [reminders, setReminders] = useState<Reminder[]>(initialReminders);
   const [pledges, setPledges] = useState<Pledge[]>(() => initialPledges(Date.now()));
@@ -389,6 +402,40 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           return ok;
         },
       },
+      polls,
+      createPoll: async (question, options) => {
+        const id = `poll${Date.now()}`;
+        setPolls((ps) => ({ ...ps, [id]: { id, question, options, createdBy: ME, closed: false, votes: {} } }));
+        setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'poll', pollId: id, memberId: ME, time: timeNow(), day: todayIST(), at: new Date().toISOString() }]);
+        if (!isPractice) {
+          // A couple of friends vote a moment later.
+          setTimeout(() => voteAs(id, 'riya', 0), 1500);
+          setTimeout(() => voteAs(id, 'kabir', options.length - 1), 2600);
+        }
+        return true;
+      },
+      votePoll: async (pollId, option) => voteAs(pollId, ME, option),
+      closePoll: async (pollId) => setPolls((ps) => (ps[pollId] ? { ...ps, [pollId]: { ...ps[pollId], closed: true } } : ps)),
+      loadMemories: async () => {
+        // The demo draws a few past weeks from the sample photos (and shows the emulator's real collage).
+        const monday = addDays(today, -((weekdayIndex(today) + 6) % 7));
+        const pics = Object.values(photos);
+        const ids = members.map((m) => m.id);
+        const demo = (weeksAgo: number, n: number) => {
+          const week = addDays(monday, -7 * weeksAgo);
+          return {
+            week,
+            photo: null,
+            awards: weeksAgo === 1 ? '🏅 Last week’s awards\n📸 Photo of the week: Riya (5 reactions)\n🔥 Every single day: Kabir (7/7 days)\n🏆 Top scorer: Zoya (140 pts)' : null,
+            demo: {
+              preset: (weeksAgo * 7) % 24,
+              photos: Array.from({ length: n }, (_, i) => ({ memberId: ids[(i + weeksAgo) % ids.length], day: addDays(week, i % 7), photo: pics[(i + weeksAgo) % pics.length] })),
+            },
+          };
+        };
+        const list = [demo(1, 18), demo(2, 9), demo(3, 26), demo(4, 14), demo(5, 6)];
+        return madeCollage ? [{ week: list[0].week, photo: { uri: madeCollage }, awards: list[0].awards }, ...list.slice(1)] : list;
+      },
       bucket,
       addBucketItem: async (title) => {
         setBucket((b) => [{ id: `b${Date.now()}`, title: title.trim(), createdBy: ME, createdAt: Date.now(), doneAt: null, doneBy: null, photo: null }, ...b]);
@@ -606,6 +653,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         };
       },
       postCollage: async (_job, uri, _preset, caption) => {
+        setMadeCollage(uri);
         setMessages((ms) => [
           ...ms,
           { id: `p${Date.now()}`, type: 'photo', memberId: ME, photo: { uri }, caption, time: timeNow(), day: todayIST(), at: new Date().toISOString() },
@@ -704,6 +752,8 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     };
   }, [
     demoRounds,
+    polls,
+    madeCollage,
     bucket,
     typing,
     talkSignals,

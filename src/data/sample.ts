@@ -1,6 +1,6 @@
 // Sample group for the web preview and for running the app before the backend is connected.
 import { colors } from '../theme';
-import { FreeTime, Member, Message, Plan, Pledge, Reaction, Reminder } from '../state/types';
+import { FreeTime, Member, Message, Plan, Pledge, Poll, Reaction, Reminder } from '../state/types';
 import { dayIST } from '../lib/dates';
 
 export const photos = {
@@ -130,6 +130,7 @@ export const initialMessages: Message[] = [
     time: '8:15 am',
     replyTo: { kind: 'message', id: 'm2', memberId: 'riya', text: 'Ishaan ka tile phir se khaali 😭' },
   },
+  { id: 'm3p', at: `${dayIST(-1)}T13:30:00Z`, day: dayIST(-1), type: 'poll', pollId: 'poll1', memberId: 'zoya', time: '7:00 pm' },
   { id: 'm4', at: `${dayIST(0)}T06:00:00Z`, day: dayIST(0), type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
   {
     id: 'm5',
@@ -150,6 +151,17 @@ export const initialMessages: Message[] = [
     time: '11:45 am',
   },
 ];
+
+export const initialPolls: Record<string, Poll> = {
+  poll1: {
+    id: 'poll1',
+    question: 'Saturday food: what are we feeling?',
+    options: ['Momos 🥟', 'Chaat', 'Biryani'],
+    createdBy: 'zoya',
+    closed: false,
+    votes: { zoya: 0, kabir: 0, riya: 2 },
+  },
+};
 
 export const initialReactions: Record<string, Reaction[]> = {
   'message:m2': [

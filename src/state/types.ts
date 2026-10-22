@@ -107,7 +107,20 @@ export type Message = { day?: string; at?: string } & (
     }
   | { id: string; type: 'audio'; time: string; memberId: string; url: string | null; durationMs: number; pending?: boolean; replyTo?: ReplyRef }
   | { id: string; type: 'round'; time: string; memberId: string; roundId: string }
+  | { id: string; type: 'poll'; time: string; memberId: string; pollId: string }
 );
+
+/** A quick poll in the chat. votes: who picked which option (by index). */
+export type Poll = { id: string; question: string; options: string[]; createdBy: string | null; closed: boolean; votes: Record<string, number> };
+
+/** One week in the Memories page: its collage (and the awards that came with it). In the demo the
+ *  collage is drawn on the spot from sample photos instead. */
+export type Memory = {
+  week: string;
+  photo: ImageSourcePropType | null;
+  awards: string | null;
+  demo?: { photos: CollageJob['photos']; preset: number };
+};
 
 /** A live round: a game the group plays together, any time. Its moves are prefixed 'live:<code>:'. */
 export type LiveRound = {
@@ -398,6 +411,13 @@ export type Store = {
   setName: (name: string) => Promise<boolean>;
 
   throwback: Throwback | null;
+
+  polls: Record<string, Poll>;
+  createPoll: (question: string, options: string[]) => Promise<boolean>;
+  votePoll: (pollId: string, option: number | null) => Promise<void>;
+  closePoll: (pollId: string) => Promise<void>;
+  /** Every weekly collage, newest first (loaded when the Memories page opens). */
+  loadMemories: () => Promise<Memory[]>;
 
   /** The weekly collage: last week's photos if this phone should make the collage now, else null. */
   collageJob: () => Promise<CollageJob | null>;

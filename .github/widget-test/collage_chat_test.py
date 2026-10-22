@@ -84,17 +84,19 @@ time.sleep(2); shot('viewer')
 
 # ---- Save it (first time: pick the folder)
 before = saved_files()
-tap(d(textContains='Save'), 'save')
+tap(d(text='Save'), 'save')
 if wait(d(textMatches='(?i)pick folder'), 8):
     shot('ask-folder')
     d(textMatches='(?i)pick folder').click(); time.sleep(4); shot('picker')
-    if not d(textMatches='(?i)use this folder').exists:
-        # Not opened in Pictures: go there.
-        if d(description='Show roots').exists:
+    opened_in_pictures = not d(text='Pictures').exists and d(textMatches='(?i)use this folder').exists
+    print('picker opened in Pictures:', opened_in_pictures)
+    if not opened_in_pictures:
+        # Opened somewhere else: go to Pictures, like a person would.
+        if not d(text='Pictures').exists and d(description='Show roots').exists:
             d(description='Show roots').click(); time.sleep(2)
-        for label in ['Android SDK built for x86_64', 'sdk_gphone64_x86_64', 'sdk_gphone_x86_64', 'Internal storage']:
-            if d(textContains=label).exists:
-                d(textContains=label).click(); time.sleep(2); break
+            for label in ['sdk_gphone64_x86_64', 'sdk_gphone_x86_64', 'Android SDK built for x86_64', 'Internal storage']:
+                if d(textContains=label).exists:
+                    d(textContains=label).click(); time.sleep(2); break
         if d(text='Pictures').exists:
             d(text='Pictures').click(); time.sleep(2)
         shot('picker-pictures')
@@ -111,7 +113,7 @@ ok1 = len(after) == len(before) + 1
 
 # ---- A second save goes straight in (no picker)
 time.sleep(3)
-tap(d(textContains='Save'), 'save-again'); time.sleep(4)
+tap(d(text='Save'), 'save-again'); time.sleep(4)
 asked = d(textMatches='(?i)pick folder').exists
 after2 = saved_files()
 print('second save asked for a folder again:', asked, 'files:', after2)
@@ -146,5 +148,59 @@ badge_gone = not any('new' in (e.info.get('contentDescription') or '') for e in 
 print('badge gone while on chat:', badge_gone)
 ok4 = divider_gone and badge_gone
 
-print('RESULT', 'PASS' if (ok1 and ok2 and ok3 and ok4) else 'FAIL', ok1, ok2, ok3, ok4)
-sys.exit(0 if (ok1 and ok2 and ok3 and ok4) else 1)
+
+# ---- Quick poll: ask one, friends vote, change your vote, close it
+tap(d(description='Send a photo or a poll'), 'plus'); time.sleep(1)
+tap(d(text='📊 Poll'), 'poll'); time.sleep(2)
+d(text='Where are we eating on Saturday?').set_text('Movie night?')
+d(text='Option 1').set_text('Friday'); d(text='Option 2').set_text('Saturday')
+tap(d(text='+ Add an option'), 'add-option'); time.sleep(0.5)
+d(text='Option 3').set_text('Sunday')
+shot('poll-compose')
+d.press('back'); time.sleep(0.5)
+tap(d(text='Send poll'), 'send-poll'); time.sleep(4); calm()
+poll_ok = wait(d(text='Movie night?'), 10)
+votes_in = wait(d(descriptionContains='Friday, 1 vote'), 8) and d(descriptionContains='Sunday, 1 vote').exists
+tap(d(descriptionContains='Saturday, 0 votes'), 'vote-saturday'); time.sleep(1)
+voted = d(descriptionContains='Saturday, 1 vote').exists
+tap(d(descriptionContains='Saturday, 1 vote'), 'vote-again'); time.sleep(1)
+took_back = d(descriptionContains='Saturday, 0 votes').exists
+shot('poll')
+tap(d(text='Close poll'), 'close-poll'); time.sleep(1)
+closed = d(textContains='closed').exists
+shot('poll-closed')
+print('poll posted:', poll_ok, 'friends voted:', votes_in, 'my vote:', voted, 'took back:', took_back, 'closed:', closed)
+ok5 = poll_ok and votes_in and voted and took_back and closed
+
+# ---- Memories: the collage made above is there, with awards; it can be saved
+tap(d(text='Today'), 'today-mem'); time.sleep(1.5)
+for _ in range(10):
+    if d(description='Open Memories').exists:
+        break
+    d.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.3), 0.2); time.sleep(0.8)
+tap(d(description='Open Memories'), 'memories'); time.sleep(3)
+tiles = d(descriptionStartsWith='Week of').count
+print('memory tiles:', tiles)
+shot('memories')
+tap(d(descriptionStartsWith='Week of'), 'memory'); time.sleep(2)
+awards = d(textContains='Last week’s awards').exists
+shot('memory-open')
+before_m = saved_files()
+tap(d(text='Save'), 'memory-save'); time.sleep(4)
+saved_m = len(saved_files()) == len(before_m) + 1
+print('memory awards shown:', awards, 'memory saved:', saved_m)
+ok6 = tiles >= 5 and awards and saved_m
+tap(d(text='Back'), 'memory-back'); time.sleep(1)
+tap(d(text='Close'), 'memories-close'); time.sleep(1)
+
+# ---- Fresh tabs: leave a scrolled tab and come back at the top
+d.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.25), 0.2); time.sleep(1)
+tap(d(text='Play'), 'play-fresh'); time.sleep(1.5)
+tap(d(text='Today'), 'today-fresh'); time.sleep(1.5)
+fresh = d(textContains='Your tile is still empty').exists or d(textContains='You’re in orbit today').exists
+print('today back at the top:', fresh)
+shot('today-fresh')
+ok7 = fresh
+
+print('RESULT', 'PASS' if all([ok1, ok2, ok3, ok4, ok5, ok6, ok7]) else 'FAIL', ok1, ok2, ok3, ok4, ok5, ok6, ok7)
+sys.exit(0 if all([ok1, ok2, ok3, ok4, ok5, ok6, ok7]) else 1)

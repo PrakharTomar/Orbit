@@ -24,7 +24,7 @@ export function SaveImageButton({
 }) {
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   if (!uri) return null;
-  const label = state === 'saving' ? tr('Saving…') : state === 'saved' ? tr('Saved ✓') : tr('⬇ Save');
+  const label = state === 'saving' ? tr('Saving…') : state === 'saved' ? tr('Saved ✓') : tr('Save');
   return (
     <Pressable
       disabled={state === 'saving'}

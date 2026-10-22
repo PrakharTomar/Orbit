@@ -29,7 +29,7 @@ async function folder(fresh: boolean): Promise<Directory | null> {
   }
   if (!(await ask())) return null;
   // Start the picker in Pictures (the phone may ignore this and start elsewhere).
-  const start = 'content://com.android.externalstorage.documents/tree/primary%3APictures';
+  const start = 'content://com.android.externalstorage.documents/document/primary%3APictures';
   const dir = await Directory.pickDirectoryAsync(start);
   AsyncStorage.setItem(KEY, dir.uri).catch(() => {});
   return dir;

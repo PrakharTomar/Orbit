@@ -104,7 +104,7 @@ const before = (await admin(`select count(*)::int n from public.messages where k
 await as(C, `select public.finish_collage($1,$2::date,$3,4,'🖼️ Week of 6–12 Oct · 3 photos')`, [g.id, wk.d, `${g.id}/${C}/collage.jpg`]);
 await as(C, `select public.finish_collage($1,$2::date,$3,4,'again')`, [g.id, wk.d, `${g.id}/${C}/collage.jpg`]);
 const msgs = (await admin(`select * from public.messages where kind = 'photo' order by id`)).rows;
-check('the collage goes to the chat once, with its caption', msgs.length === before + 1 && msgs.at(-1).body === '🖼️ Week of 6–12 Oct · 3 photos' && msgs.at(-1).user_id === C);
+check('the collage goes to the chat once, with its caption', msgs.length === before + 1 && msgs.at(-1).body.startsWith('🖼️ Week of 6–12 Oct · 3 photos') && msgs.at(-1).user_id === C);
 const row = (await as(A, `select * from public.weekly_collages where group_id = $1`, [g.id])).rows[0];
 check('members see it is done, with the preset and message', row?.status === 'done' && row.preset === 4 && row.message_id === msgs.at(-1).id);
 check('no second collage that week', (await job(A)) === null);

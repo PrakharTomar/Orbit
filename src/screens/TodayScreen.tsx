@@ -10,6 +10,7 @@ import { TodayChecklist, TodaySection, useTodayProgress } from '../components/To
 import { Confetti } from '../components/Confetti';
 import { BirthdayBanner } from '../components/Birthdays';
 import { ThrowbackCard } from '../components/Throwback';
+import { MemoriesCard } from '../components/Memories';
 import { DropInsSection } from '../components/DropIns';
 import { TalkSection } from '../components/TalkSignals';
 import { QuickActions } from '../components/QuickActions';
@@ -109,6 +110,7 @@ export function TodayScreen() {
         </View>
 
         <ThrowbackCard />
+        <MemoriesCard />
 
         <View style={styles.section} ref={spots.game} collapsable={false}>
           <SectionTitle title={tr('Game of the day')} action={<GameChip />} />
