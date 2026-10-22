@@ -67,16 +67,22 @@ tap(d(description='Record a voice note'), 'mic'); time.sleep(2)
 shot('recorder')
 tap(d(textContains='upload a recording'), 'upload'); time.sleep(4); calm(); shot('picker')
 picked = False
-for _ in range(3):
-    if d(textContains='orbit-tone').exists:
-        d(textContains='orbit-tone').click(); picked = True; break
+if wait(d(textContains='orbit-tone'), 8):
+    d(textContains='orbit-tone').click(); picked = True
+else:
+    if d(description='Show roots').exists:
+        d(description='Show roots').click(); time.sleep(2)
+    shot('roots')
     for label in ['Downloads', 'Download']:
         if d(text=label).exists:
-            d(text=label).click(); time.sleep(2); break
-    else:
-        if d(description='Show roots').exists:
-            d(description='Show roots').click(); time.sleep(2)
-    time.sleep(1)
+            d(text=label).click(); time.sleep(3); break
+    if wait(d(textContains='orbit-tone'), 8):
+        d(textContains='orbit-tone').click(); picked = True
+    elif d(description='Search').exists:
+        d(description='Search').click(); time.sleep(1)
+        d.send_keys('orbit-tone'); d.press('enter'); time.sleep(3)
+        if wait(d(textContains='orbit-tone'), 8):
+            d(textContains='orbit-tone').click(); picked = True
 print('picked the clip:', picked)
 time.sleep(4); shot('upload-review')
 print('review shows the clip:', d(textContains='Your clip').exists, '| problem:', [e.info['text'] for e in d(textContains='Couldn')] if d(textContains='Couldn').exists else None)
@@ -86,7 +92,8 @@ shot('upload-sent')
 print('voice notes in chat:', d(descriptionContains='voice note').count)
 
 # ---- Record one with the mic
-tap(d(description='Record a voice note'), 'mic2'); time.sleep(2)
+if not d(description='Start recording').exists:
+    tap(d(description='Record a voice note'), 'mic2'); time.sleep(2)
 tap(d(description='Start recording'), 'record'); time.sleep(2)
 for allow in ['While using the app', 'Only this time', 'Allow']:
     if d(text=allow).exists:
