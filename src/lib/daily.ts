@@ -5,13 +5,24 @@ import { colors } from '../theme';
 import { dayIST, dayNumber, weekNumber, weekdayIndex } from './dates';
 import { tr } from './i18n';
 
-export type GameId = 'color-hunt' | 'photo-bingo' | 'most-likely' | 'caption-it' | 'same-shot' | 'whose-photo' | 'know-me' | 'two-truths' | 'hum-it';
+export type GameId =
+  | 'color-hunt'
+  | 'photo-bingo'
+  | 'most-likely'
+  | 'caption-it'
+  | 'same-shot'
+  | 'whose-photo'
+  | 'know-me'
+  | 'two-truths'
+  | 'hum-it'
+  | 'alphabet-live'; // Alphabet Hunt played live (any time): 9 letters, not part of the daily rotation
 
 export type WeeklyGameId = 'secret-mission' | 'alphabet-hunt';
 
 export type TodayGame =
-  | { id: 'color-hunt'; name: string; colorName: string; colorHex: string }
+  | { id: 'color-hunt'; name: string; colorName: string; colorHex: string; palette: HuntColor[] } // palette: everyone's colours, in order
   | { id: 'photo-bingo'; name: string; prompts: string[] }
+  | { id: 'alphabet-live'; name: string; letters: string[]; prompts: string[] }
   | { id: 'most-likely'; name: string; prompt: string }
   | { id: 'caption-it'; name: string }
   | { id: 'same-shot'; name: string; prompt: string; opensAt: string }
@@ -46,7 +57,10 @@ const SAME_SHOT_PROMPTS = [
   tr('Your evening chai or coffee'),
 ];
 
-const HUNT_COLORS = [
+export type HuntColor = { name: string; hex: string };
+
+// 16 colours, so even a full group of 15 gets one each.
+const HUNT_COLORS: HuntColor[] = [
   { name: 'orange', hex: colors.orange },
   { name: 'red', hex: '#E5383B' },
   { name: 'yellow', hex: '#E6B800' },
@@ -56,7 +70,24 @@ const HUNT_COLORS = [
   { name: 'purple', hex: colors.violet },
   { name: 'white', hex: '#8C88A8' },
   { name: 'brown', hex: '#8B5A2B' },
+  { name: 'black', hex: '#3A3A3A' },
+  { name: 'grey', hex: '#7D8597' },
+  { name: 'gold', hex: '#C9A227' },
+  { name: 'sky blue', hex: '#4CC3F0' },
+  { name: 'maroon', hex: '#800020' },
+  { name: 'teal', hex: '#139A8C' },
+  { name: 'cream', hex: '#C8B68E' },
 ];
+
+/**
+ * Color Hunt: everyone gets their own colour. The day's palette is shuffled for the group, and members
+ * take colours in the order they joined, so nobody in the group shares one (and every phone agrees).
+ */
+export function huntColorOf(game: TodayGame, memberIds: string[], memberId: string): HuntColor {
+  if (game.id !== 'color-hunt') return { name: '', hex: colors.violet };
+  const i = Math.max(0, memberIds.indexOf(memberId));
+  return game.palette[i % game.palette.length];
+}
 
 const BINGO_PROMPTS = [
   tr('Something round'),
@@ -136,6 +167,7 @@ export const QUESTIONS = [
 const GAME_NAMES: Record<GameId | WeeklyGameId, string> = {
   'color-hunt': 'Color Hunt',
   'photo-bingo': 'Photo Bingo',
+  'alphabet-live': 'Alphabet Hunt',
   'most-likely': 'Most Likely To',
   'caption-it': 'Caption It',
   'same-shot': 'Same Shot',
@@ -149,7 +181,7 @@ const GAME_NAMES: Record<GameId | WeeklyGameId, string> = {
 
 /** Every game, for the library on the Play tab. */
 export const GAME_LIBRARY: { id: GameId | WeeklyGameId; name: string; blurb: string; weekly: boolean; history: boolean }[] = [
-  { id: 'color-hunt', name: 'Color Hunt', blurb: tr('Fill a 3×3 grid with 9 photos of one colour.'), weekly: false, history: false },
+  { id: 'color-hunt', name: 'Color Hunt', blurb: tr('Everyone gets their own colour. Fill a 3×3 grid with 9 photos of it.'), weekly: false, history: false },
   { id: 'photo-bingo', name: 'Photo Bingo', blurb: tr('Snap a photo for every prompt on the card.'), weekly: false, history: false },
   { id: 'most-likely', name: 'Most Likely To', blurb: tr('Vote on who in the group fits today’s prompt.'), weekly: false, history: false },
   { id: 'caption-it', name: 'Caption It', blurb: tr('One group photo, everyone writes a caption, best one wins.'), weekly: false, history: false },
@@ -218,8 +250,18 @@ export function gameOfTheDay(groupId: string, day: string, groupStart?: string, 
   const rand = seeded(hash(groupId + day));
   switch (id) {
     case 'color-hunt': {
-      const c = HUNT_COLORS[Math.floor(rand() * HUNT_COLORS.length)];
-      return { id, name: GAME_NAMES[id], colorName: c.name, colorHex: c.hex };
+      const pool = [...HUNT_COLORS];
+      const palette: HuntColor[] = [];
+      while (pool.length) palette.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+      return { id, name: GAME_NAMES[id], colorName: palette[0].name, colorHex: palette[0].hex, palette };
+    }
+    case 'alphabet-live': {
+      // 9 letters, leaving out the near-impossible ones.
+      const pool = 'ABCDEFGHIJKLMNOPRSTUVW'.split('');
+      const letters: string[] = [];
+      while (letters.length < 9) letters.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+      letters.sort();
+      return { id, name: GAME_NAMES[id], letters, prompts: letters.map((l) => tr('Something starting with {0}', l)) };
     }
     case 'photo-bingo': {
       const pool = [...BINGO_PROMPTS];
@@ -267,7 +309,7 @@ export function shortRange(from: string, to: string): string {
 }
 
 /** Whether a game id is one of the games that use a player's whole 3×3 photo grid. */
-export const isGridGame = (id: string) => id === 'color-hunt' || id === 'photo-bingo';
+export const isGridGame = (id: string) => id === 'color-hunt' || id === 'photo-bingo' || id === 'alphabet-live';
 
 export { dayIST };
 

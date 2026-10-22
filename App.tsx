@@ -27,12 +27,27 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
 import { LaunchLoader } from './src/components/LaunchLoader';
+import { Freeze } from './src/components/Freeze';
 
 installGlobalErrorReporting();
+
+/** One tab: mounted on first visit, then kept (frozen while you're on another tab). */
+function Tab({ name, active, seen, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; children: React.ReactNode }) {
+  if (name !== active && !seen.has(name)) return null;
+  const on = name === active;
+  return (
+    <View style={on ? { flex: 1 } : { display: 'none' }}>
+      <Freeze freeze={!on}>{children}</Freeze>
+    </View>
+  );
+}
 
 function Main() {
   const { status, toast, switchGroup, groups, group } = useStore();
   const [tab, setTab] = useState<TabKey>('today');
+  // Tabs opened so far (each stays mounted after its first visit).
+  const [seen, setSeen] = useState<Set<TabKey>>(() => new Set(['today']));
+  useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
   const [invite, clearInvite] = usePendingInvite();
   // The launch animation stays until your group has loaded, then fades out over the app.
   const [loaderGone, setLoaderGone] = useState(false);
@@ -90,11 +105,22 @@ function Main() {
       <View style={{ flex: 1 }}>
         <Header />
         <View style={{ flex: 1 }}>
-          {tab === 'today' && <TodayScreen />}
-          {tab === 'chat' && <ChatScreen key={group?.id} onOpenPlans={() => setTab('plans')} onOpenPlay={() => setTab('play')} />}
-          {tab === 'plans' && <PlansScreen />}
-          {tab === 'play' && <PlayScreen onPlay={() => setTab('today')} />}
-          {tab === 'us' && <UsScreen />}
+          {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
+          <Tab name="today" active={tab} seen={seen}>
+            <TodayScreen />
+          </Tab>
+          <Tab name="chat" active={tab} seen={seen}>
+            <ChatScreen key={group?.id} active={tab === 'chat'} onOpenPlans={() => setTab('plans')} onOpenPlay={() => setTab('play')} />
+          </Tab>
+          <Tab name="plans" active={tab} seen={seen}>
+            <PlansScreen />
+          </Tab>
+          <Tab name="play" active={tab} seen={seen}>
+            <PlayScreen onPlay={() => setTab('today')} />
+          </Tab>
+          <Tab name="us" active={tab} seen={seen}>
+            <UsScreen />
+          </Tab>
         </View>
         <TabBar active={tab} onChange={setTab} />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}

@@ -51,12 +51,14 @@ export function MemberPicker({
 }
 
 /** One line about a game, for the Play tab. */
-export function gameDescription(game: TodayGame): string {
+export function gameDescription(game: TodayGame, myColor?: string): string {
   switch (game.id) {
     case 'color-hunt':
-      return tr('Today’s colour is {0}. Find 9 things in it.', game.colorName);
+      return myColor ? tr('Everyone gets their own colour today. Yours is {0}: find 9 things in it.', myColor) : tr('Everyone gets their own colour. Find 9 things in yours.');
     case 'photo-bingo':
       return tr('Snap a photo for all 9 prompts on today’s card.');
+    case 'alphabet-live':
+      return tr('Find something starting with each of these 9 letters: {0}.', game.letters.join(' '));
     case 'most-likely':
       return game.prompt;
     case 'caption-it':

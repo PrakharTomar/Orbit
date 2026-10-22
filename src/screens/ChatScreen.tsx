@@ -54,20 +54,24 @@ export function chatDayLabel(day: string, now = Date.now()): string {
   return day.slice(0, 4) === today.slice(0, 4) ? label : `${label} ${day.slice(0, 4)}`;
 }
 
-export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => void; onOpenPlay: () => void }) {
+export function ChatScreen({ onOpenPlans, onOpenPlay, active = true }: { onOpenPlans: () => void; onOpenPlay: () => void; active?: boolean }) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
     useStore();
-  const { markChatSeen, typing, sendTyping, sendPhoto, sendAudio, voiceSupported } = useStore();
+  const { markChatSeen, typing } = useStore();
+  // The chat stays alive in the background when you switch tabs (so it opens instantly), so everything
+  // that happens "when you open the chat" runs when it becomes the visible tab.
+  const activeRef = useRef(active);
+  activeRef.current = active;
   // While you're on this screen the group's notification is cleared and its unread count reset,
   // including for messages that arrive while you're reading.
   useEffect(() => {
+    if (!active) return;
     markChatSeen();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && markChatSeen());
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && activeRef.current && markChatSeen());
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group?.id, messages.length]);
+  }, [group?.id, messages.length, active]);
   const [reporting, setReporting] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
   const [picked, setPicked] = useState<Message | null>(null); // long-pressed message: react or reply
   const [replyTo, setReplyTo] = useState<ReplyRef | null>(null);
   const input = useRef<TextInputInstance>(null);
@@ -111,12 +115,13 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
   // Opening the chat lands on the first message you haven't read (with an "unread" divider), and new
   // messages only pull you down if you're already at the bottom. Otherwise a ↓ button counts them.
   // Worked out once when the chat opens (like WhatsApp, the divider doesn't move while you're reading).
-  const [unread] = useState(() => {
+  const findUnread = () => {
     const seen = members.find((m) => m.id === me.id)?.chatSeenAt;
     if (!seen) return { id: null as string | null, count: 0 };
     const i = messages.findIndex((m) => m.at && m.memberId !== me.id && Date.parse(m.at) > Date.parse(seen));
     return i < 0 ? { id: null, count: 0 } : { id: messages[i].id, count: messages.slice(i).filter((m) => m.memberId !== me.id).length };
-  });
+  };
+  const [unread, setUnread] = useState(findUnread);
   const unreadCount = unread.count;
   const dividerY = useRef<number | null>(null);
   const openedAt = useRef(Date.now());
@@ -145,6 +150,22 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
       scroll.current?.scrollToEnd({ animated: true });
     }
   }
+  // Coming back to the chat tab: work out the unread divider again and land on it (or the newest message).
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      dividerY.current = null;
+      setUnread(findUnread());
+      setNewCount(0);
+      openedAt.current = Date.now();
+      setTimeout(() => onContentSize(), 150);
+      setTimeout(() => onContentSize(), 450);
+    }
+    if (!active) setPicked(null);
+    wasActive.current = active;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
   function jumpToLatest() {
     tap();
     setNewCount(0);
@@ -214,35 +235,8 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
         ? tr('{0} and {1} are typing…', typingNames[0], typingNames[1])
         : tr('{0} people are typing…', typingNames.length);
 
-  // ---- Photos and voice notes
-  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
-  const [recording, setRecording] = useState(false);
+  // ---- Photos
   const [viewing, setViewing] = useState<Extract<Message, { type: 'photo' }> | null>(null);
-  async function attach() {
-    const uri = await pickPhoto();
-    if (uri) {
-      setPendingPhoto(uri);
-      setTimeout(() => input.current?.focus(), 50);
-    }
-  }
-
-  async function send() {
-    const text = draft.trim();
-    if (pendingPhoto) {
-      const uri = pendingPhoto;
-      setPendingPhoto(null);
-      setDraft('');
-      const reply = replyTo ?? undefined;
-      setReplyTo(null);
-      await sendPhoto(uri, text || undefined, reply);
-      return;
-    }
-    if (!text || busy) return;
-    setDraft('');
-    const reply = replyTo ?? undefined;
-    setReplyTo(null);
-    await sendMessage(text, reply);
-  }
 
   function render(msg: Message, prev?: Message) {
     if (msg.type === 'plan') {
@@ -383,6 +377,54 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
     );
   }
 
+  // The message list is only rebuilt when something in it changes (not on every keystroke, scroll or
+  // "typing…" signal), which keeps the chat smooth.
+  const rows = useMemo(() => {
+    let lastDay: string | undefined;
+    return messages.map((m, i) => {
+      const prevDay = lastDay;
+      if (m.day) lastDay = m.day;
+      const newDay = !!m.day && m.day !== prevDay;
+      const unreadHere = m.id === unread.id && unreadCount > 0;
+      const row = render(m, newDay || unreadHere ? undefined : messages[i - 1]);
+      const divider = unreadHere ? (
+        <View
+          key={`unread-${m.id}`}
+          style={styles.unreadRow}
+          onLayout={(e) => {
+            dividerY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <Text style={styles.unreadText}>{unreadCount === 1 ? tr('1 unread message') : tr('{0} unread messages', unreadCount)}</Text>
+        </View>
+      ) : null;
+      if (!newDay)
+        return divider ? (
+          <React.Fragment key={`u-${m.id}`}>
+            {divider}
+            {row}
+          </React.Fragment>
+        ) : (
+          row
+        );
+      return (
+        <React.Fragment key={`day-${m.day}-${m.id}`}>
+          <View
+            style={styles.dayRow}
+            onLayout={(e) => {
+              dayTops.current[m.day!] = e.nativeEvent.layout.y;
+            }}
+          >
+            <Text style={styles.dayPill}>{chatDayLabel(m.day!)}</Text>
+          </View>
+          {divider}
+          {row}
+        </React.Fragment>
+      );
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, reactions, picked, flash, plans, pledges, members, voiceNotes, seenLabel, myLast?.id, unread, me.id]);
+
   return (
     <View ref={root} style={{ flex: 1, paddingBottom: keyboardInset }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -419,49 +461,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
                 {tr('No messages yet. Say hi to {0}.', group?.name ?? tr('the group'))}
               </Text>
             )}
-            {messages.map((m, i) => {
-              const prevDay = messages
-                .slice(0, i)
-                .reverse()
-                .find((p) => p.day)?.day;
-              const newDay = !!m.day && m.day !== prevDay;
-              const unreadHere = m.id === unread.id && unreadCount > 0;
-              const row = render(m, newDay || unreadHere ? undefined : messages[i - 1]);
-              const divider = unreadHere ? (
-                <View
-                  key={`unread-${m.id}`}
-                  style={styles.unreadRow}
-                  onLayout={(e) => {
-                    dividerY.current = e.nativeEvent.layout.y;
-                  }}
-                >
-                  <Text style={styles.unreadText}>{unreadCount === 1 ? tr('1 unread message') : tr('{0} unread messages', unreadCount)}</Text>
-                </View>
-              ) : null;
-              if (!newDay)
-                return divider ? (
-                  <React.Fragment key={`u-${m.id}`}>
-                    {divider}
-                    {row}
-                  </React.Fragment>
-                ) : (
-                  row
-                );
-              return (
-                <React.Fragment key={`day-${m.day}-${m.id}`}>
-                  <View
-                    style={styles.dayRow}
-                    onLayout={(e) => {
-                      dayTops.current[m.day!] = e.nativeEvent.layout.y;
-                    }}
-                  >
-                    <Text style={styles.dayPill}>{chatDayLabel(m.day!)}</Text>
-                  </View>
-                  {divider}
-                  {row}
-                </React.Fragment>
-              );
-            })}
+            {rows}
           </ScrollView>
           {floatingDay && (
             <View style={styles.floatingDay} pointerEvents="none">
@@ -581,68 +581,7 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
             </Pressable>
           </View>
         )}
-        {pendingPhoto && (
-          <View style={styles.replyBar}>
-            <Image source={{ uri: pendingPhoto }} style={styles.pendingThumb} />
-            <Text style={[type.small, { flex: 1 }]}>{tr('Add a caption, then send.')}</Text>
-            <Pressable
-              onPress={() => setPendingPhoto(null)}
-              accessibilityRole="button"
-              accessibilityLabel={tr('Remove photo')}
-              style={{ padding: 6 }}
-            >
-              <Text style={type.bodyStrong}>✕</Text>
-            </Pressable>
-          </View>
-        )}
-        {recording && (
-          <View style={styles.actions}>
-            <Recorder
-              intro={tr('Tap the button and talk. Up to a minute.')}
-              sendLabel={tr('Send voice note')}
-              onCancel={() => setRecording(false)}
-              onSend={async (uri, ms) => {
-                setRecording(false);
-                const reply = replyTo ?? undefined;
-                setReplyTo(null);
-                await sendAudio(uri, ms, reply);
-              }}
-            />
-          </View>
-        )}
-        <View style={styles.composer}>
-          <Pressable onPress={attach} style={styles.attach} accessibilityRole="button" accessibilityLabel={tr('Send a photo')}>
-            <Text style={styles.attachText}>＋</Text>
-          </Pressable>
-          <TextInput
-            ref={input}
-            value={draft}
-            onChangeText={(t) => {
-              setDraft(t);
-              if (t.trim()) sendTyping();
-            }}
-            maxLength={2000}
-            placeholder={tr('Message {0}', group?.name ?? tr('the group'))}
-            placeholderTextColor={colors.inkSoft}
-            style={styles.input}
-            onSubmitEditing={send}
-            returnKeyType="send"
-          />
-          {!draft.trim() && !pendingPhoto && voiceSupported ? (
-            <Pressable
-              onPress={() => setRecording((r) => !r)}
-              style={[styles.send, recording && { backgroundColor: colors.pink }]}
-              accessibilityRole="button"
-              accessibilityLabel={tr('Record a voice note')}
-            >
-              <Text style={styles.micText}>🎙️</Text>
-            </Pressable>
-          ) : (
-            <Pressable onPress={send} style={styles.send} accessibilityRole="button" accessibilityLabel="Send message">
-              <SendIcon color={onBright} />
-            </Pressable>
-          )}
-        </View>
+        <Composer inputRef={input} replyTo={replyTo} clearReply={() => setReplyTo(null)} />
         <PhotoViewer
           photo={viewing}
           who={viewing ? (viewing.memberId === me.id ? tr('You') : byId(viewing.memberId).name) : ''}
@@ -650,6 +589,109 @@ export function ChatScreen({ onOpenPlans, onOpenPlay }: { onOpenPlans: () => voi
         />
       </KeyboardAvoidingView>
     </View>
+  );
+}
+
+/** The message bar, with its own state: typing here doesn't redraw the chat above it. */
+function Composer({ inputRef, replyTo, clearReply }: { inputRef: React.RefObject<TextInputInstance | null>; replyTo: ReplyRef | null; clearReply: () => void }) {
+  const { group, busy, sendMessage, sendTyping, sendPhoto, sendAudio, voiceSupported } = useStore();
+  const [draft, setDraft] = useState('');
+  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const input = inputRef;
+  const setReplyTo = (r: null) => r === null && clearReply();
+
+  async function attach() {
+    const uri = await pickPhoto();
+    if (uri) {
+      setPendingPhoto(uri);
+      setTimeout(() => input.current?.focus(), 50);
+    }
+  }
+
+  async function send() {
+    const text = draft.trim();
+    if (pendingPhoto) {
+      const uri = pendingPhoto;
+      setPendingPhoto(null);
+      setDraft('');
+      const reply = replyTo ?? undefined;
+      setReplyTo(null);
+      await sendPhoto(uri, text || undefined, reply);
+      return;
+    }
+    if (!text || busy) return;
+    setDraft('');
+    const reply = replyTo ?? undefined;
+    setReplyTo(null);
+    await sendMessage(text, reply);
+  }
+
+  return (
+    <>
+      {pendingPhoto && (
+        <View style={styles.replyBar}>
+          <Image source={{ uri: pendingPhoto }} style={styles.pendingThumb} />
+          <Text style={[type.small, { flex: 1 }]}>{tr('Add a caption, then send.')}</Text>
+          <Pressable
+            onPress={() => setPendingPhoto(null)}
+            accessibilityRole="button"
+            accessibilityLabel={tr('Remove photo')}
+            style={{ padding: 6 }}
+          >
+            <Text style={type.bodyStrong}>✕</Text>
+          </Pressable>
+        </View>
+      )}
+      {recording && (
+        <View style={styles.actions}>
+          <Recorder
+            intro={tr('Tap the button and talk. Up to a minute.')}
+            sendLabel={tr('Send voice note')}
+            onCancel={() => setRecording(false)}
+            onSend={async (uri, ms) => {
+              setRecording(false);
+              const reply = replyTo ?? undefined;
+              setReplyTo(null);
+              await sendAudio(uri, ms, reply);
+            }}
+          />
+        </View>
+      )}
+      <View style={styles.composer}>
+        <Pressable onPress={attach} style={styles.attach} accessibilityRole="button" accessibilityLabel={tr('Send a photo')}>
+          <Text style={styles.attachText}>＋</Text>
+        </Pressable>
+        <TextInput
+          ref={input}
+          value={draft}
+          onChangeText={(t) => {
+            setDraft(t);
+            if (t.trim()) sendTyping();
+          }}
+          maxLength={2000}
+          placeholder={tr('Message {0}', group?.name ?? tr('the group'))}
+          placeholderTextColor={colors.inkSoft}
+          style={styles.input}
+          onSubmitEditing={send}
+          returnKeyType="send"
+        />
+        {!draft.trim() && !pendingPhoto && voiceSupported ? (
+          <Pressable
+            onPress={() => setRecording((r) => !r)}
+            style={[styles.send, recording && { backgroundColor: colors.pink }]}
+            accessibilityRole="button"
+            accessibilityLabel={tr('Record a voice note')}
+          >
+            <Text style={styles.micText}>🎙️</Text>
+          </Pressable>
+        ) : (
+          <Pressable onPress={send} style={styles.send} accessibilityRole="button" accessibilityLabel="Send message">
+            <SendIcon color={onBright} />
+          </Pressable>
+        )}
+      </View>
+    </>
   );
 }
 

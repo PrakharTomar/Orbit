@@ -11,7 +11,9 @@ export type PartyGameId =
   | 'fastest-finger'
   | 'mind-meld'
   | 'story'
-  | 'secret-majority';
+  | 'secret-majority'
+  | 'likely'
+  | 'never';
 
 /** One move, as you're allowed to see it. Hidden moves show who moved and what kind, but not what. */
 export type PartyMove = {
@@ -25,6 +27,7 @@ export type PartyMove = {
   target: string | null;
   value: string | null;
   num: number | null;
+  ms?: number | null; // Fastest Finger: how long after the latest hint a guess was locked
 };
 
 /** A Spy Among Us word. `role` is null while it's secret (your own word doesn't say if you're the spy). */
@@ -51,8 +54,11 @@ export type PartyState = {
   moves: PartyMove[];
   words: PartyWord[];
   prompt: string | null; // One Sentence Story: the sentence before yours, when it's your turn
+  tally?: Tally; // Never Have I Ever: per round, how many said "I have"
   clockOffset: number; // server time minus this phone's time, in ms
 };
+
+export type Tally = Record<string, { have: number; total: number }>;
 
 /** The next step, as the app asks the database to move to it. */
 export type StepSpec = {
@@ -77,6 +83,7 @@ export type PartyCtx = {
   moves: PartyMove[];
   words: PartyWord[];
   prompt: string | null;
+  tally?: Tally;
 };
 
 export type SettingOption = { value: string | number | null; label: string };

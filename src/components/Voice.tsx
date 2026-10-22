@@ -5,7 +5,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { requestRecordingPermissionsAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { useStore } from '../state/store';
 import { UNKNOWN_MEMBER, VoiceNote } from '../state/types';
-import { enableRecording, formatDuration, MAX_VOICE_MS, onPlayingChange, play, stopPlayback, VOICE_RECORDING } from '../lib/voice';
+import { canPickAudio, enableRecording, formatDuration, MAX_VOICE_MS, onPlayingChange, pickAudioFile, play, stopPlayback, VOICE_RECORDING } from '../lib/voice';
 import { colors, fonts, onBright, onBrightFill, outline, type } from '../theme';
 import { Avatar, Button, Card } from './ui';
 import { tr } from '../lib/i18n';
@@ -165,6 +165,18 @@ export function Recorder({
     setReview({ uri: recorder.uri, ms });
   }
 
+  // Or use a recording you already have.
+  const [picking, setPicking] = useState(false);
+  async function upload() {
+    setProblem(null);
+    setPicking(true);
+    const got = await pickAudioFile(maxMs);
+    setPicking(false);
+    if (!got) return;
+    if ('problem' in got) setProblem(got.problem);
+    else setReview(got);
+  }
+
   // Stop automatically at one minute.
   useEffect(() => {
     if (state.isRecording && state.durationMillis >= maxMs) stop();
@@ -176,7 +188,7 @@ export function Recorder({
       <View style={{ marginTop: 10, gap: 12 }}>
         <View style={styles.noteRow}>
           <PlayButton playKey="preview" url={review.uri} label={tr('your recording')} />
-          <Text style={[type.body, { flex: 1 }]}>{tr('Your note, {0}', formatDuration(review.ms))}</Text>
+          <Text style={[type.body, { flex: 1 }]}>{tr('Your clip, {0}', formatDuration(review.ms))}</Text>
         </View>
         {children}
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -190,7 +202,7 @@ export function Recorder({
               setReview(null);
             }}
           />
-          <Button label={tr('Record again')} small variant="secondary" onPress={() => setReview(null)} />
+          <Button label={tr('Change')} small variant="secondary" onPress={() => setReview(null)} />
         </View>
       </View>
     );
@@ -216,6 +228,11 @@ export function Recorder({
         </View>
         {onCancel && !recording && <Button label={tr('Cancel')} small variant="secondary" onPress={onCancel} />}
       </View>
+      {!recording && canPickAudio() && (
+        <Pressable onPress={upload} disabled={picking} accessibilityRole="button" style={styles.uploadBtn}>
+          <Text style={styles.uploadText}>{picking ? tr('Opening your files…') : tr('📁 Or upload a recording from your phone (up to {0})', formatDuration(maxMs))}</Text>
+        </Pressable>
+      )}
       {problem && <Text style={[type.small, { color: colors.danger }]}>{problem}</Text>}
     </View>
   );
@@ -303,6 +320,8 @@ export function VoiceBubble({ note, mine }: { note: VoiceNote | undefined; mine:
 }
 
 const styles = StyleSheet.create({
+  uploadBtn: { alignSelf: 'flex-start', borderWidth: 2, borderColor: colors.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: colors.card },
+  uploadText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   playBtn: {
     width: 40,

@@ -271,6 +271,64 @@ check('a guess can be accepted once', await fails(A, `select public.party_move($
 check('accepts show straight away', (await st(B, dg.id)).moves.some((m) => m.kind === 'accept' && m.target === B && !m.hidden));
 await as(A, `select public.end_round($1)`, [dg.id]);
 
+// ================= Fastest Finger speed stamp =================
+{
+  const ff = (await as(A, `select * from public.start_round($1, 'fastest-finger')`, [g.id])).rows[0];
+  await as(B, `select public.join_round($1)`, [ff.id]);
+  await as(A, `select public.begin_party($1,'{}',$2)`, [ff.id, JSON.stringify(spec(1, 1, 'word', [A], { turn: A }))]);
+  await move(A, ff.id, 'word', 'Kite');
+  await adv(A, ff.id, 1, 1, spec(1, 2, 'hints', [B], { turn: A }));
+  await move(A, ff.id, 'hint', 'flies');
+  await admin(`update public.party_moves set created_at = now() - interval '4 seconds' where round_id = $1 and kind = 'hint'`, [ff.id]);
+  await move(B, ff.id, 'guess', 'kite');
+  const ms = (await admin(`select ms from public.party_moves where round_id = $1 and kind = 'guess'`, [ff.id])).rows[0].ms;
+  check('a guess records how long after the latest hint it came (by the database clock)', ms >= 3900 && ms < 6000, String(ms));
+  await adv(A, ff.id, 1, 2, spec(1, 3, 'reveal'));
+  check('the timing shows at the reveal', (await st(B, ff.id)).moves.find((m) => m.kind === 'guess').ms >= 3900);
+  await as(A, `select public.end_round($1)`, [ff.id]);
+}
+
+// ================= Most Likely To (live) and Never Have I Ever =================
+{
+  const lk = (await as(A, `select * from public.start_round($1, 'likely')`, [g.id])).rows[0];
+  check('Most Likely To can be played live', !!lk);
+  await as(B, `select public.join_round($1)`, [lk.id]);
+  await as(A, `select public.begin_party($1,'{"rounds":10}',$2)`, [lk.id, JSON.stringify(spec(1, 1, 'vote', [A, B]))]);
+  check('no voting for yourself', await fails(A, `select public.party_move($1,'vote',null,$2,null)`, [lk.id, A]));
+  await move(A, lk.id, 'vote', null, B);
+  check('votes are sealed until everyone has voted', (await st(B, lk.id)).moves.find((m) => m.user === A).hidden);
+  await as(A, `select public.end_round($1)`, [lk.id]);
+
+  for (const names of ['shown', 'hidden']) {
+    const nv = (await as(A, `select * from public.start_round($1, 'never')`, [g.id])).rows[0];
+    for (const u of [B, C]) await as(u, `select public.join_round($1)`, [nv.id]);
+    await as(A, `select public.begin_party($1,$2,$3)`, [nv.id, JSON.stringify({ names }), JSON.stringify(spec(1, 1, 'answer', [A, B, C]))]);
+    check(`never (${names}): an answer needs a choice and a number`, await fails(A, `select public.party_move($1,'answer','maybe',null,1)`, [nv.id]) && await fails(A, `select public.party_move($1,'answer','have',null,null)`, [nv.id]));
+    await move(A, nv.id, 'answer', 'have', null, 2);
+    await move(B, nv.id, 'answer', 'never', null, 1);
+    await move(C, nv.id, 'answer', 'have', null, 2);
+    const during = await st(B, nv.id);
+    check(`never (${names}): answers are sealed while answering`, during.moves.filter((m) => m.user !== B).every((m) => m.hidden) && Object.keys(during.tally).length === 0);
+    await adv(A, nv.id, 1, 1, spec(1, 2, 'reveal'));
+    const after = await st(B, nv.id);
+    check(`never (${names}): the count shows after`, after.tally['1']?.have === 2 && after.tally['1']?.total === 3);
+    const others = after.moves.filter((m) => m.user !== B);
+    if (names === 'shown') check('never (shown): everyone sees who has', others.every((m) => m.value) );
+    else check('never (anonymous): nobody can see who answered what, only the guesses', others.every((m) => m.value === null && m.num !== null) && after.moves.find((m) => m.user === B).value === 'never');
+    await as(A, `select public.end_round($1)`, [nv.id]);
+    if (names === 'hidden') check('never (anonymous): still hidden after the game ends', (await st(B, nv.id)).moves.filter((m) => m.user !== B).every((m) => m.value === null));
+  }
+}
+
+// ================= Alphabet Hunt, live =================
+{
+  const ah = (await as(B, `select * from public.start_round($1, 'alphabet-live')`, [g.id])).rows[0];
+  check('Alphabet Hunt can be started live', !!ah);
+  const cardPush = (await calls()).at(-1)?.body?.[0];
+  check('its chat card reads "Started Alphabet Hunt!"', String(cardPush?.body).startsWith('Riya: Started Alphabet Hunt! Tap to join 🎮'), JSON.stringify(cardPush));
+  await as(B, `select public.end_round($1)`, [ah.id]);
+}
+
 // ================= Bucket list =================
 await admin(`update public.game_rounds set status = 'done'`);
 const item = (await as(B, `insert into public.bucket_items (group_id, created_by, title) values ($1,$2,'Sunrise at Sunset Point') returning *`, [g.id, B])).rows[0];

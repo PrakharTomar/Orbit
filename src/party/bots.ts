@@ -1,6 +1,6 @@
 // Pretend friends for the demo app: they make plausible moves in every party game, so a session can be
 // played (and tested) without real people. They play through the same local referee as everyone else.
-import { CHARADE_IDEAS, DRAW_WORDS, drawChoices } from './content';
+import { CHARADE_IDEAS, DRAW_WORDS, drawChoices, FF_WORDS } from './content';
 import { matchMoves } from './engine';
 import { bluffOptions } from './games/guessing';
 import { majorityFor } from './games/group';
@@ -29,7 +29,7 @@ const SCRIBBLE = (rand: () => number) => {
 /** The context a bot sees. */
 export function botCtx(s: LocalSession, bot: string): PartyCtx {
   const st = s.state(bot);
-  return { gameId: s.gameId, code: s.code, host: s.host, players: s.players, me: bot, round: st.round, moves: st.moves, words: st.words, prompt: st.prompt };
+  return { gameId: s.gameId, code: s.code, host: s.host, players: s.players, me: bot, round: st.round, moves: st.moves, words: st.words, prompt: st.prompt, tally: st.tally };
 }
 
 /** The move a bot makes now (or null if it has nothing to do). Run it to make the move. */
@@ -100,7 +100,7 @@ export function botMove(s: LocalSession, bot: string, rand: () => number = Math.
       return () => s.move(bot, 'lock', rand() < 0.6 ? real : pick(['Dog', 'Apple', 'Bus'], rand));
     }
     case 'fastest-finger/word':
-      return () => s.move(bot, 'word', pick(['Elephant', 'Umbrella', 'Biryani', 'Cricket'], rand));
+      return () => s.move(bot, 'word', pick(FF_WORDS, rand));
     case 'fastest-finger/hints': {
       const hints = matchMoves(c, r.match, 'hint').length;
       if (!hints || rand() < 0.5) return null; // waits for another hint
@@ -117,6 +117,10 @@ export function botMove(s: LocalSession, bot: string, rand: () => number = Math.
       const q = majorityFor(c, r.match);
       return () => s.move(bot, 'vote', String(Math.floor(rand() * q.options.length)));
     }
+    case 'likely/vote':
+      return () => s.move(bot, 'vote', null, pick(c.players.filter((p) => p !== bot), rand));
+    case 'never/answer':
+      return () => s.move(bot, 'answer', rand() < 0.4 ? 'have' : 'never', null, Math.floor(rand() * (c.players.length + 1)));
     case 'story/write':
       return () => s.move(bot, 'sentence', pick(STORY, rand));
     default:

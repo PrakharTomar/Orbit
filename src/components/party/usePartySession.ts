@@ -94,6 +94,7 @@ export function usePartySession(round: LiveRound): { handle: PartyHandle | null;
         moves: state.moves,
         words: state.words,
         prompt: state.prompt,
+        tally: state.tally,
       },
     [state, def.id, round.code, round.startedBy, round.players, me.id]
   );
@@ -157,6 +158,8 @@ export function usePartySession(round: LiveRound): { handle: PartyHandle | null;
 
   // The host ends the session and posts the final standings (or the story) to the chat.
   const finish = useCallback(async () => {
+    // Show "Game over" straight away; the database catches up a moment later.
+    setState((s) => (s ? { ...s, round: { ...s.round, status: 'done' } } : s));
     await store.endRound(round.id);
     const st = await party.load(round.id);
     if (!st) return;
@@ -171,9 +174,10 @@ export function usePartySession(round: LiveRound): { handle: PartyHandle | null;
       moves: st.moves,
       words: st.words,
       prompt: null,
+      tally: st.tally,
     };
     const text = def.summary(final, realName);
-    if (text) await store.sendMessage(text);
+    if (text) store.sendMessage(text); // in the background
   }, [store, round, party, def, me.id, realName]);
 
   if (!state || !ctx) return { handle: null, begin, finish };

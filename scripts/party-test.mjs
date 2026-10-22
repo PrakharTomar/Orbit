@@ -24,6 +24,7 @@ const E = require(join(out, 'engine.js'));
 const G = require(join(out, 'games', 'guessing.js'));
 const Gr = require(join(out, 'games', 'group.js'));
 const T = require(join(out, 'text.js'));
+const Gs = G;
 const C = require(join(out, 'content.js'));
 const Bots = require(join(out, 'bots.js'));
 
@@ -56,7 +57,7 @@ function session(gameId, players = [A, B, Cc], settings) {
   for (const x of def.settings) base[x.key] = x.default;
   const ctx = (viewer = A) => {
     const st = s.state(viewer);
-    return { gameId, code: s.code, host: A, players: s.players, me: viewer, round: st.round, moves: st.moves, words: st.words, prompt: st.prompt };
+    return { gameId, code: s.code, host: A, players: s.players, me: viewer, round: st.round, moves: st.moves, words: st.words, prompt: st.prompt, tally: st.tally };
   };
   s.round = { ...s.round, settings: { ...base, ...settings } }; // the lobby's chosen settings
   s.begin(A, { ...base, ...settings }, def.first(ctx()));
@@ -274,15 +275,23 @@ check('every phone gets the same content', C.mindMeldPrompt('X', 2, 'Food') === 
   g.s.move(A, 'word', 'Elephant');
   g.tick();
   check('guessers wait for hints', g.ctx().round.kind === 'hints' && g.ctx().round.users.join() === [B, Cc, D].join());
+  let now = Date.now();
+  g.s.now = () => now;
   g.s.move(A, 'hint', 'big');
-  g.s.move(B, 'guess', 'elephants', null, 99); // the claimed number is ignored
+  now += 3000;
+  g.s.move(B, 'guess', 'elephants', null, 99); // the claimed number is ignored; 3 s after the hint
+  now += 20000;
   g.s.move(A, 'hint', 'grey');
+  now += 20000;
   g.s.move(A, 'hint', 'trunk');
+  now += 1000;
   g.s.move(Cc, 'guess', 'mammoth');
-  g.s.move(D, 'guess', 'elephant');
+  now += 11000;
+  g.s.move(D, 'guess', 'elephant'); // 12 s after hint 3
   g.tick();
   const sc = g.scores(1);
-  check('fastest finger: 1 hint 5, 3 hints 3, wrong -1', sc[B] === 5 && sc[D] === 3 && sc[Cc] === -1 && sc[A] === 0, JSON.stringify(sc));
+  check('fastest finger: 1 hint & quick = 5+2, 3 hints & 12 s = 3+1, wrong -1', sc[B] === 7 && sc[D] === 4 && sc[Cc] === -1 && sc[A] === 0, JSON.stringify(sc));
+  check('speed bonus bands', Gs.ffSpeedBonus(5000) === 2 && Gs.ffSpeedBonus(5001) === 1 && Gs.ffSpeedBonus(15000) === 1 && Gs.ffSpeedBonus(16000) === 0 && Gs.ffSpeedBonus(null) === 0);
   g.force();
   check('the hint giver rotates', g.ctx().round.turn === B);
 }
@@ -358,6 +367,42 @@ check('every phone gets the same content', C.mindMeldPrompt('X', 2, 'Food') === 
   g.force();
   check('the next story starts with the next writer', g.ctx().round.turn === B && g.ctx().round.match === 2);
 }
+
+// ---------------- Most Likely To (live) ----------------
+{
+  const g = session('likely', [A, B, Cc, D], { rounds: 10 });
+  g.s.move(A, 'vote', null, B);
+  g.s.move(B, 'vote', null, Cc);
+  g.s.move(Cc, 'vote', null, B);
+  check('votes are sealed until everyone has voted', g.ctx(B).moves.filter((m) => m.user !== B).every((m) => m.hidden));
+  g.s.move(D, 'vote', null, Cc);
+  g.tick();
+  check('reveal with a short timer, then the next prompt', g.ctx().round.kind === 'reveal' && !!g.ctx().round.endsAt);
+  const r = Gr.likelyResult(g.ctx(), 1);
+  check('a tie shares the title', r.winners.sort().join() === [B, Cc].sort().join());
+  const sc = g.scores(1);
+  check('titles: 1 each for tied winners', sc[B] === 1 && sc[Cc] === 1 && !sc[A], JSON.stringify(sc));
+  check('a prompt a round, no repeats', new Set(Array.from({ length: 20 }, (_, i) => C.likelyPrompt('X', i + 1))).size === 20);
+  check('questions setting decides the length', (() => { const c = g.ctx(); return g.def.nextMatch({ ...c, round: { ...c.round, match: 10 } }) === null && !!g.def.nextMatch(c); })());
+}
+
+// ---------------- Never Have I Ever ----------------
+for (const names of ['shown', 'hidden']) {
+  const g = session('never', [A, B, Cc, D], { names });
+  g.s.move(A, 'answer', 'have', null, 2);
+  g.s.move(B, 'answer', 'never', null, 1);
+  g.s.move(Cc, 'answer', 'have', null, 3);
+  check(`never (${names}): a choice and a number are needed`, throws(() => g.s.move(D, 'answer', 'maybe', null, 1)));
+  g.s.move(D, 'answer', 'never', null, 0);
+  g.tick();
+  const c = g.ctx(B);
+  check(`never (${names}): the count`, Gr.neverCount(c, 1).have === 2 && Gr.neverCount(c, 1).total === 4);
+  const sc = g.scores(1);
+  check(`never (${names}): exact 2, off by one 1, further 0`, sc[A] === 2 && sc[B] === 1 && sc[Cc] === 1 && sc[D] === 0, JSON.stringify(sc));
+  const visible = c.moves.filter((m) => m.user !== B && m.value !== null).length;
+  check(`never (${names}): ${names === 'shown' ? 'names show' : 'nobody sees who'}`, names === 'shown' ? visible === 3 : visible === 0);
+}
+check('never: 20 statements without repeats in each category', C.NEVER_CATEGORIES.every((cat) => new Set(Array.from({ length: 20 }, (_, i) => C.neverStatement('X', i + 1, cat))).size === 20));
 
 // ---------------- Every game plays through to the end with pretend friends ----------------
 for (const def of P.PARTY_DEFS) {

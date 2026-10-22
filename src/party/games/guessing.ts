@@ -277,7 +277,10 @@ export const wordChain: PartyDef = {
 // ---------------------------------------------------------------------------
 
 export const ffGiver = (c: PartyCtx, match = c.round.match) => c.players[(match - 1) % Math.max(1, c.players.length)];
-export const ffPoints = (hints: number) => Math.max(1, 6 - hints);
+/** Points for a right guess: fewer hints = more, plus a speed bonus for locking soon after the latest hint. */
+export const ffBase = (hints: number) => Math.max(1, 6 - hints);
+export const ffSpeedBonus = (ms: number | null | undefined) => (ms == null ? 0 : ms <= 5000 ? 2 : ms <= 15000 ? 1 : 0);
+export const ffPoints = (hints: number, ms?: number | null) => ffBase(hints) + ffSpeedBonus(ms);
 
 export const fastestFinger: PartyDef = {
   id: 'fastest-finger',
@@ -285,15 +288,16 @@ export const fastestFinger: PartyDef = {
   emoji: '⚡',
   tagline: 'Guess the word in as few hints as you dare.',
   howTo: [
-    'Each round, one player (it takes turns) writes a secret word.',
-    'They give hints one at a time. Everyone sees each hint as it comes.',
-    'Lock your guess whenever you’re ready: you only get one. Guess early for more points, but a wrong guess costs you.',
+    'Each round, one player (it takes turns) is the hint giver. Orbit gives them a secret word; they can swap it once or twice if it’s too hard.',
+    'They give hints one at a time. Everyone sees each hint the moment it comes.',
+    'Lock your guess whenever you’re ready: you only get one. Fewer hints and a faster finger mean more points, but a wrong guess costs you.',
     'When everyone has locked (or the hint giver reveals), the word and all guesses are shown.',
   ],
   scoring: [
     'Right after 1 hint: 5 points. After 2: 4. After 3: 3. After 4: 2. After 5 or more: 1.',
+    'Speed bonus: lock it within 5 seconds of the latest hint: +2. Within 15 seconds: +1.',
     'Wrong: −1 point.',
-    'Hints can’t contain the word. The app records how many hints were out when you locked.',
+    'Hints can’t contain the word. The app records when you locked (and after which hint), so nobody can fake it.',
   ],
   minPlayers: 2,
   settings: [],
@@ -320,7 +324,7 @@ export const fastestFinger: PartyDef = {
     const word = matchMoves(c, match, 'word')[0]?.value;
     if (!word) return s;
     for (const g of matchMoves(c, match, 'guess')) {
-      add(s, g.user, sameWord(g.value, word) || sameTitle(g.value, word) ? ffPoints(g.num ?? 99) : -1);
+      add(s, g.user, sameWord(g.value, word) || sameTitle(g.value, word) ? ffPoints(g.num ?? 99, g.ms) : -1);
     }
     return s;
   },

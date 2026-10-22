@@ -238,3 +238,148 @@ export function majorityQuestion(code: string, match: number, category: string):
 export function drawChoices(code: string, match: number, memberId: string): string[] {
   return pickN(DRAW_WORDS, 3, seeded(`${code}|draw|${match}|${memberId}`));
 }
+
+// ---------------------------------------------------------------------------
+// Fastest Finger: words the app hands the hint giver (things that are fun to give hints for).
+// ---------------------------------------------------------------------------
+export const FF_WORDS = [
+  'Elephant', 'Umbrella', 'Biryani', 'Cricket', 'Metro', 'Diwali', 'Taj Mahal', 'Mango', 'Chai', 'Samosa',
+  'Auto rickshaw', 'Wedding', 'Exam', 'Monsoon', 'Netflix', 'Selfie', 'Gym', 'Rainbow', 'Pizza', 'Doctor',
+  'Passport', 'Birthday', 'Traffic jam', 'Guitar', 'Football', 'Toothbrush', 'Volcano', 'Penguin', 'Camel', 'Pressure cooker',
+  'Ceiling fan', 'Library', 'Airport', 'Hospital', 'Lift', 'Swimming pool', 'Mirror', 'Pillow', 'Alarm clock', 'Headphones',
+  'Laptop', 'Kite', 'Peacock', 'Lion', 'Ghost', 'Dinosaur', 'Rocket', 'Moon', 'Snow', 'Desert',
+  'Beach', 'Mountain', 'Bollywood', 'Holi', 'Rakhi', 'Momos', 'Pani puri', 'Ice cream', 'Chocolate', 'Popcorn',
+  'Teacher', 'Police', 'Chef', 'Pilot', 'Magician', 'Superhero', 'Pirate', 'Robot', 'Zombie', 'Mermaid',
+  'Train', 'Aeroplane', 'Ship', 'Bicycle', 'Scooty', 'Helicopter', 'Bus stop', 'Petrol pump', 'ATM', 'Mall',
+  'Cinema', 'Zoo', 'Circus', 'Temple', 'Market', 'Hostel', 'Canteen', 'Wifi', 'Charger', 'Password',
+  'WhatsApp', 'Instagram', 'YouTube', 'Google', 'Emoji', 'Meme', 'Gold', 'Diamond', 'Clock', 'Calendar',
+];
+
+// ---------------------------------------------------------------------------
+// Most Likely To (live): prompts about the group.
+// ---------------------------------------------------------------------------
+export const LIKELY_PROMPTS = [
+  'Who is most likely to cancel plans at the last minute?',
+  'Who is most likely to become famous?',
+  'Who is most likely to reply after three days?',
+  'Who is most likely to get lost in their own city?',
+  'Who is most likely to eat the last momo without asking?',
+  'Who is most likely to start a startup?',
+  'Who is most likely to cry at a movie?',
+  'Who is most likely to forget a birthday?',
+  'Who is most likely to survive a zombie apocalypse?',
+  'Who is most likely to fall asleep at a party?',
+  'Who is most likely to argue with a delivery app?',
+  'Who is most likely to plan the trip and then not come?',
+  'Who is most likely to marry first?',
+  'Who is most likely to become a crorepati?',
+  'Who is most likely to go viral for something embarrassing?',
+  'Who is most likely to say “5 minutes” and take an hour?',
+  'Who is most likely to adopt five dogs?',
+  'Who is most likely to move abroad and never come back?',
+  'Who is most likely to win a reality show?',
+  'Who is most likely to text their ex at 2 am?',
+  'Who is most likely to finish a whole pizza alone?',
+  'Who is most likely to become a politician?',
+  'Who is most likely to cry while cutting onions and blame the onions?',
+  'Who is most likely to laugh at the wrong moment?',
+  'Who is most likely to fight with an auto driver over ₹10?',
+  'Who is most likely to have 200 unread WhatsApp chats?',
+  'Who is most likely to spend their whole salary in one day?',
+  'Who is most likely to become a teacher?',
+  'Who is most likely to forget their own password?',
+  'Who is most likely to dance at every wedding, invited or not?',
+  'Who is most likely to fall for a scam call?',
+  'Who is most likely to get a tattoo they regret?',
+  'Who is most likely to start a podcast nobody listens to?',
+  'Who is most likely to sleep through an exam?',
+  'Who is most likely to become a vlogger?',
+  'Who is most likely to be late to their own wedding?',
+  'Who is most likely to keep a secret forever?',
+  'Who is most likely to spill a secret by accident?',
+  'Who is most likely to lose their phone this month?',
+  'Who is most likely to be the first to leave the party?',
+  'Who is most likely to be the last to leave the party?',
+  'Who is most likely to win at Ludo by cheating?',
+  'Who is most likely to cook for everyone?',
+  'Who is most likely to become a gym influencer?',
+  'Who is most likely to get the group into trouble?',
+];
+export const likelyPrompt = (code: string, match: number) => nth(LIKELY_PROMPTS, code, 'likely', match);
+
+// ---------------------------------------------------------------------------
+// Never Have I Ever: statements by category (fun, a little embarrassing, never mean).
+// ---------------------------------------------------------------------------
+export const NEVER: Record<string, string[]> = {
+  Mild: [
+    'eaten food that fell on the floor',
+    'pretended to know a song and mumbled the words',
+    'laughed so hard that chai came out of my nose',
+    'waved back at someone who was waving at someone else',
+    'sent a voice note longer than 3 minutes',
+    'fallen asleep in a movie theatre',
+    'said “on my way” while still in bed',
+    'cried at an advertisement',
+    'forgotten someone’s name right after they told me',
+    'binge-watched a whole season in one day',
+    'talked to my pet like it’s a person',
+    'clapped when the plane landed',
+    'eaten Maggi for breakfast, lunch and dinner',
+    'used my mom’s phone to stalk someone',
+    'walked into a glass door',
+    'Googled myself',
+    'worn the same T-shirt three days in a row',
+    'practised an argument in the shower',
+    'pretended to be on a call to avoid someone',
+    'eaten a whole packet of chips and hidden the evidence',
+  ],
+  'College & work': [
+    'faked being sick to skip class or work',
+    'slept through an important exam or meeting',
+    'copied homework minutes before it was due',
+    'joined an online class just to switch off the camera and sleep',
+    'been caught using my phone by a teacher or boss',
+    'pretended to work while watching YouTube',
+    'cried in a college or office washroom',
+    'sent a message about someone to that same person',
+    'replied-all by mistake',
+    'bunked a lecture to go to the movies',
+    'had a crush on a teacher',
+    'lied on my resume (just a little)',
+    'eaten someone else’s tiffin without asking',
+    'blamed the Wi-Fi for something that was my fault',
+    'submitted an assignment at 11:59 pm',
+    'given a presentation without preparing at all',
+    'signed attendance for a friend',
+    'fallen asleep in the metro and missed my stop',
+    'cried over marks',
+    'changed my answer at the last second and got it wrong',
+  ],
+  Spicy: [
+    'stalked my ex on Instagram',
+    'had a crush on a friend’s sibling',
+    'texted my ex at 2 am',
+    'been on a date I wanted to run away from',
+    'liked an old photo by mistake while stalking',
+    'made a fake account to check someone’s profile',
+    'lied about my age',
+    'ghosted someone',
+    'had a crush on someone in this group',
+    'read someone else’s chats without them knowing',
+    'pretended to be single when I wasn’t',
+    'kept a gift I promised to share',
+    'said “I love you” first and regretted it',
+    'cancelled plans to stay home and do nothing',
+    'drafted a long text to my crush and never sent it',
+    'checked who viewed my story more than five times',
+    'pretended my phone died to end a call',
+    'flirted my way out of trouble',
+    'gone through a partner’s phone',
+    'kept a screenshot of someone’s chat as “proof”',
+  ],
+};
+export const NEVER_CATEGORIES = Object.keys(NEVER);
+export function neverStatement(code: string, match: number, category: string): string {
+  const pool = category in NEVER ? NEVER[category] : Object.values(NEVER).flat();
+  return nth(pool, code, `never|${category}`, match);
+}

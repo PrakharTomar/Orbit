@@ -28,6 +28,8 @@ const KINDS: Record<string, string[]> = {
   'secret-majority/question': ['question'],
   'secret-majority/predict': ['predict'],
   'secret-majority/vote': ['vote'],
+  'likely/vote': ['vote'],
+  'never/answer': ['answer'],
 };
 
 function revealRule(g: string, k: string): 'now' | 'step' | 'match' | 'audience' {
@@ -38,6 +40,7 @@ function revealRule(g: string, k: string): 'now' | 'step' | 'match' | 'audience'
   if (g === 'would-you-rather' && k === 'pick') return 'step';
   if (g === 'mind-meld' && k === 'word') return 'step';
   if (g === 'secret-majority' && k === 'vote') return 'step';
+  if ((g === 'likely' && k === 'vote') || (g === 'never' && k === 'answer')) return 'step';
   if (g === 'word-chain' && k === 'clue') return 'audience';
   return 'match';
 }
@@ -124,6 +127,7 @@ export class LocalSession {
     if ((g === 'spy' || g === 'word-chain') && inStep.length) this.fail('Already locked in');
     if (kind !== 'hint' && inStep.some((m) => m.kind === kind && (m.target ?? '') === (target ?? ''))) this.fail('Already locked in');
     let num = n;
+    let ms: number | null = null;
     if (g === 'spy') {
       if (!this.wordRows.some((w) => w.match === r.match && w.user === user && w.role !== 'moderator')) this.fail('You are not playing this game');
       if (this.rows.some((m) => m.match === r.match && m.user === user && m.kind === 'vote')) this.fail('You have already voted');
@@ -152,12 +156,17 @@ export class LocalSession {
         if (user === r.turn) this.fail('You know the word!');
         if (!hints) this.fail('Wait for the first hint');
         num = hints;
+        const last = Math.max(...this.rows.filter((m) => m.match === r.match && m.kind === 'hint').map((m) => Date.parse(m.at)));
+        ms = Math.round(this.now() - last);
       }
     }
     if (kind === 'accept' && !this.rows.some((m) => m.match === r.match && m.kind === 'guess' && m.user === target && m.target === user)) {
       this.fail('Only the person who made it can accept a guess');
     }
-    this.rows.push({ id: this.nextId++, match: r.match, step: r.step, user, kind, target, value, num, at: new Date(this.now()).toISOString() });
+    if (g === 'never' && kind === 'answer' && (!['have', 'never'].includes(value ?? '') || num === null || num < 0 || num > 15)) {
+      this.fail('Pick an answer and a number');
+    }
+    this.rows.push({ id: this.nextId++, match: r.match, step: r.step, user, kind, target, value, num, ms, at: new Date(this.now()).toISOString() });
     this.round = { ...r, version: r.version + 1 };
   }
 
@@ -220,7 +229,8 @@ export class LocalSession {
             : rule === 'audience'
               ? m.target === viewer || matchOpen(m.match)
               : matchOpen(m.match));
-      return ok ? { ...m, hidden: false } : { ...m, hidden: true, target: null, value: null, num: null };
+      const anon = this.gameId === 'never' && m.kind === 'answer' && m.user !== viewer && r.settings?.names === 'hidden';
+      return ok ? { ...m, hidden: false, value: anon ? null : m.value } : { ...m, hidden: true, target: null, value: null, num: null, ms: null };
     });
     const isMod = (m: number) => this.wordRows.some((w) => w.match === m && w.user === viewer && w.role === 'moderator');
     const words: PartyWord[] = this.wordRows
@@ -231,6 +241,16 @@ export class LocalSession {
       const last = this.rows.filter((m) => m.match === r.match && m.kind === 'sentence').sort((a, b) => b.step - a.step)[0];
       prompt = last?.value ?? null;
     }
-    return { round: { ...r }, moves, words, prompt, clockOffset: 0 };
+    let tally: PartyState['tally'];
+    if (this.gameId === 'never') {
+      tally = {};
+      for (const m of this.rows) {
+        if (m.kind !== 'answer' || !(over || m.match < r.match || (m.match === r.match && m.step < r.step))) continue;
+        const t = (tally[String(m.match)] ??= { have: 0, total: 0 });
+        t.total++;
+        if (m.value === 'have') t.have++;
+      }
+    }
+    return { round: { ...r }, moves, words, prompt, tally, clockOffset: 0 };
   }
 }

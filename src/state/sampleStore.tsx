@@ -412,7 +412,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         setAnswer(text);
         celebrate(5, tr('Answer in. Here’s what everyone said.'));
       },
-      voiceSupported: isPractice && Platform.OS !== 'web',
+      voiceSupported: Platform.OS !== 'web',
       voiceNotes: [],
       postVoice: async () => {},
       messages: messages.filter((m) => !(m.type !== 'plan' && m.type !== 'pledge' && blocked.includes(m.memberId))),
