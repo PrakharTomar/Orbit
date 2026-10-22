@@ -287,7 +287,9 @@ export async function clearChatNotification(groupId: string) {
     const shown = await Notifications.getPresentedNotificationsAsync();
     for (const n of shown) {
       const d = n.request.content.data as TapData | undefined;
-      if (n.request.identifier === `chat-${groupId}` || (d?.kind === 'chat' && d.groupId === groupId)) {
+      // A notification Orbit showed itself has the tag as its id; one Android showed while Orbit was
+      // closed gets an id like "expo-notifications://foreign_notifications?tag=chat-<group>&id=0".
+      if (n.request.identifier.includes(`chat-${groupId}`) || (d?.kind === 'chat' && d.groupId === groupId)) {
         await Notifications.dismissNotificationAsync(n.request.identifier);
       }
     }

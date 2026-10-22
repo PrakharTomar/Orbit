@@ -543,7 +543,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       resetInvite: async () => {},
       removeMember: async (id) => setMembers((ms) => ms.filter((m) => m.id !== id)),
       makeAdmin: async (id) => setMembers((ms) => ms.map((m) => (m.id === id ? { ...m, role: 'admin' } : m))),
-      markChatSeen: () => {},
+      markChatSeen: () => setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, chatSeenAt: new Date().toISOString() } : m))),
       typing,
       sendTyping: () => {},
       deleteMessage: async (id) => setMessages((ms) => ms.filter((m) => m.id !== id)),

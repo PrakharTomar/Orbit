@@ -1492,9 +1492,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const { error } = await db().rpc('make_admin', { gid, who: memberId });
           if (error) throw error;
         }),
-      markChatSeen: () => {
+      markChatSeen: (now) => {
         if (!gid) return;
         clearChatNotification(gid);
+        if (uid) setSeen(uid, new Date().toISOString()); // the chat badge and unread line go at once
         const call = () => {
           lastSeenCall.current = Date.now();
           seenTimer.current = null;
@@ -1505,8 +1506,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
               () => {}
             );
         };
-        if (Date.now() - lastSeenCall.current > 4000) call();
-        else if (!seenTimer.current) seenTimer.current = setTimeout(call, 4000);
+        if (now || Date.now() - lastSeenCall.current > 4000) {
+          if (seenTimer.current) clearTimeout(seenTimer.current);
+          call();
+        } else if (!seenTimer.current) seenTimer.current = setTimeout(call, 4000);
       },
       typing: Object.entries(typingMap)
         .filter(([id, until]) => until > Date.now() && id !== uid && !(data?.blocked ?? []).includes(id))

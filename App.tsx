@@ -1,5 +1,5 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { StoreProvider, useStore } from './src/state/store';
+import { unreadChat } from './src/state/unread';
 import { Header, TabBar, TabKey, ToastBanner } from './src/components/Chrome';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { SignInScreen } from './src/screens/SignInScreen';
@@ -45,8 +46,24 @@ function Tab({ name, active, seen, children }: { name: TabKey; active: TabKey; s
 }
 
 function Main() {
-  const { status, toast, switchGroup, groups, group } = useStore();
+  const { status, toast, switchGroup, groups, group, messages, me, members } = useStore();
+  const chatUnread = useMemo(() => unreadChat(messages, me.id, members.find((m) => m.id === me.id)?.chatSeenAt ?? null), [messages, me.id, members]);
   const [tab, setTab] = useState<TabKey>('today');
+  const { markChatSeen } = useStore();
+  // Each return to the chat tab is a new visit; leaving it counts everything there as read.
+  // (Counted while rendering, so the chat already knows it's a new visit when it appears.)
+  const [chatVisit, setChatVisit] = useState(0);
+  const [visitTab, setVisitTab] = useState(tab);
+  if (visitTab !== tab) {
+    setVisitTab(tab);
+    if (tab === 'chat') setChatVisit((v) => v + 1);
+  }
+  const prevTab = useRef(tab);
+  useEffect(() => {
+    if (tab !== 'chat' && prevTab.current === 'chat') markChatSeen(true);
+    prevTab.current = tab;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   // Tabs opened so far (each stays mounted after its first visit).
   const [seen, setSeen] = useState<Set<TabKey>>(() => new Set(['today']));
   useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
@@ -112,7 +129,13 @@ function Main() {
             <TodayScreen />
           </Tab>
           <Tab name="chat" active={tab} seen={seen}>
-            <ChatScreen key={group?.id} active={tab === 'chat'} onOpenPlans={() => setTab('plans')} onOpenPlay={() => setTab('play')} />
+            <ChatScreen
+              key={group?.id}
+              active={tab === 'chat'}
+              visit={chatVisit}
+              onOpenPlans={() => setTab('plans')}
+              onOpenPlay={() => setTab('play')}
+            />
           </Tab>
           <Tab name="plans" active={tab} seen={seen}>
             <PlansScreen />
@@ -124,7 +147,7 @@ function Main() {
             <UsScreen />
           </Tab>
         </View>
-        <TabBar active={tab} onChange={setTab} />
+        <TabBar active={tab} onChange={setTab} badges={{ chat: chatUnread }} />
         <WeeklyCollageMaker />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>

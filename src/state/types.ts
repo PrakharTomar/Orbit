@@ -431,7 +431,7 @@ export type Store = {
   makeAdmin: (memberId: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
   /** You're looking at the chat: resets the unread count in the group's notification and clears it. */
-  markChatSeen: () => void;
+  markChatSeen: (now?: boolean) => void; // now: tell the server straight away (leaving the chat)
   /** People typing in the chat right now (not you). */
   typing: string[];
   /** Tell the group you're typing (call it as you type; it's throttled). */

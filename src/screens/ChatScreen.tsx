@@ -56,7 +56,17 @@ export function chatDayLabel(day: string, now = Date.now()): string {
   return day.slice(0, 4) === today.slice(0, 4) ? label : `${label} ${day.slice(0, 4)}`;
 }
 
-export function ChatScreen({ onOpenPlans, onOpenPlay, active = true }: { onOpenPlans: () => void; onOpenPlay: () => void; active?: boolean }) {
+export function ChatScreen({
+  onOpenPlans,
+  onOpenPlay,
+  active = true,
+  visit = 0,
+}: {
+  onOpenPlans: () => void;
+  onOpenPlay: () => void;
+  active?: boolean;
+  visit?: number; // goes up each time you come back to the chat tab
+}) {
   const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
     useStore();
   const { markChatSeen, typing } = useStore();
@@ -153,20 +163,23 @@ export function ChatScreen({ onOpenPlans, onOpenPlay, active = true }: { onOpenP
     }
   }
   // Coming back to the chat tab: work out the unread divider again and land on it (or the newest message).
-  const wasActive = useRef(active);
+  // (The chat sleeps while another tab is open, so it can't notice you leaving; the app counts your
+  // visits instead. Leaving marks everything read, so the unread line only shows what came after.)
+  const [lastVisit, setLastVisit] = useState(visit);
+  if (visit !== lastVisit) {
+    setLastVisit(visit);
+    setUnread(findUnread());
+    setNewCount(0);
+    setPicked(null);
+  }
   useEffect(() => {
-    if (active && !wasActive.current) {
-      dividerY.current = null;
-      setUnread(findUnread());
-      setNewCount(0);
-      openedAt.current = Date.now();
-      setTimeout(() => onContentSize(), 150);
-      setTimeout(() => onContentSize(), 450);
-    }
-    if (!active) setPicked(null);
-    wasActive.current = active;
+    if (visit === 0) return;
+    dividerY.current = null;
+    openedAt.current = Date.now();
+    setTimeout(() => onContentSize(), 150);
+    setTimeout(() => onContentSize(), 450);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
+  }, [visit]);
 
   function jumpToLatest() {
     tap();
@@ -608,7 +621,15 @@ export function ChatScreen({ onOpenPlans, onOpenPlay, active = true }: { onOpenP
 }
 
 /** The message bar, with its own state: typing here doesn't redraw the chat above it. */
-function Composer({ inputRef, replyTo, clearReply }: { inputRef: React.RefObject<TextInputInstance | null>; replyTo: ReplyRef | null; clearReply: () => void }) {
+function Composer({
+  inputRef,
+  replyTo,
+  clearReply,
+}: {
+  inputRef: React.RefObject<TextInputInstance | null>;
+  replyTo: ReplyRef | null;
+  clearReply: () => void;
+}) {
   const { group, busy, sendMessage, sendTyping, sendPhoto, sendAudio, voiceSupported } = useStore();
   const [draft, setDraft] = useState('');
   const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
@@ -648,12 +669,7 @@ function Composer({ inputRef, replyTo, clearReply }: { inputRef: React.RefObject
         <View style={styles.replyBar}>
           <Image source={{ uri: pendingPhoto }} style={styles.pendingThumb} />
           <Text style={[type.small, { flex: 1 }]}>{tr('Add a caption, then send.')}</Text>
-          <Pressable
-            onPress={() => setPendingPhoto(null)}
-            accessibilityRole="button"
-            accessibilityLabel={tr('Remove photo')}
-            style={{ padding: 6 }}
-          >
+          <Pressable onPress={() => setPendingPhoto(null)} accessibilityRole="button" accessibilityLabel={tr('Remove photo')} style={{ padding: 6 }}>
             <Text style={type.bodyStrong}>✕</Text>
           </Pressable>
         </View>

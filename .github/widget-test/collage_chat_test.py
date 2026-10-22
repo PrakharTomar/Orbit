@@ -59,9 +59,12 @@ tap(d(textContains='Continue with Google'), 'sign-in')
 
 # ---- The collage: made a few seconds after the app is ready, then posted to the chat
 time.sleep(20)
+calm()
+print('chat badge before opening:', [e.info.get('contentDescription') for e in d(descriptionStartsWith='Chat')])
 tap(d(text='Chat'), 'chat')
 found = False
 for _ in range(12):
+    calm()
     if d(descriptionContains='latest').exists:
         d(descriptionContains='latest').click(); time.sleep(1.5)
     else:
@@ -118,5 +121,30 @@ shot('saved-again')
 for f in after2[-1:]:
     subprocess.run(['adb', 'pull', f'/sdcard/Pictures/{f}', f'{OUT}/saved-collage.jpg'])
 print('size:', os.path.getsize(f'{OUT}/saved-collage.jpg') if os.path.exists(f'{OUT}/saved-collage.jpg') else 0)
-print('RESULT', 'PASS' if (ok1 and ok2) else 'FAIL')
-sys.exit(0 if (ok1 and ok2) else 1)
+
+# ---- Chat badge: a reply that arrives while you're on another tab shows a number on Chat
+d.press('back'); time.sleep(1)
+calm()
+box = d(className='android.widget.EditText')
+box.click(); box.set_text('collage looks great'); time.sleep(0.5)
+tap(d(description='Send message'), 'send'); time.sleep(0.8)
+d.press('back'); time.sleep(0.5)  # keyboard away
+tap(d(text='Today'), 'today'); time.sleep(6); calm()
+badge = [e.info.get('contentDescription') for e in d(descriptionStartsWith='Chat')]
+print('chat badge after a reply:', badge)
+shot('badge')
+ok3 = any('1 new' in (b or '') for b in badge)
+tap(d(text='Chat'), 'chat-again'); time.sleep(2); calm()
+divider_now = d(textContains='unread message').exists
+print('unread line on return shows the new reply:', divider_now)
+shot('chat-return')
+tap(d(text='Play'), 'play'); time.sleep(1.5)
+tap(d(text='Chat'), 'chat-third'); time.sleep(2); calm()
+divider_gone = not d(textContains='unread message').exists
+print('unread line gone after leaving and coming back:', divider_gone)
+badge_gone = not any('new' in (e.info.get('contentDescription') or '') for e in d(descriptionStartsWith='Chat'))
+print('badge gone while on chat:', badge_gone)
+ok4 = divider_gone and badge_gone
+
+print('RESULT', 'PASS' if (ok1 and ok2 and ok3 and ok4) else 'FAIL', ok1, ok2, ok3, ok4)
+sys.exit(0 if (ok1 and ok2 and ok3 and ok4) else 1)

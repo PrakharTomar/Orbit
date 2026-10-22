@@ -110,7 +110,34 @@ export function Header() {
   );
 }
 
-export function TabBar({ active, onChange }: { active: TabKey; onChange: (t: TabKey) => void }) {
+/** A small counter on a tab (new chat messages). Pops when the number goes up. */
+function TabBadge({ count }: { count: number }) {
+  const pop = useRef(new Animated.Value(1)).current;
+  const last = useRef(count);
+  useEffect(() => {
+    if (count > last.current) {
+      pop.setValue(0.5);
+      Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+    }
+    last.current = count;
+  }, [count, pop]);
+  if (count <= 0) return null;
+  return (
+    <Animated.View style={[styles.badge, { transform: [{ scale: pop }] }]} pointerEvents="none">
+      <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+    </Animated.View>
+  );
+}
+
+export function TabBar({
+  active,
+  onChange,
+  badges = {},
+}: {
+  active: TabKey;
+  onChange: (t: TabKey) => void;
+  badges?: Partial<Record<TabKey, number>>;
+}) {
   return (
     <View style={[styles.tabBar, sticker(3)]}>
       {TABS.map(({ key, label, color, Icon }) => {
@@ -122,10 +149,11 @@ export function TabBar({ active, onChange }: { active: TabKey; onChange: (t: Tab
             style={styles.tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={label}
+            accessibilityLabel={badges[key] ? `${label}, ${badges[key]} new` : label}
           >
             <View style={[styles.tabIcon, on && { backgroundColor: color, borderColor: colors.ink }]}>
               <Icon size={24} color={on ? textOn(color) : colors.ink} fill={on && textOn(color) === onBright ? onBrightFill : 'none'} />
+              <TabBadge count={on ? 0 : (badges[key] ?? 0)} />
             </View>
             <Text style={[styles.tabLabel, on && { fontFamily: fonts.bodyBold, color: colors.ink }]}>{label}</Text>
           </Pressable>
@@ -219,6 +247,21 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, alignItems: 'center', gap: 2 },
   tabIcon: { width: 44, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  badge: {
+    position: 'absolute',
+    top: -7,
+    right: -9,
+    minWidth: 21,
+    height: 21,
+    borderRadius: 11,
+    paddingHorizontal: 5,
+    backgroundColor: colors.pink,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontFamily: fonts.bodyBold, fontSize: 11, lineHeight: 14, color: '#FFFFFF' },
   tabLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.inkSoft },
   toast: {
     position: 'absolute',
