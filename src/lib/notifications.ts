@@ -182,12 +182,16 @@ export async function scheduleWeek(opts: {
 
     const left = [!posted && tr('your photo'), !played && tr('today’s game')].filter(Boolean) as string[];
     if (left.length) {
+      // Any one of the day's three things keeps the streak, so only mention it if nothing is done yet.
+      const atRisk = !posted && !played && !answered;
       planned.push({
         at: istMoment(day, '21:30'),
         title: g(pick(LAST_CALL, day, 3)),
-        body: tr('{0} {1} still waiting. Don’t break the streak.', left.join(' and '), left.length > 1 ? tr('are') : tr('is')).replace(/^./, (c) =>
-          c.toUpperCase()
-        ),
+        body: tr(
+          atRisk ? '{0} {1} still waiting. Don’t break the streak.' : '{0} {1} still waiting.',
+          left.join(' and '),
+          left.length > 1 ? tr('are') : tr('is')
+        ).replace(/^./, (c) => c.toUpperCase()),
         tab: 'today',
         kind: 'lastCall',
       });

@@ -952,12 +952,14 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     if (!data || !group || !uid) return;
     const meNow = data.members.find((m) => m.id === uid);
     if (!meNow) return;
+    const activeToday = data.postedToday || data.answer !== null || hasPlayed(data.gameState.game, data.gameState.progress, uid);
     updateWidget({
       name: meNow.name,
       color: meNow.color,
       streak: meNow.streak,
-      // A live streak without today's photo means the last post was yesterday.
-      postedDay: data.postedToday ? today : meNow.streak > 0 ? dayIST(-1) : null,
+      // Any of the day's 3 things keeps the streak; a live streak with none done today means yesterday.
+      postedDay: activeToday ? today : meNow.streak > 0 ? dayIST(-1) : null,
+      photoToday: data.postedToday,
       day: today,
       groupName: group.name,
       posted: data.members.filter((m) => m.photo).length,
@@ -1692,6 +1694,37 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           show(b ? tr('Birthday saved 🎂') : tr('Birthday removed'), 'points');
         }),
       throwback: data?.throwback ?? null,
+      collageJob: async () => {
+        if (!gid || !uid) return null;
+        try {
+          const { data: week, error } = await db().rpc('collage_job', { gid });
+          if (error || !week) return null;
+          const { data: rows, error: e2 } = await db().rpc('collage_photos', { gid, wk: week });
+          if (e2 || !rows?.length) return null;
+          const urls = await viewUrls((rows as any[]).map((r) => r.photo_path as string));
+          const photos = (rows as any[])
+            .filter((r) => urls[r.photo_path])
+            .map((r) => ({ memberId: r.user_id as string, day: String(r.day), photo: { uri: urls[r.photo_path] } }));
+          return photos.length ? { week: String(week), photos } : null;
+        } catch {
+          return null;
+        }
+      },
+      postCollage: async (job, uri, preset, caption) => {
+        if (!gid || !uid) return false;
+        try {
+          const path = await uploadPhoto(uri, gid, uid, `collage-${job.week}`, 0.85);
+          const { error } = await db().rpc('finish_collage', { gid, wk: job.week, path, preset, caption });
+          if (error) {
+            await db().storage.from('photos').remove([path]);
+            return false;
+          }
+          reload();
+          return true;
+        } catch {
+          return false;
+        }
+      },
       dropIns: data?.dropIns ?? [],
       talkSignals: data?.talkSignals ?? [],
       sendTalk: async (people, kind, note) => {

@@ -115,6 +115,8 @@ export function PartyRound({ round, onClose }: { round: LiveRound; onClose: () =
         <ScrollView scrollEnabled={scrollOn} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           {status === 'lobby' ? (
             <Lobby def={def} round={round} settings={settings} setSettings={setSettings} />
+          ) : h && h.ctx.round.match === 0 ? (
+            <Waiting text={tr('This game was cancelled before it started.')} />
           ) : h ? (
             <Playing h={h} finish={finish} />
           ) : (

@@ -24,6 +24,8 @@ import { Collage } from '../components/Collage';
 import { PlayButton, Recorder, VoiceBubble } from '../components/Voice';
 import { pickPhoto } from '../lib/pickPhoto';
 import { shareImage } from '../lib/sharePhoto';
+import { saveImage } from '../lib/saveImage';
+import { SaveImageButton } from '../components/SaveImage';
 import { formatDuration } from '../lib/voice';
 import { byLabel } from '../components/Pledges';
 import { ChevronDown, SendIcon } from '../components/Icons';
@@ -530,12 +532,25 @@ export function ChatScreen({ onOpenPlans, onOpenPlay, active = true }: { onOpenP
                   onPress={() => {
                     const uri = photoUri(picked);
                     setPicked(null);
+                    if (uri) saveImage(uri);
+                  }}
+                  style={styles.actionBtn}
+                  accessibilityRole="button"
+                >
+                  <Text style={type.bodyStrong}>{tr('Save to phone')}</Text>
+                </Pressable>
+              )}
+              {picked.type === 'photo' && photoUri(picked) && (
+                <Pressable
+                  onPress={() => {
+                    const uri = photoUri(picked);
+                    setPicked(null);
                     if (uri) shareImage(uri);
                   }}
                   style={styles.actionBtn}
                   accessibilityRole="button"
                 >
-                  <Text style={type.bodyStrong}>{tr('Save / share')}</Text>
+                  <Text style={type.bodyStrong}>{tr('Share')}</Text>
                 </Pressable>
               )}
               {(picked.memberId === me.id || isAdmin) && !picked.id.startsWith('tmp-') && (
@@ -726,6 +741,7 @@ function PhotoViewer({ photo, who, onClose }: { photo: Extract<Message, { type: 
             <Text style={[type.bodyStrong, { color: '#FFFFFF' }]}>{who}</Text>
             {photo && <Text style={[type.small, { color: '#D9D6EE' }]}>{photo.time}</Text>}
           </View>
+          <SaveImageButton uri={uri} style={styles.viewerBtn} onNote={setNote} />
           <Pressable
             onPress={async () => {
               if (!uri) return;
@@ -735,7 +751,7 @@ function PhotoViewer({ photo, who, onClose }: { photo: Extract<Message, { type: 
             style={styles.viewerBtn}
             accessibilityRole="button"
           >
-            <Text style={type.bodyStrong}>{tr('Save / share')}</Text>
+            <Text style={type.bodyStrong}>{tr('Share')}</Text>
           </Pressable>
           <Pressable onPress={onClose} style={styles.viewerBtn} accessibilityRole="button" accessibilityLabel={tr('Close')}>
             <Text style={type.bodyStrong}>✕</Text>

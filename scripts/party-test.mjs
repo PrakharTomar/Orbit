@@ -88,6 +88,7 @@ check('givesAway catches the word in a clue', T.givesAway('it goes underground m
 check('oneSentence', T.oneSentence('A dragon moved to Noida.') && T.oneSentence('Mr. Sharma laughed!') && !T.oneSentence('One. Two.') && !T.oneSentence('a\nb'));
 check('emojiOnly', T.emojiOnly('🦁👑') && !T.emojiOnly('🦁 king') && !T.emojiOnly(' '));
 check('content repeats nothing within a session', new Set([1, 2, 3, 4, 5].map((m) => C.bluffFact('X', m).q)).size === 5 && new Set([1, 2, 3, 4, 5, 6, 7, 8].map((m) => C.wyrQuestion('X', m)[0])).size === 8);
+check('the lobby (match 0) never gets empty content', !!C.bluffFact('X', 0)?.q && !!C.wyrQuestion('X', 0) && !!C.majorityQuestion('X', 0, 'Mixed')?.q && !!C.likelyPrompt('X', 0) && !!C.neverStatement('X', 0, 'Mixed'));
 check('every phone gets the same content', C.mindMeldPrompt('X', 2, 'Food') === C.mindMeldPrompt('X', 2, 'Food') && C.drawChoices('X', 1, 'a').length === 3);
 
 // ---------------- Spy Among Us ----------------

@@ -299,6 +299,9 @@ export type Wrapped = {
   people: WrappedPerson[]; // most points first
 };
 
+/** Last week's daily photos, for the weekly collage. week is the Monday (YYYY-MM-DD). */
+export type CollageJob = { week: string; photos: { memberId: string; day: string; photo: ImageSourcePropType }[] };
+
 export type Toast = { key: number; text: string; kind: 'points' | 'error' } | null;
 
 export type Status = 'loading' | 'signedOut' | 'needsGroup' | 'ready';
@@ -388,6 +391,11 @@ export type Store = {
   setName: (name: string) => Promise<boolean>;
 
   throwback: Throwback | null;
+
+  /** The weekly collage: last week's photos if this phone should make the collage now, else null. */
+  collageJob: () => Promise<CollageJob | null>;
+  /** Posts the finished collage (a picture on the phone) to the chat. */
+  postCollage: (job: CollageJob, uri: string, preset: number, caption: string) => Promise<boolean>;
 
   // Need to talk
   talkSignals: TalkSignal[];

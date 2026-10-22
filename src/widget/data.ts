@@ -6,7 +6,8 @@ export type WidgetData = {
   name: string;
   color: string; // your avatar colour
   streak: number;
-  postedDay: string | null; // the last day you posted (YYYY-MM-DD, India time)
+  postedDay: string | null; // the last day you did any of the day's 3 things (YYYY-MM-DD, India time)
+  photoToday?: boolean; // whether that included posting your photo today
   day: string; // the day this was saved
   groupName: string;
   posted: number; // how many in the group posted that day

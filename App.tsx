@@ -1,6 +1,6 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
 import React, { useEffect, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -28,6 +28,8 @@ import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
 import { LaunchLoader } from './src/components/LaunchLoader';
 import { Freeze } from './src/components/Freeze';
+import { CollagePreview, WeeklyCollageMaker } from './src/components/WeeklyCollage';
+import { photos as samplePhotos } from './src/data/sample';
 
 installGlobalErrorReporting();
 
@@ -123,6 +125,7 @@ function Main() {
           </Tab>
         </View>
         <TabBar active={tab} onChange={setTab} />
+        <WeeklyCollageMaker />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>
     );
@@ -154,6 +157,15 @@ export default function App() {
         </View>
       </SafeAreaProvider>
     );
+
+  // Web only: every weekly-collage look with sample photos (for checking the designs).
+  if (Platform.OS === 'web' && typeof location !== 'undefined' && location.search.includes('collage-preview')) {
+    return (
+      <ScrollView>
+        <CollagePreview photos={Object.values(samplePhotos)} />
+      </ScrollView>
+    );
+  }
 
   return (
     <SafeAreaProvider>

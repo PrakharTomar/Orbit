@@ -23,13 +23,25 @@ const TILE_TINTS = [colors.tintPeach, colors.tintLilac, colors.tintMint, colors.
 type PracticeGame = { id: GameId | WeeklyGameId; name: string; weekly: boolean };
 
 export function PlayScreen({ onPlay }: { onPlay: () => void }) {
-  const { members, me, gameState, rounds, startRound, busy } = useStore();
+  const { members, me, gameState, rounds, startRound } = useStore();
   const [openRound, setOpenRound] = useState<string | null>(null);
   const live = rounds.filter((r) => r.status !== 'done');
   const { game, progress } = gameState;
   const grid = isGridGame(game.id);
   const [practice, setPractice] = useState<PracticeGame | null>(null);
   const [rules, setRules] = useState<PartyDef | null>(null);
+  // Only the tile you tapped shows it's starting (the others stay as they are).
+  const [starting, setStarting] = useState<string | null>(null);
+  async function start(gameId: Parameters<typeof startRound>[0], tile: string = gameId) {
+    if (starting) return; // one at a time
+    setStarting(tile);
+    try {
+      const id = await startRound(gameId);
+      if (id) setOpenRound(id);
+    } finally {
+      setStarting(null);
+    }
+  }
   const rows = members.map((m) => ({ m, n: progress[m.id] ?? 0 })).sort((a, b) => b.n - a.n);
   const myDone = hasPlayed(game, progress, me.id);
 
@@ -96,15 +108,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
               <Text style={styles.gameBlurb}>{tr(d.tagline)}</Text>
               <Text style={styles.note}>{tr('{0}+ players', d.minPlayers)}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 'auto' }}>
-                <Button
-                  label={tr('Play now')}
-                  small
-                  disabled={busy}
-                  onPress={async () => {
-                    const id = await startRound(d.id);
-                    if (id) setOpenRound(id);
-                  }}
-                />
+                <Button label={starting === d.id ? tr('Starting…') : tr('Play now')} small onPress={() => start(d.id)} />
                 <Button label={tr('Rules')} small variant="secondary" onPress={() => setRules(d)} />
               </View>
             </View>
@@ -128,16 +132,11 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 'auto' }}>
                 {(!g.weekly || g.id === 'alphabet-hunt') && (
                   <Button
-                    label={tr('Play now')}
+                    label={starting === g.id ? tr('Starting…') : tr('Play now')}
                     small
-                    disabled={busy}
-                    onPress={async () => {
-                      // Most Likely To is played live as the party version (10, 15 or 20 questions).
-                      // Most Likely To is played live as the party version (10, 15 or 20 questions), and
-                      // Alphabet Hunt (normally a weekly game) as a 9-letter live version.
-                      const id = await startRound(g.id === 'most-likely' ? 'likely' : g.id === 'alphabet-hunt' ? 'alphabet-live' : (g.id as GameId));
-                      if (id) setOpenRound(id);
-                    }}
+                    // Most Likely To is played live as the party version (10, 15 or 20 questions), and
+                    // Alphabet Hunt (normally a weekly game) as a 9-letter live version.
+                    onPress={() => start(g.id === 'most-likely' ? 'likely' : g.id === 'alphabet-hunt' ? 'alphabet-live' : (g.id as GameId), g.id)}
                   />
                 )}
                 <Button label={tr('Try it')} small variant="secondary" onPress={() => setPractice(g)} />
