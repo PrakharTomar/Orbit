@@ -1,10 +1,11 @@
 // Word Chain and Fastest Finger: one person knows a word and gives clues; others lock guesses.
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../../../state/store';
 import { UNKNOWN_MEMBER } from '../../../state/types';
 import { matchMoves } from '../../../party/engine';
-import { chainFor, chainGiver, chainWord, fastestFinger, ffGiver, ffPoints, wordChain } from '../../../party/games/guessing';
+import { chainFor, chainGiver, chainWord, fastestFinger, ffGiver, ffPoints, ffSpeedBonus, wordChain } from '../../../party/games/guessing';
+import { FF_WORDS } from '../../../party/content';
 import { givesAway, sameTitle, sameWord } from '../../../party/text';
 import { tr } from '../../../lib/i18n';
 import { colors, fonts, type } from '../../../theme';
@@ -161,16 +162,7 @@ export function FastestFingerGame({ h }: { h: PartyHandle }) {
   return (
     <View style={{ gap: 12 }}>
       <Text style={type.small}>{tr('Round {0}: {1} gives the hints', m, h.nameOf(giver))}</Text>
-      {!over && r.kind === 'word' && (
-        giver === h.me ? (
-          <Panel tint={colors.tintPeach}>
-            <Text style={type.heading}>{tr('Pick a secret word')}</Text>
-            <Entry placeholder={tr('Your word')} button={tr('Lock it')} maxLength={30} onSubmit={(t) => h.move('word', t)} />
-          </Panel>
-        ) : (
-          <Waiting text={tr('{0} is picking a word…', h.nameOf(giver))} />
-        )
-      )}
+      {!over && r.kind === 'word' && (giver === h.me ? <WordPick h={h} /> : <Waiting text={tr('{0} is getting their word…', h.nameOf(giver))} />)}
       {(r.kind === 'hints' || over) && (
         <Panel>
           <Text style={type.heading}>{hints.length ? tr('Hints') : tr('Waiting for the first hint…')}</Text>
@@ -199,17 +191,61 @@ export function FastestFingerGame({ h }: { h: PartyHandle }) {
       )}
       {!over && r.kind === 'hints' && giver !== h.me && (
         myGuess ? (
-          <Waiting text={tr('Locked: “{0}” after hint {1}. Waiting for the others…', myGuess.value, myGuess.num)} />
+          <Waiting text={tr('Locked: “{0}”. Waiting for the others…', myGuess.value)} />
         ) : hints.length ? (
-          <Panel tint={colors.tintPeach}>
-            <Text style={type.heading}>{tr('Lock your guess now for {0} points', ffPoints(hints.length))}</Text>
-            <Text style={type.small}>{tr('Or wait for another hint (fewer points). A wrong guess costs 1 point. One guess only!')}</Text>
-            <Entry placeholder={tr('Your guess')} button={tr('Lock')} maxLength={30} onSubmit={(t) => h.move('guess', t)} />
-          </Panel>
+          <GuessPanel h={h} hints={hints.length} lastAt={hints[hints.length - 1].at} />
         ) : null
       )}
       {over && <FastestReveal h={h} />}
     </View>
+  );
+}
+
+/** The hint giver gets a word from Orbit (they can swap it, or type their own). */
+function WordPick({ h }: { h: PartyHandle }) {
+  const fresh = () => FF_WORDS[Math.floor(Math.random() * FF_WORDS.length)];
+  const [word, setWord] = useState(fresh);
+  const [own, setOwn] = useState(false);
+  return (
+    <Panel tint={colors.tintPeach}>
+      <Text style={type.heading}>{tr('You’re giving the hints this round')}</Text>
+      {own ? (
+        <Entry placeholder={tr('Your word')} button={tr('Start')} maxLength={30} onSubmit={(t) => h.move('word', t)} />
+      ) : (
+        <>
+          <Hero kicker={tr('Your secret word')} text={word} />
+          <View style={styles.right}>
+            <Button label={tr('Another word')} small variant="secondary" onPress={() => setWord(fresh())} />
+            <Button label={tr('Start hinting')} small onPress={() => h.move('word', word)} disabled={h.busy} />
+          </View>
+        </>
+      )}
+      <Pressable onPress={() => setOwn((o) => !o)} accessibilityRole="button">
+        <Text style={styles.soft}>{own ? tr('Use Orbit’s word instead') : tr('Or type your own word')}</Text>
+      </Pressable>
+    </Panel>
+  );
+}
+
+/** Guessing: how much a guess is worth right now, with the speed bonus counting down. */
+function GuessPanel({ h, hints, lastAt }: { h: PartyHandle; hints: number; lastAt: string }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+  const since = now + h.state.clockOffset - Date.parse(lastAt);
+  const bonus = ffSpeedBonus(since);
+  const left = bonus === 2 ? 5000 - since : bonus === 1 ? 15000 - since : 0;
+  return (
+    <Panel tint={colors.tintPeach}>
+      <Text style={type.heading}>{tr('Lock now for {0} points', ffPoints(hints, since))}</Text>
+      <Text style={[styles.bonus, bonus === 0 && { color: colors.inkSoft }]}>
+        {bonus ? tr('⚡ Speed bonus +{0} for {1}s more', bonus, Math.max(0, Math.ceil(left / 1000))) : tr('No speed bonus now. Wait for the next hint, or lock it in.')}
+      </Text>
+      <Text style={type.small}>{tr('One guess only. A wrong guess costs 1 point.')}</Text>
+      <Entry placeholder={tr('Your guess')} button={tr('Lock')} maxLength={30} onSubmit={(t) => h.move('guess', t)} />
+    </Panel>
   );
 }
 
@@ -228,7 +264,7 @@ function FastestReveal({ h }: { h: PartyHandle }) {
             key={g.id}
             id={g.user}
             h={h}
-            note={tr('“{0}” after hint {1}', g.value, g.num)}
+            note={tr('“{0}” · hint {1} · {2}s', g.value, g.num, g.ms == null ? '?' : (g.ms / 1000).toFixed(1))}
             right={<PointsChip n={scores[g.user] ?? 0} />}
           />
         ))}
@@ -246,5 +282,7 @@ const styles = StyleSheet.create({
   clueNum: { fontFamily: fonts.display, fontSize: 16, color: colors.violet, width: 18 },
   clueText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, flex: 1 },
   revealItem: { gap: 4, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.line },
-  right: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  soft: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.violet, textDecorationLine: 'underline' },
+  bonus: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.success },
 });

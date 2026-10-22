@@ -1,5 +1,6 @@
 // Voice notes: recording settings, upload, and one shared player so only one note plays at a time.
-import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
+import { File, Paths } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
 import { createAudioPlayer, AudioPlayer, RecordingOptions, RecordingPresets, setAudioModeAsync } from 'expo-audio';
 import { db } from './supabase';
@@ -81,4 +82,77 @@ export async function play(key: string, url: string, onEnd?: () => void) {
   });
   player.play();
   notify();
+}
+
+// ---------------------------------------------------------------------------
+// Uploading a recording you already have (a WhatsApp voice note, a song clip...)
+// ---------------------------------------------------------------------------
+
+/** The voice storage takes up to 2 MB per clip (a minute of normal audio fits easily). */
+export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+
+/** Whether this phone can pick an audio file (the app's file picker, not on the web version). */
+export const canPickAudio = () => Platform.OS !== 'web';
+
+export type PickedAudio = { uri: string; ms: number } | { problem: string } | null;
+
+/**
+ * Lets you choose an audio file from your phone, copies it into the app, and works out how long it is.
+ * Returns null if you cancelled, or a problem to show (too big, too long, unreadable).
+ */
+export async function pickAudioFile(maxMs: number): Promise<PickedAudio> {
+  let picked: File | null = null;
+  try {
+    const res = await File.pickFileAsync({ mimeTypes: ['audio/*'] });
+    if (res.canceled || !res.result) return null;
+    picked = res.result;
+  } catch (e) {
+    if (String((e as Error)?.message ?? e).toLowerCase().includes('cancel')) return null;
+    return { problem: tr('Couldn’t open your files. Try again.') };
+  }
+  try {
+    const size = picked.size ?? 0;
+    if (size > MAX_UPLOAD_BYTES) return { problem: tr('That file is over 2 MB. Pick a shorter clip.') };
+    // Copy it into the app's cache, so it can be played and uploaded like a recording.
+    const copy = new File(Paths.cache, `upload-${Date.now()}.audio`);
+    await picked.copy(copy); // copying is asynchronous: wait for it before reading the file
+    const ms = await audioLength(copy.uri);
+    if (ms === null) return { problem: tr('Couldn’t read that file. Is it an audio clip?') };
+    if (ms < 1000) return { problem: tr('That clip is too short.') };
+    if (ms > maxMs + 500) return { problem: tr('That clip is {0} long. Pick one up to {1}.', formatDuration(ms), formatDuration(maxMs)) };
+    return { uri: copy.uri, ms };
+  } catch {
+    return { problem: tr('Couldn’t read that file. Is it an audio clip?') };
+  }
+}
+
+/** How long an audio file is, in milliseconds (null if it can't be read). */
+function audioLength(uri: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    let player: AudioPlayer | null = null;
+    let done = false;
+    const finish = (ms: number | null) => {
+      if (done) return;
+      done = true;
+      clearInterval(poll);
+      clearTimeout(timeout);
+      try {
+        player?.remove();
+      } catch {
+        // already gone
+      }
+      resolve(ms);
+    };
+    try {
+      player = createAudioPlayer({ uri });
+    } catch {
+      resolve(null);
+      return;
+    }
+    const poll = setInterval(() => {
+      const d = player?.duration ?? 0;
+      if (player?.isLoaded && d > 0) finish(Math.round(d * 1000));
+    }, 100);
+    const timeout = setTimeout(() => finish(null), 5000);
+  });
 }

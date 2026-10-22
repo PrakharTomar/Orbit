@@ -11,7 +11,7 @@ import { ToastBanner } from '../components/Chrome';
 import { useStore } from '../state/store';
 import { SampleStoreProvider } from '../state/sampleStore';
 import { hasPlayed } from '../state/gameDerive';
-import { GAME_LIBRARY, GameId, isGridGame, WeeklyGameId } from '../lib/daily';
+import { GAME_LIBRARY, GameId, huntColorOf, isGridGame, WeeklyGameId } from '../lib/daily';
 import { colors, fonts, outline, sticker, type } from '../theme';
 import { tr } from '../lib/i18n';
 import { PARTY_DEFS } from '../party';
@@ -49,7 +49,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
       <View style={[styles.today, sticker(5)]}>
         <Text style={type.small}>{tr('Game of the day, picked at 8 am')}</Text>
         <Text style={type.title}>{game.name}</Text>
-        <Text style={[type.body, { marginTop: 2 }]}>{tr('{0} Everyone plays before midnight.', gameDescription(game))}</Text>
+        <Text style={[type.body, { marginTop: 2 }]}>{tr('{0} Everyone plays before midnight.', gameDescription(game, huntColorOf(game, members.map((m) => m.id), me.id).name))}</Text>
         <View style={{ gap: 8, marginTop: 14 }}>
           {rows.map(({ m, n }) => (
             <View key={m.id} style={styles.progressRow}>
@@ -126,13 +126,16 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
               <Text style={styles.gameBlurb}>{g.blurb}</Text>
               {(g.weekly || g.history) && <Text style={styles.note}>{g.weekly ? tr('Weekly') : tr('Joins once the group is 2 weeks old')}</Text>}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 'auto' }}>
-                {!g.weekly && (
+                {(!g.weekly || g.id === 'alphabet-hunt') && (
                   <Button
                     label={tr('Play now')}
                     small
                     disabled={busy}
                     onPress={async () => {
-                      const id = await startRound(g.id as GameId);
+                      // Most Likely To is played live as the party version (10, 15 or 20 questions).
+                      // Most Likely To is played live as the party version (10, 15 or 20 questions), and
+                      // Alphabet Hunt (normally a weekly game) as a 9-letter live version.
+                      const id = await startRound(g.id === 'most-likely' ? 'likely' : g.id === 'alphabet-hunt' ? 'alphabet-live' : (g.id as GameId));
                       if (id) setOpenRound(id);
                     }}
                   />

@@ -3,11 +3,11 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useStore } from '../../../state/store';
 import { UNKNOWN_MEMBER } from '../../../state/types';
-import { wyrQuestion } from '../../../party/content';
+import { likelyPrompt, wyrQuestion } from '../../../party/content';
 import { matchMoves } from '../../../party/engine';
-import { majorityFor, majorityResult, meldGroups, meldPrompt, mindMeld, secretMajority } from '../../../party/games/group';
+import { likelyResult, majorityFor, majorityResult, meldGroups, meldPrompt, mindMeld, neverCount, neverFor, neverHaveIEver, secretMajority } from '../../../party/games/group';
 import { tr } from '../../../lib/i18n';
-import { colors, fonts, type } from '../../../theme';
+import { colors, fonts, onBright, type } from '../../../theme';
 import { Avatar, Button } from '../../ui';
 import { Choice, Entry, Hero, myStepMove, Panel, PersonRow, PointsChip, Waiting } from '../kit';
 import { PartyHandle } from '../usePartySession';
@@ -285,7 +285,162 @@ function MajorityReveal({ h }: { h: PartyHandle }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Most Likely To (live)
+// ---------------------------------------------------------------------------
+
+export function MostLikelyGame({ h }: { h: PartyHandle }) {
+  const { members } = useStore();
+  const r = h.ctx.round;
+  const m = r.match;
+  const over = r.kind === 'reveal' || r.status === 'done';
+  const mine = myStepMove(h, 'vote');
+  const [pick, setPick] = useState<string | null>(null);
+  const others = h.ctx.players.filter((p) => p !== h.me);
+  const last = r.kind === 'reveal' && h.def.nextMatch(h.ctx) === null;
+  return (
+    <View style={{ gap: 12 }}>
+      <Hero kicker={tr('Question {0}', m)} text={likelyPrompt(h.ctx.code, m)} />
+      {!over &&
+        (!r.users.includes(h.me) ? (
+          <Waiting text={tr('Everyone is voting…')} />
+        ) : mine ? (
+          <Waiting text={tr('You voted for {0}. Waiting for the others…', h.nameOf(mine.target))} />
+        ) : (
+          <Panel tint={colors.tintPeach}>
+            <Text style={type.heading}>{tr('Vote for a friend')}</Text>
+            <View style={styles.people}>
+              {others.map((p) => {
+                const on = pick === p;
+                return (
+                  <Pressable key={p} onPress={() => setPick(p)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.person, on && { backgroundColor: colors.sun }]}>
+                    <Avatar member={members.find((x) => x.id === p) ?? UNKNOWN_MEMBER} size={40} />
+                    <Text style={[styles.personName, on && { color: onBright }]} numberOfLines={1}>
+                      {h.nameOf(p)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Button label={pick ? tr('Vote {0}', h.nameOf(pick)) : tr('Pick someone')} disabled={!pick || h.busy} onPress={() => pick && h.move('vote', null, pick)} />
+          </Panel>
+        ))}
+      {over && <LikelyReveal h={h} />}
+      {r.kind === 'reveal' && r.status === 'playing' && (
+        <Text style={[type.small, { textAlign: 'center' }]}>{last ? tr('That was the last question.') : tr('Next question in {0}s…', h.secondsLeft ?? 0)}</Text>
+      )}
+    </View>
+  );
+}
+
+function LikelyReveal({ h }: { h: PartyHandle }) {
+  const { rows, winners } = likelyResult(h.ctx, h.ctx.round.match);
+  const total = Math.max(1, ...rows.map((r) => r.voters.length));
+  if (!rows.length) return <Waiting text={tr('Nobody voted this time.')} />;
+  return (
+    <Panel>
+      {winners.length > 0 && <Text style={styles.big}>{tr('👑 {0}', winners.map((w) => h.nameOf(w)).join(' & '))}</Text>}
+      {rows.map((row) => (
+        <View key={row.user} style={{ gap: 4 }}>
+          <View style={styles.voteHead}>
+            <Text style={[type.bodyStrong, { flex: 1 }]}>{h.nameOf(row.user)}</Text>
+            <Text style={styles.voteCount}>{row.voters.length}</Text>
+          </View>
+          <View style={styles.voteTrack}>
+            <View style={[styles.voteFill, { width: `${(row.voters.length / total) * 100}%`, backgroundColor: winners.includes(row.user) ? colors.sun : colors.violetSoft }]} />
+          </View>
+          <Faces ids={row.voters} size={20} />
+        </View>
+      ))}
+    </Panel>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Never Have I Ever
+// ---------------------------------------------------------------------------
+
+export function NeverGame({ h }: { h: PartyHandle }) {
+  const r = h.ctx.round;
+  const m = r.match;
+  const over = r.kind === 'reveal' || r.status === 'done';
+  const mine = myStepMove(h, 'answer');
+  const [answer, setAnswer] = useState<'have' | 'never' | null>(null);
+  const [count, setCount] = useState(1);
+  const players = h.ctx.players.length;
+  const anon = r.settings?.names === 'hidden';
+  return (
+    <View style={{ gap: 12 }}>
+      <Hero kicker={tr('Never have I ever…')} text={neverFor(h.ctx, m)} />
+      {anon && <Text style={[type.small, { textAlign: 'center' }]}>{tr('🔒 Anonymous: only the count is shown, never who.')}</Text>}
+      {!over &&
+        (!r.users.includes(h.me) ? (
+          <Waiting text={tr('Everyone is answering…')} />
+        ) : mine ? (
+          <Waiting text={tr('Locked in: {0}, and you guessed {1}. Waiting for the others…', mine.value === 'have' ? tr('I have') : tr('Never'), mine.num ?? 0)} />
+        ) : (
+          <Panel tint={colors.tintPeach}>
+            <View style={styles.twoUp}>
+              <View style={{ flex: 1 }}>
+                <Choice label={tr('🙋 I have')} selected={answer === 'have'} onPress={() => setAnswer('have')} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Choice label={tr('🙅 Never')} selected={answer === 'never'} onPress={() => setAnswer('never')} />
+              </View>
+            </View>
+            <Text style={type.bodyStrong}>{tr('How many of the {0} of you have? (count yourself)', players)}</Text>
+            <View style={styles.stepper}>
+              <Pressable onPress={() => setCount((c) => Math.max(0, c - 1))} accessibilityRole="button" accessibilityLabel={tr('Fewer')} style={styles.stepBtn}>
+                <Text style={styles.stepText}>−</Text>
+              </Pressable>
+              <Text style={styles.stepValue}>{count}</Text>
+              <Pressable onPress={() => setCount((c) => Math.min(players, c + 1))} accessibilityRole="button" accessibilityLabel={tr('More')} style={styles.stepBtn}>
+                <Text style={styles.stepText}>+</Text>
+              </Pressable>
+            </View>
+            <Button label={tr('Lock it in')} disabled={!answer || h.busy} onPress={() => answer && h.move('answer', answer, null, count)} />
+          </Panel>
+        ))}
+      {over && <NeverReveal h={h} />}
+    </View>
+  );
+}
+
+function NeverReveal({ h }: { h: PartyHandle }) {
+  const m = h.ctx.round.match;
+  const { have, total } = neverCount(h.ctx, m);
+  const answers = matchMoves(h.ctx, m, 'answer');
+  const named = answers.filter((a) => a.value !== null);
+  const anon = h.ctx.round.settings?.names === 'hidden';
+  const scores = neverHaveIEver.scores!(h.ctx, m);
+  return (
+    <View style={{ gap: 12 }}>
+      <Panel tint={colors.tintMint}>
+        <Text style={styles.big}>{tr('{0} of {1} have 🙋', have, total)}</Text>
+        {!anon && (
+          <>
+            <Text style={type.bodyStrong}>{tr('🙋 Have')}</Text>
+            <Faces ids={named.filter((a) => a.value === 'have').map((a) => a.user)} size={28} />
+            <Text style={type.bodyStrong}>{tr('🙅 Never')}</Text>
+            <Faces ids={named.filter((a) => a.value === 'never').map((a) => a.user)} size={28} />
+          </>
+        )}
+      </Panel>
+      <Panel>
+        <Text style={type.heading}>{tr('Guesses')}</Text>
+        {answers.map((a) => (
+          <PersonRow key={a.id} id={a.user} h={h} note={tr('Guessed {0}', a.num ?? 0)} right={<PointsChip n={scores[a.user] ?? 0} />} />
+        ))}
+      </Panel>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  people: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  person: { alignItems: 'center', width: 76, paddingVertical: 8, borderRadius: 16, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card },
+  personName: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink, marginTop: 4, maxWidth: 70 },
+  twoUp: { flexDirection: 'row', gap: 10 },
   faces: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
   wyrTitle: { fontFamily: fonts.display, fontSize: 22, color: colors.ink, textAlign: 'center' },
   bar: { borderWidth: 2, borderColor: colors.ink, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.card, padding: 12, gap: 6 },

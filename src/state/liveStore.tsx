@@ -94,6 +94,29 @@ type GroupData = {
   bucket: BucketItem[];
 };
 
+/**
+ * A fresh load keeps the parts that didn't change as they were (same objects), so screens only redraw
+ * what actually changed, and a load where nothing changed redraws nothing at all.
+ */
+function keepSame<T extends Record<string, unknown>>(prev: T, next: T): T {
+  const out: Record<string, unknown> = { ...next };
+  let changed = false;
+  for (const k of Object.keys(next)) {
+    const a = prev[k];
+    const b = next[k];
+    if (a === b) continue;
+    let same = false;
+    try {
+      same = JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+      same = false;
+    }
+    if (same) out[k] = a;
+    else changed = true;
+  }
+  return changed || Object.keys(prev).length !== Object.keys(next).length ? (out as T) : prev;
+}
+
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
 
 function friendly(e: unknown): string {
@@ -708,7 +731,8 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const reload = useCallback(async () => {
     if (!uid || !groupId) return;
     try {
-      setData(await loadGroupData(groupId, uid, today, groups?.find((g) => g.id === groupId)?.startDay));
+      const next = await loadGroupData(groupId, uid, today, groups?.find((g) => g.id === groupId)?.startDay);
+      setData((prev) => (prev ? keepSame(prev, next) : next));
     } catch (e) {
       reportError(e, 'load group');
       show(friendly(e), 'error');
@@ -964,19 +988,25 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, [uid]);
 
-  // Runs an action, shows any error in plain words, then refreshes.
+  // Runs an action, shows any error in plain words, then refreshes. Buttons unlock as soon as the action
+  // itself is done; the refresh that follows happens in the background (it can take a second or two).
   const act = useCallback(
     async (fn: () => Promise<void>, refresh: 'data' | 'groups' | 'none' = 'data') => {
       setBusy(true);
       try {
         await fn();
-        if (refresh === 'data') await reload();
-        if (refresh === 'groups') await refreshGroups();
       } catch (e) {
         reportError(e, 'action');
         show(friendly(e), 'error');
-      } finally {
         setBusy(false);
+        return;
+      }
+      setBusy(false);
+      try {
+        if (refresh === 'data') await reload();
+        if (refresh === 'groups') await refreshGroups();
+      } catch (e) {
+        reportError(e, 'refresh');
       }
     },
     [reload, refreshGroups, show]
@@ -998,6 +1028,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     const me = members.find((m) => m.id === uid) ?? { ...PLACEHOLDER_ME, id: uid ?? 'me' };
     const gid = groupId ?? '';
     const game = data?.gameState.game ?? gameOfTheDay(gid || 'none', today, group?.startDay);
+
+    // Shows a change to a live round straight away (the database confirms it a moment later).
+    const patchRound = (rid: string, f: (r: LiveRound) => LiveRound) =>
+      setData((d) => (d ? { ...d, rounds: d.rounds.map((r) => (r.id === rid ? f(r) : r)) } : d));
 
     // Party games: every call goes to the database, which referees (see migration 0024).
     const ok = async (fn: () => Promise<void>) => {
@@ -1031,6 +1065,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           moves: x.moves ?? [],
           words: x.words ?? [],
           prompt: x.prompt ?? null,
+          tally: x.tally ?? undefined,
           clockOffset: Date.parse(x.now) - (asked + back) / 2,
         };
       },
@@ -1229,6 +1264,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       },
       joinRound: (rid) =>
         act(async () => {
+          patchRound(rid, (r) => (r.players.some((p) => p.id === uid) ? r : { ...r, players: [...r.players, { id: uid!, doneAt: null }] }));
           const { error } = await db().rpc('join_round', { rid });
           if (error) throw error;
         }),
@@ -1239,11 +1275,13 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }),
       finishMyRound: (rid) =>
         act(async () => {
+          patchRound(rid, (r) => ({ ...r, players: r.players.map((p) => (p.id === uid ? { ...p, doneAt: new Date().toISOString() } : p)) }));
           const { error } = await db().rpc('finish_my_round', { rid });
           if (error) throw error;
         }),
       endRound: (rid) =>
         act(async () => {
+          patchRound(rid, (r) => ({ ...r, status: 'done' }));
           const { error } = await db().rpc('end_round', { rid });
           if (error) throw error;
         }),

@@ -17,7 +17,7 @@ import { TwoTruths } from './games/TwoTruths';
 import { HumIt } from './games/HumIt';
 import { SecretMission } from './games/SecretMission';
 import { AlphabetHunt } from './games/AlphabetHunt';
-import { isGridGame, shortRange } from '../lib/daily';
+import { huntColorOf, isGridGame, shortRange } from '../lib/daily';
 import { tr } from '../lib/i18n';
 
 const TINT: Record<string, string> = {
@@ -32,6 +32,7 @@ const TINT: Record<string, string> = {
   'hum-it': colors.tintMint,
   'secret-mission': colors.tintLilac,
   'alphabet-hunt': colors.tintPeach,
+  'alphabet-live': colors.tintPeach,
 };
 
 function GameBody() {
@@ -39,6 +40,7 @@ function GameBody() {
   switch (game.id) {
     case 'color-hunt':
     case 'photo-bingo':
+    case 'alphabet-live':
       return <PhotoGrid />;
     case 'most-likely':
       return <Vote />;
@@ -106,10 +108,12 @@ export function GameCard() {
 }
 
 function PhotoGrid() {
-  const { gameState, fillCell, busy, liveRound, me } = useStore();
+  const { gameState, fillCell, busy, liveRound, me, members } = useStore();
   const { game, myCells } = gameState;
   const bingo = game.id === 'photo-bingo' ? game.prompts : null;
-  const accent = game.id === 'color-hunt' ? game.colorHex : colors.violet;
+  const letters = game.id === 'alphabet-live' ? game.letters : null;
+  const mine = huntColorOf(game, members.map((m) => m.id), me.id); // Color Hunt: your own colour
+  const accent = game.id === 'color-hunt' ? mine.hex : colors.violet;
 
   // In a live round, your grid is locked once you've tapped Done or the game is over.
   const locked = !!liveRound && (liveRound.status === 'done' || liveRound.players.some((p) => p.id === me.id && p.doneAt));
@@ -124,9 +128,11 @@ function PhotoGrid() {
       <Text style={[type.body, { marginTop: 4, marginBottom: 14 }]}>
         {game.id === 'color-hunt' ? (
           <>
-            Find 9 things that are <Text style={{ fontFamily: fonts.bodyBold, color: game.colorHex }}>{game.colorName}</Text>
-            {liveRound ? '' : ' before midnight'}. Tap a square to add a photo.
+            Your colour: <Text style={{ fontFamily: fonts.bodyBold, color: mine.hex }}>{mine.name}</Text>. Find 9 things in it
+            {liveRound ? '' : ' before midnight'}. Everyone has a different colour. Tap a square to add a photo.
           </>
+        ) : letters ? (
+          tr('Find something starting with each letter and snap it. Everyone has the same letters: who finds the best?')
         ) : liveRound ? (
           tr('Snap a photo for every square. Tap a square to add one.')
         ) : (
@@ -140,10 +146,12 @@ function PhotoGrid() {
             onPress={() => onCell(i)}
             style={[styles.cell, uri ? { borderStyle: 'solid' } : null]}
             accessibilityRole="button"
-            accessibilityLabel={bingo ? bingo[i] : `Square ${i + 1}`}
+            accessibilityLabel={letters ? tr('Letter {0}', letters[i]) : bingo ? bingo[i] : `Square ${i + 1}`}
           >
             {uri ? (
               <Image source={uri} style={styles.cellImg} />
+            ) : letters ? (
+              <Text style={styles.letter}>{letters[i]}</Text>
             ) : bingo ? (
               <Text style={styles.prompt}>{bingo[i]}</Text>
             ) : (
@@ -292,6 +300,7 @@ const styles = StyleSheet.create({
   },
   cellImg: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   prompt: { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 15, color: colors.ink, textAlign: 'center' },
+  letter: { fontFamily: fonts.display, fontSize: 34, color: colors.ink },
   voteGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   voteBtn: {
     width: 76,

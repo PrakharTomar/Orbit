@@ -10,7 +10,7 @@ import { captureRef } from 'react-native-view-shot';
 import { useStore } from '../state/store';
 import { RoundStoreProvider, roundGame } from '../state/roundStore';
 import { LiveRound, UNKNOWN_MEMBER } from '../state/types';
-import { gameName, isGridGame } from '../lib/daily';
+import { gameName, huntColorOf, isGridGame } from '../lib/daily';
 import { shareImage } from '../lib/sharePhoto';
 import { tr } from '../lib/i18n';
 import { colors, fonts, onBright, outline, type } from '../theme';
@@ -137,7 +137,7 @@ function RoundBody({ round, onClose }: { round: LiveRound; onClose: () => void }
       try {
         if (Platform.OS !== 'web' && shot.current) {
           const uri = await captureRef(shot.current, { format: 'jpg', quality: 0.9, result: 'tmpfile' });
-          await sendPhoto(uri, gridCaption(game, ownerName(me.name)));
+          await sendPhoto(uri, gridCaption(game, ownerName(me.name), huntColorOf(game, members.map((m) => m.id), me.id).name));
         }
       } catch {
         // If the picture can't be made, the round still finishes.
@@ -246,9 +246,9 @@ function RoundBody({ round, onClose }: { round: LiveRound; onClose: () => void }
             <Text style={type.bodyStrong}>{tr('Your grid')}</Text>
             <GridPicture
               ref={shot}
-              title={gridCaption(game, ownerName(me.name))}
+              title={gridCaption(game, ownerName(me.name), huntColorOf(game, members.map((m) => m.id), me.id).name)}
               cells={gameState.myCells}
-              accent={game.id === 'color-hunt' ? game.colorHex : colors.violet}
+              accent={game.id === 'color-hunt' ? huntColorOf(game, members.map((m) => m.id), me.id).hex : colors.violet}
             />
             {Platform.OS !== 'web' && <Button label={tr('Save / share grid')} small variant="secondary" onPress={saveGrid} />}
           </View>
@@ -262,8 +262,9 @@ function RoundBody({ round, onClose }: { round: LiveRound; onClose: () => void }
 const ownerName = (name: string): string | null => (name === 'You' || name === tr('You') ? null : name);
 
 /** "🎨 Riya’s Color Hunt: red" (or "My Color Hunt" without a name) */
-function gridCaption(game: ReturnType<typeof roundGame>, who: string | null) {
-  if (game.id === 'color-hunt') return who ? tr('🎨 {0}’s Color Hunt: {1}', who, game.colorName) : tr('🎨 My Color Hunt: {0}', game.colorName);
+function gridCaption(game: ReturnType<typeof roundGame>, who: string | null, color: string) {
+  if (game.id === 'color-hunt') return who ? tr('🎨 {0}’s Color Hunt: {1}', who, color) : tr('🎨 My Color Hunt: {0}', color);
+  if (game.id === 'alphabet-live') return who ? tr('🔤 {0}’s Alphabet Hunt', who) : tr('🔤 My Alphabet Hunt');
   return who ? tr('🧩 {0}’s Photo Bingo', who) : tr('🧩 My Photo Bingo');
 }
 

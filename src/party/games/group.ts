@@ -1,6 +1,6 @@
 // Games about the group: Would You Rather, Mind Meld, Secret Majority, One Sentence Story.
 import { add, allMoved, matchMoves, matchRevealed, newMatch, reveal, revealedMatches, rounds, standingsLine, stepIn, timer } from '../engine';
-import { majorityQuestion, MajorityQuestion, MAJORITY_CATEGORIES, MIND_MELD_CATEGORIES, mindMeldPrompt, STORY_THEMES, wyrQuestion } from '../content';
+import { majorityQuestion, MajorityQuestion, MAJORITY_CATEGORIES, MIND_MELD_CATEGORIES, mindMeldPrompt, NEVER_CATEGORIES, neverStatement, STORY_THEMES, wyrQuestion } from '../content';
 import { sameWord, wordKey } from '../text';
 import { PartyCtx, PartyDef } from '../types';
 import { roundsSetting, sourceSetting, timerSetting } from './common';
@@ -297,4 +297,119 @@ export const story: PartyDef = {
     const text = parts.join('\n\n');
     return text.length > 1900 ? `${text.slice(0, 1890)}…` : text;
   },
+};
+
+// ---------------------------------------------------------------------------
+// Most Likely To (live): 10, 15 or 20 prompts. Everyone votes for the friend who fits best; votes show
+// together. Whoever gets the most votes takes the title (ties share it). Most titles wins the crown.
+// Steps per prompt: vote -> reveal (a few seconds, then the next prompt comes up by itself).
+// ---------------------------------------------------------------------------
+
+const LIKELY_PAUSE = 10;
+
+/** Votes per person for a round, most first, and who took the title. */
+export function likelyResult(c: PartyCtx, match: number) {
+  const counts = new Map<string, string[]>();
+  for (const v of matchMoves(c, match, 'vote')) {
+    if (!v.target) continue;
+    counts.set(v.target, [...(counts.get(v.target) ?? []), v.user]);
+  }
+  const rows = [...counts.entries()].map(([user, voters]) => ({ user, voters })).sort((a, b) => b.voters.length - a.voters.length);
+  const top = rows[0]?.voters.length ?? 0;
+  return { rows, winners: top ? rows.filter((r) => r.voters.length === top).map((r) => r.user) : [] };
+}
+
+export const mostLikely: PartyDef = {
+  id: 'likely',
+  name: 'Most Likely To',
+  emoji: '👉',
+  tagline: 'Who in the group fits best? Vote, then see what everyone thinks.',
+  howTo: [
+    'A prompt comes up, like “Who is most likely to cancel plans at the last minute?”.',
+    'Everyone secretly votes for one friend (not yourself). Votes show together, with who voted for whom.',
+    'Whoever gets the most votes takes the title. The next prompt comes up a few seconds later.',
+    'The host picks how many prompts: 10, 15 or 20.',
+  ],
+  scoring: ['Get the most votes on a prompt: you take the title (1 point; ties share it).', 'Most titles at the end wins the crown 👑.'],
+  minPlayers: 3,
+  settings: [roundsSetting([10, 15, 20], 10, 'Questions'), timerSetting([15, 20, 30], 20)],
+  first: (c) => ({ match: 1, step: 1, kind: 'vote', users: everyone(c), seconds: timer(c) }),
+  complete: (c) => c.round.kind === 'vote' && allMoved(c),
+  next: (c) => (c.round.kind === 'vote' ? reveal(c, LIKELY_PAUSE) : null),
+  nextMatch: (c) => (c.round.match < rounds(c, 10) ? newMatch(c, 'vote', everyone(c), { seconds: timer(c) }) : null),
+  scores(c, match) {
+    const s: Record<string, number> = {};
+    for (const w of likelyResult(c, match).winners) add(s, w, 1);
+    return s;
+  },
+  summary(c, nameOf) {
+    const line = standingsLine(mostLikely, c, nameOf);
+    return line ? line.replace('🏆 Most Likely To', '👑 Most Likely To titles') : null;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Never Have I Ever: each round a statement. Everyone secretly answers "I have" or "Never" and guesses
+// how many of the group have. Then the answers show (or, played anonymously, just the count).
+// Steps per round: answer -> reveal (the host moves on).
+// ---------------------------------------------------------------------------
+
+export const neverFor = (c: PartyCtx, match: number) => neverStatement(c.code, match, category(c) === 'custom' ? 'Mixed' : category(c));
+
+/** How many said "I have" in a round (and how many answered). */
+export function neverCount(c: PartyCtx, match: number): { have: number; total: number } {
+  const t = c.tally?.[String(match)];
+  if (t) return t;
+  const answers = matchMoves(c, match, 'answer').filter((m) => !m.hidden);
+  return { have: answers.filter((m) => m.value === 'have').length, total: answers.length };
+}
+
+export const neverHaveIEver: PartyDef = {
+  id: 'never',
+  name: 'Never Have I Ever',
+  emoji: '🙊',
+  tagline: 'Confess (or don’t), and guess how many of you have.',
+  howTo: [
+    'A statement comes up, like “Never have I ever… stalked my ex on Instagram”.',
+    'Secretly tap “I have 🙋” or “Never 🙅”, and guess how many of the group have done it (count yourself too).',
+    'When everyone has answered, the answers show together.',
+    'The host can choose to keep it anonymous: then only the count shows, never who.',
+  ],
+  scoring: ['Guess the exact number of people who have: 2 points. Off by one: 1 point.'],
+  minPlayers: 3,
+  settings: [
+    roundsSetting([10, 15, 20], 10),
+    {
+      key: 'source',
+      label: 'Statements',
+      type: 'choice',
+      options: [{ value: 'Mixed', label: 'Mixed' }, ...NEVER_CATEGORIES.map((x) => ({ value: x, label: x }))],
+      default: 'Mixed',
+    },
+    {
+      key: 'names',
+      label: 'Show who answered what?',
+      type: 'choice',
+      options: [
+        { value: 'shown', label: 'Show names' },
+        { value: 'hidden', label: 'Keep it anonymous' },
+      ],
+      default: 'shown',
+    },
+    timerSetting([20, 30, 45], 30),
+  ],
+  first: (c) => ({ match: 1, step: 1, kind: 'answer', users: everyone(c), seconds: timer(c) }),
+  complete: (c) => c.round.kind === 'answer' && allMoved(c),
+  next: (c) => (c.round.kind === 'answer' ? reveal(c) : null),
+  nextMatch: (c) => (c.round.match < rounds(c, 10) ? newMatch(c, 'answer', everyone(c), { seconds: timer(c) }) : null),
+  scores(c, match) {
+    const s: Record<string, number> = {};
+    const { have } = neverCount(c, match);
+    for (const a of matchMoves(c, match, 'answer')) {
+      const off = Math.abs((a.num ?? -99) - have);
+      s[a.user] = off === 0 ? 2 : off === 1 ? 1 : 0;
+    }
+    return s;
+  },
+  summary: (c, nameOf) => standingsLine(neverHaveIEver, c, nameOf),
 };

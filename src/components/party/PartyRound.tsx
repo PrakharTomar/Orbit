@@ -16,7 +16,7 @@ import { SpyGame } from './games/SpyGame';
 import { BluffGame } from './games/BluffGame';
 import { MakeGuessGame } from './games/MakeGuessGame';
 import { FastestFingerGame, WordChainGame } from './games/ChainGames';
-import { MindMeldGame, SecretMajorityGame, WouldYouRatherGame } from './games/GroupGames';
+import { MindMeldGame, MostLikelyGame, NeverGame, SecretMajorityGame, WouldYouRatherGame } from './games/GroupGames';
 import { StoryGame } from './games/StoryGame';
 
 const STEP_LABEL: Record<string, string> = {
@@ -44,6 +44,7 @@ function stepLabel(def: PartyDef, kind: string | null): string {
   if (!kind) return '';
   if (kind === 'write') return def.id === 'story' ? tr('Writing') : tr('Write a fake');
   if (kind === 'pick' && def.id === 'bluff') return tr('Find the truth');
+  if (kind === 'vote' && def.id === 'likely') return tr('Voting');
   return tr(STEP_LABEL[kind] ?? kind);
 }
 
@@ -53,6 +54,7 @@ function matchLabel(def: PartyDef, h: PartyHandle): string {
   if (def.id === 'spy') return tr('Game {0}', m);
   if (def.id === 'story') return tr('Story {0}', m);
   if (def.id === 'would-you-rather') return tr('Question {0} of {1}', m, total || 8);
+  if (def.id === 'likely') return tr('Question {0} of {1}', m, total || 10);
   if (def.id === 'word-chain') return tr('Chain {0}', m);
   return total ? tr('Round {0} of {1}', m, total) : tr('Round {0}', m);
 }
@@ -79,6 +81,10 @@ function GameArea({ h }: { h: PartyHandle }) {
       return <WouldYouRatherGame h={h} />;
     case 'story':
       return <StoryGame h={h} />;
+    case 'likely':
+      return <MostLikelyGame h={h} />;
+    case 'never':
+      return <NeverGame h={h} />;
   }
 }
 
@@ -189,7 +195,7 @@ function RevealActions({ h, finish }: { h: PartyHandle; finish: () => Promise<vo
   const hasNext = !!h.def.nextMatch(h.ctx);
   const scored = !!h.def.scores;
   if (!h.isHost) {
-    if (h.def.id === 'would-you-rather') return null;
+    if (h.def.id === 'would-you-rather' || h.def.id === 'likely') return null;
     return (
       <View style={styles.footer}>
         <Waiting text={tr('Waiting for {0} to carry on…', h.nameOf(h.round.startedBy))} />
@@ -197,7 +203,13 @@ function RevealActions({ h, finish }: { h: PartyHandle; finish: () => Promise<vo
     );
   }
   const nextLabel =
-    h.def.id === 'story' ? tr('Write another story') : h.def.id === 'would-you-rather' ? tr('Next question') : h.def.id === 'spy' ? tr('Next game') : tr('Next round');
+    h.def.id === 'story'
+      ? tr('Write another story')
+      : h.def.id === 'would-you-rather' || h.def.id === 'likely'
+        ? tr('Next question')
+        : h.def.id === 'spy'
+          ? tr('Next game')
+          : tr('Next round');
   return (
     <View style={[styles.footer, styles.footerRow]}>
       <Button label={scored ? tr('Finish & post') : tr('Finish')} variant={hasNext ? 'secondary' : 'primary'} onPress={finish} disabled={busy} style={{ flex: 1 }} />

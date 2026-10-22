@@ -14,7 +14,7 @@ on:
 
 # Which test to run: add_widget.py (home-screen widget) or chat_test.py (chat and group sheet).
 env:
-  TEST_SCRIPT: party_chat_test.py
+  TEST_SCRIPT: speed_chat_test.py
 
 permissions:
   contents: write
