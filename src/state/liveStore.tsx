@@ -94,6 +94,29 @@ type GroupData = {
   bucket: BucketItem[];
 };
 
+/**
+ * A fresh load keeps the parts that didn't change as they were (same objects), so screens only redraw
+ * what actually changed, and a load where nothing changed redraws nothing at all.
+ */
+function keepSame<T extends Record<string, unknown>>(prev: T, next: T): T {
+  const out: Record<string, unknown> = { ...next };
+  let changed = false;
+  for (const k of Object.keys(next)) {
+    const a = prev[k];
+    const b = next[k];
+    if (a === b) continue;
+    let same = false;
+    try {
+      same = JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+      same = false;
+    }
+    if (same) out[k] = a;
+    else changed = true;
+  }
+  return changed || Object.keys(prev).length !== Object.keys(next).length ? (out as T) : prev;
+}
+
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
 
 function friendly(e: unknown): string {
@@ -708,7 +731,8 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const reload = useCallback(async () => {
     if (!uid || !groupId) return;
     try {
-      setData(await loadGroupData(groupId, uid, today, groups?.find((g) => g.id === groupId)?.startDay));
+      const next = await loadGroupData(groupId, uid, today, groups?.find((g) => g.id === groupId)?.startDay);
+      setData((prev) => (prev ? keepSame(prev, next) : next));
     } catch (e) {
       reportError(e, 'load group');
       show(friendly(e), 'error');
