@@ -80,11 +80,28 @@ for _ in range(15):
     if d(text='Color Hunt').exists:
         break
     d.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.35), 0.2); time.sleep(0.6)
-btn = d.xpath('//*[@text="Color Hunt"]/..//*[@text="Play now"]')
-for _ in range(6):
-    if btn.exists:
-        break
-    d.swipe(w // 2, int(h * 0.7), w // 2, int(h * 0.5), 0.2); time.sleep(0.6)
+# The tile's own "Play now": in the same column, the nearest one below its name.
+def play_now_for(name):
+    for _ in range(12):
+        t = d(text=name)
+        if t.exists:
+            tb = t.info['bounds']
+            col = (tb['left'] + tb['right']) / 2
+            best = None
+            buttons = d(text='Play now')
+            for i in range(buttons.count):
+                b = buttons[i].info['bounds']
+                if b['top'] > tb['top'] and b['left'] - 40 < col < b['left'] + w * 0.48:
+                    if best is None or b['top'] < best[1]:
+                        best = (i, b['top'])
+            if best and best[1] - tb['top'] < h * 0.3:
+                return buttons[best[0]]
+        d.swipe(w // 2, int(h * 0.7), w // 2, int(h * 0.55), 0.2); time.sleep(0.6)
+    return None
+
+btn = play_now_for('Color Hunt')
+if btn is None:
+    shot('missing-play-now'); print('no Play now for Color Hunt'); sys.exit(1)
 btn.click(); time.sleep(5)
 tap(d(text='Start game'), 'start'); time.sleep(3)
 tap(d(text='End the game for everyone'), 'end'); time.sleep(3); calm()
