@@ -5,7 +5,7 @@
 import { RefObject, useEffect, useRef, useState } from 'react';
 import { Dimensions, Keyboard, Platform, ScrollViewInstance, TextInput } from 'react-native';
 
-const GAP = 24; // space between the box and the keyboard
+const GAP = 72; // room under the box, so a Send button right below it shows too
 
 export function useKeyboardScroll(scroll: RefObject<ScrollViewInstance | null>, offset: RefObject<number>) {
   const [inset, setInset] = useState(0);

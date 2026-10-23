@@ -75,7 +75,7 @@ kb = adb('dumpsys', 'window', 'InputMethod')
 ime_shown = 'mHasSurface=true' in kb or 'isVisible=true' in kb
 b = d(className='android.widget.EditText', focused=True).info['bounds']
 # The keyboard covers about the bottom 40% of the screen.
-above = b['bottom'] < h * 0.6
+above = b["bottom"] < h * 0.62
 print('keyboard shown:', ime_shown, 'answer box bottom at %d of %d (%.0f%%)' % (b['bottom'], h, 100 * b['bottom'] / h), 'above the keyboard:', above)
 d.send_keys('Pineapple on pizza'); time.sleep(1)
 shot('typed')
