@@ -1,5 +1,6 @@
 // Play: today's game and how everyone is doing, this week's game, pledges, and every game to try.
 import React, { useRef, useState } from 'react';
+import { useKeyboardScroll } from '../lib/useKeyboardScroll';
 import { useScrollTopOnVisit } from '../lib/tabVisit';
 import { Modal, ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,6 +27,8 @@ type PracticeGame = { id: GameId | WeeklyGameId; name: string; weekly: boolean }
 export function PlayScreen({ onPlay }: { onPlay: () => void }) {
   const scroll = useRef<ScrollViewInstance>(null);
   useScrollTopOnVisit(scroll);
+  const offset = useRef(0);
+  const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
   const { members, me, gameState, rounds, startRound } = useStore();
   const [openRound, setOpenRound] = useState<string | null>(null);
   const live = rounds.filter((r) => r.status !== 'done');
@@ -49,7 +52,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
   const myDone = hasPlayed(game, progress, me.id);
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>{tr('Play')}</Text>
 
       {live.length > 0 && (
@@ -170,6 +173,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
       <Modal visible={!!practice} animationType="slide" onRequestClose={() => setPractice(null)}>
         {practice && <PracticeRound game={practice} onClose={() => setPractice(null)} />}
       </Modal>
+      <View style={{ height: keyboardRoom }} />
     </ScrollView>
   );
 }

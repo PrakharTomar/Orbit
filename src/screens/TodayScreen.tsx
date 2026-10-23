@@ -1,9 +1,9 @@
 // Today: the home screen. Post your photo, see the group's day, play the game of the day, answer the daily question.
 import React, { useRef, useState } from 'react';
+import { useKeyboardScroll } from '../lib/useKeyboardScroll';
 import { useScrollTopOnVisit } from '../lib/tabVisit';
 import { Image, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View, ViewInstance } from 'react-native';
 import { OrbitRing } from '../components/OrbitRing';
-import { Collage } from '../components/Collage';
 import { GameCard } from '../components/GameCard';
 import { Grid } from '../components/Grid';
 import { TodayChecklist, TodaySection, useTodayProgress } from '../components/TodayChecklist';
@@ -32,7 +32,7 @@ function todayLabel() {
 }
 
 export function TodayScreen() {
-  const { members, me, postPhoto, busy, yesterday, gameState, today } = useStore();
+  const { members, me, postPhoto, busy, gameState, today } = useStore();
   const posted = Boolean(me.photo);
   const { done: doneToday } = useTodayProgress(); // any one of the three keeps the streak
   const scroll = useRef<ScrollViewInstance>(null);
@@ -40,6 +40,7 @@ export function TodayScreen() {
   // Jump targets are measured when tapped, since photos and games change size as they load.
   const spots = { photo: useRef<ViewInstance>(null), game: useRef<ViewInstance>(null), question: useRef<ViewInstance>(null) };
   const offset = useRef(0);
+  const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
   const [burst, setBurst] = useState(0);
   const [more, setMore] = useState(false);
   const [viewing, setViewing] = useState<Member | null>(null);
@@ -88,7 +89,7 @@ export function TodayScreen() {
         />
         <Text style={[type.small, styles.center]}>
           {posted
-            ? tr('Posted at {0}. The collage builds itself at midnight.', me.postedAt)
+            ? tr('Posted at {0}. It goes into Monday’s weekly collage.', me.postedAt)
             : doneToday > 0
               ? tr('Your streak is safe today. Post a photo for this week’s collage!')
               : me.streak
@@ -123,30 +124,14 @@ export function TodayScreen() {
 
         {/* Less urgent things fold away so Today stays short. */}
         <Pressable onPress={() => setMore((m) => !m)} style={styles.more} accessibilityRole="button" accessibilityState={{ expanded: more }}>
-          <Text style={type.bodyStrong}>{more ? tr('Show less') : tr('Yesterday’s collage and coming up')}</Text>
+          <Text style={type.bodyStrong}>{more ? tr('Show less') : tr('Coming up')}</Text>
           <View style={{ transform: [{ rotate: more ? '180deg' : '0deg' }] }}>
             <ChevronDown />
           </View>
         </Pressable>
 
-        {more && (
-          <>
-            <Countdowns />
-            {yesterday.length > 0 ? (
-              <View style={styles.section}>
-                <SectionTitle title={tr('Yesterday')} />
-                <Card style={{ padding: 10 }}>
-                  <Collage photos={yesterday} />
-                  <Text style={[type.small, { marginTop: 8, marginLeft: 4 }]}>
-                    {tr('{0} of {1} posted.{2}', yesterday.length, members.length, yesterday.length === members.length ? tr(' Full house!') : '')}
-                  </Text>
-                </Card>
-              </View>
-            ) : (
-              <Text style={[type.small, { marginTop: 12 }]}>{tr('No collage from yesterday.')}</Text>
-            )}
-          </>
-        )}
+        {more && <Countdowns />}
+        <View style={{ height: keyboardRoom }} />
       </ScrollView>
       <Confetti burst={burst} />
       {viewing && <PhotoSheet member={members.find((m) => m.id === viewing.id) ?? viewing} onClose={() => setViewing(null)} />}

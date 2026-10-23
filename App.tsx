@@ -31,7 +31,8 @@ import { LaunchLoader } from './src/components/LaunchLoader';
 import { Freeze } from './src/components/Freeze';
 import { TabVisit } from './src/lib/tabVisit';
 import { CollagePreview, WeeklyCollageMaker } from './src/components/WeeklyCollage';
-import { photos as samplePhotos } from './src/data/sample';
+import { initialMembers, ME, photos as samplePhotos } from './src/data/sample';
+import { OrbitRing } from './src/components/OrbitRing';
 
 installGlobalErrorReporting();
 
@@ -77,7 +78,6 @@ function Main() {
   useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
   const [invite, clearInvite] = usePendingInvite();
   // The launch animation stays until your group has loaded, then fades out over the app.
-  const [loaderGone, setLoaderGone] = useState(false);
   const invitedTo = invite ? groups.find((g) => g.inviteCode === invite) : undefined;
 
   // An invite link for a group you're already in just opens that group.
@@ -166,11 +166,19 @@ function Main() {
   return (
     <View style={{ flex: 1 }}>
       {body}
-      {!loaderGone && <LaunchLoader done={status !== 'loading'} onGone={() => setLoaderGone(true)} />}
       <UpdateBanner />
       <ToastBanner toast={toast} />
     </View>
   );
+}
+
+/** Tells the app when your group has loaded, so the launch animation can fade away. */
+function ReadySignal({ onReady }: { onReady: () => void }) {
+  const { status } = useStore();
+  useEffect(() => {
+    if (status !== 'loading') onReady();
+  }, [status, onReady]);
+  return null;
 }
 
 export default function App() {
@@ -181,17 +189,24 @@ export default function App() {
     DMSans_500Medium,
     DMSans_700Bold,
   });
-  if (!loaded)
+  // One launch animation from the very first frame until your group is ready (it's never swapped for
+  // another copy, so it can't jump), then it fades away over Today.
+  const [ready, setReady] = useState(false);
+  const [loaderGone, setLoaderGone] = useState(false);
+  const onReady = useCallback(() => setReady(true), []);
+
+  // Web only: the Today ring with everyone posted (for checking the orbit animation).
+  if (loaded && Platform.OS === 'web' && typeof location !== 'undefined' && location.search.includes('ring-preview')) {
+    const all = initialMembers.map((m) => ({ ...m, photo: m.photo ?? samplePhotos.chai }));
     return (
-      <SafeAreaProvider>
-        <View style={styles.root}>
-          <LaunchLoader />
-        </View>
-      </SafeAreaProvider>
+      <View style={[styles.root, { justifyContent: 'center' }]}>
+        <OrbitRing members={all} meId={ME} />
+      </View>
     );
+  }
 
   // Web only: every weekly-collage look with sample photos (for checking the designs).
-  if (Platform.OS === 'web' && typeof location !== 'undefined' && location.search.includes('collage-preview')) {
+  if (loaded && Platform.OS === 'web' && typeof location !== 'undefined' && location.search.includes('collage-preview')) {
     return (
       <ScrollView>
         <CollagePreview photos={Object.values(samplePhotos)} />
@@ -201,17 +216,21 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StoreProvider>
-        <View style={styles.root}>
-          {/* On a wide screen the app sits in a phone-width column. */}
-          <SafeAreaView style={styles.column} edges={['top', 'bottom']}>
-            <ErrorBoundary>
-              <Main />
-            </ErrorBoundary>
-          </SafeAreaView>
-        </View>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-      </StoreProvider>
+      <View style={styles.root}>
+        {loaded && (
+          <StoreProvider>
+            {/* On a wide screen the app sits in a phone-width column. */}
+            <SafeAreaView style={styles.column} edges={['top', 'bottom']}>
+              <ErrorBoundary>
+                <Main />
+              </ErrorBoundary>
+            </SafeAreaView>
+            <ReadySignal onReady={onReady} />
+            <StatusBar style={isDark ? 'light' : 'dark'} />
+          </StoreProvider>
+        )}
+        {!loaderGone && <LaunchLoader done={loaded && ready} onGone={() => setLoaderGone(true)} />}
+      </View>
     </SafeAreaProvider>
   );
 }

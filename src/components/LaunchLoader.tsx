@@ -2,10 +2,30 @@
 // the app starts and loads your group. Its first frame matches the phone's launch screen
 // (assets/splash-logo.png), so the hand-over from launch screen to app is seamless.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Appearance, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
-import { colors } from '../theme';
+import * as SplashScreen from 'expo-splash-screen';
+import { colors, isDark } from '../theme';
 import { tr } from '../lib/i18n';
+
+// The phone's own launch screen follows the phone's light/dark setting (app.json), while Orbit follows
+// yours (Us → Appearance). When they differ, the loader starts as an exact copy of the launch screen
+// and then softly fades into Orbit's colours, so there's no jump.
+const SYSTEM_DARK = Appearance.getColorScheme() === 'dark';
+const SPLASH_BG = SYSTEM_DARK ? '#12102A' : '#F3F0FF';
+const SPLASH_RING = SYSTEM_DARK ? '#EFEDFC' : '#1A1446';
+const SPLASH_DIFFERS = SYSTEM_DARK !== isDark;
+
+// Keep the launch screen up until the loader's first frame is drawn, then swap (they look the same).
+SplashScreen.preventAutoHideAsync().catch(() => {});
+let splashHidden = false;
+function hideSplash() {
+  if (splashHidden) return;
+  splashHidden = true;
+  SplashScreen.hideAsync().catch(() => {});
+}
+// Never leave the launch screen up by mistake.
+setTimeout(hideSplash, 4000);
 
 const NAVY = '#1A1446';
 const BOX = 200; // drawn in a 200×200 box…
@@ -17,7 +37,7 @@ const RY = 24;
 const TILT = 20; // degrees
 const PERIOD = 1600; // one lap of the ring, in ms
 const MOON = 13 * K;
-const STARTED = Date.now(); // shared, so the animation doesn't restart when the screen changes
+let STARTED = 0; // when the moons started moving (shared, so the animation doesn't restart when the screen changes)
 
 /** Where a moon sits on the tilted ring at a given angle (radians), in the 200×200 box. */
 function onRing(theta: number) {
@@ -72,8 +92,11 @@ function Planet({ part, ring }: { part: 'ring' | 'planet' | 'front'; ring: strin
 }
 
 export function LaunchLoader({ done = false, onGone }: { done?: boolean; onGone?: () => void }) {
+  if (!STARTED) STARTED = Date.now(); // the moons start where the launch screen drew them
   const t = useRef(new Animated.Value(((Date.now() - STARTED) % PERIOD) / PERIOD)).current;
   const fade = useRef(new Animated.Value(1)).current;
+  const cover = useRef(new Animated.Value(SPLASH_DIFFERS && !splashHidden ? 1 : 0)).current;
+  const [showCover, setShowCover] = useState(SPLASH_DIFFERS && !splashHidden);
   const [slow, setSlow] = useState(false);
   const ring = colors.ink;
 
@@ -94,8 +117,20 @@ export function LaunchLoader({ done = false, onGone }: { done?: boolean; onGone?
     };
   }, [t]);
 
+  // Once drawn: let go of the launch screen, then (if its colours differ) fade from them into Orbit's.
+  const firstFrame = useRef(false);
+  function onFirstFrame() {
+    if (firstFrame.current) return;
+    firstFrame.current = true;
+    hideSplash();
+    if (showCover)
+      Animated.timing(cover, { toValue: 0, duration: 450, delay: 120, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() =>
+        setShowCover(false)
+      );
+  }
+
   useEffect(() => {
-    if (done) Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => onGone?.());
+    if (done) Animated.timing(fade, { toValue: 0, duration: 350, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => onGone?.());
   }, [done, fade, onGone]);
 
   return (
@@ -103,6 +138,7 @@ export function LaunchLoader({ done = false, onGone }: { done?: boolean; onGone?
       style={[StyleSheet.absoluteFill, styles.wrap, { opacity: fade }]}
       pointerEvents={done ? 'none' : 'auto'}
       accessibilityLabel={tr('Loading your group…')}
+      onLayout={onFirstFrame}
     >
       <View style={styles.box}>
         <Planet part="ring" ring={ring} />
@@ -116,6 +152,25 @@ export function LaunchLoader({ done = false, onGone }: { done?: boolean; onGone?
         ))}
       </View>
       <Text style={[styles.slow, { opacity: slow ? 1 : 0 }]}>{tr('Still connecting…')}</Text>
+      {showCover && (
+        // A still copy of the phone's launch screen, fading away.
+        <Animated.View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: SPLASH_BG, opacity: cover }]} pointerEvents="none">
+          <View style={styles.box}>
+            <Planet part="ring" ring={SPLASH_RING} />
+            <Planet part="planet" ring={SPLASH_RING} />
+            <Planet part="front" ring={SPLASH_RING} />
+            {TRACKS.map((k) => (
+              <View
+                key={k.color}
+                style={[
+                  styles.moon,
+                  { backgroundColor: k.color, transform: [{ translateX: k.x[0] }, { translateY: k.y[0] }, { scale: k.scale[0] }] },
+                ]}
+              />
+            ))}
+          </View>
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }
@@ -134,4 +189,5 @@ const styles = StyleSheet.create({
     borderColor: NAVY,
   },
   slow: { position: 'absolute', bottom: 80, color: colors.inkSoft, fontSize: 13 },
+  cover: { alignItems: 'center', justifyContent: 'center' },
 });

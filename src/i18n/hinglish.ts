@@ -1118,4 +1118,7 @@ export const HINGLISH: Record<string, string> = {
   'This poll is closed': 'Yeh poll band ho gaya',
   'Only the person who asked can close it': 'Sirf poochne wala hi band kar sakta hai',
   Save: 'Save karo',
+  'Posted at {0}. It goes into Monday’s weekly collage.': '{0} baje post kiya. Yeh Monday ke weekly collage mein jayegi.',
+  'Everyone posted today': 'Aaj sabne post kar diya',
+  'everyone’s in! 🎉': 'sab aa gaye! 🎉',
 };

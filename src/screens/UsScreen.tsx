@@ -1,5 +1,6 @@
 // Us: this week's leaderboard, inviting friends, group reminders, and account settings.
 import React, { useEffect, useRef, useState } from 'react';
+import { useKeyboardScroll } from '../lib/useKeyboardScroll';
 import { useScrollTopOnVisit } from '../lib/tabVisit';
 import { AppState, Pressable, ScrollView, ScrollViewInstance, Share, Switch, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -34,6 +35,8 @@ function clock(hhmm: string) {
 export function UsScreen() {
   const scroll = useRef<ScrollViewInstance>(null);
   useScrollTopOnVisit(scroll);
+  const offset = useRef(0);
+  const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
   const { members, me, reminders, group } = useStore();
   const [adding, setAdding] = useState(false);
   const ranked = [...members].sort((a, b) => b.points - a.points || b.streak - a.streak);
@@ -41,7 +44,7 @@ export function UsScreen() {
   const topStreak = [...members].sort((a, b) => b.streak - a.streak)[0];
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>{tr('Us')}</Text>
       <View style={{ marginTop: 10 }}>
         <HomeScreenTip />
@@ -156,6 +159,7 @@ export function UsScreen() {
       </View>
 
       <Settings />
+      <View style={{ height: keyboardRoom }} />
     </ScrollView>
   );
 }

@@ -20,7 +20,6 @@ import {
   ViewInstance,
 } from 'react-native';
 import { Avatar, Card, Chip } from '../components/ui';
-import { Collage } from '../components/Collage';
 import { PlayButton, Recorder, VoiceBubble } from '../components/Voice';
 import { pickPhoto } from '../lib/pickPhoto';
 import { shareImage } from '../lib/sharePhoto';
@@ -70,7 +69,7 @@ export function ChatScreen({
   visit?: number; // goes up each time you come back to the chat tab
   isOpen?: () => boolean; // whether the chat tab is the one on screen right now
 }) {
-  const { messages, members, me, plans, sendMessage, yesterday, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
+  const { messages, members, me, plans, sendMessage, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
     useStore();
   const { markChatSeen, typing } = useStore();
   // The chat stays alive in the background when you switch tabs (so it opens instantly), so everything
@@ -480,15 +479,6 @@ export function ChatScreen({
             }}
             onMomentumScrollEnd={hideSoon}
           >
-            {yesterday.length > 0 && (
-              <Card style={styles.systemCard}>
-                <Text style={type.heading}>{tr('Yesterday’s collage')}</Text>
-                <View style={{ marginVertical: 8 }}>
-                  <Collage photos={yesterday} gap={5} radius={10} />
-                </View>
-                <Text style={type.small}>{tr('{0} of {1} posted.', yesterday.length, members.length)}</Text>
-              </Card>
-            )}
             {messages.length === 0 && (
               <Text style={[type.small, { textAlign: 'center', marginTop: 24 }]}>
                 {tr('No messages yet. Say hi to {0}.', group?.name ?? tr('the group'))}

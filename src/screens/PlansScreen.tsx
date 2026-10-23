@@ -1,5 +1,6 @@
 // Plans: the weekly captain proposes, everyone votes, and the fuse burns the plan if it doesn't lock in time.
 import React, { useEffect, useRef, useState } from 'react';
+import { useKeyboardScroll } from '../lib/useKeyboardScroll';
 import { useScrollTopOnVisit } from '../lib/tabVisit';
 import { Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Avatar, Button, Card, Chip, SectionTitle } from '../components/ui';
@@ -46,6 +47,8 @@ export function PlansScreen() {
   const [openPast, setOpenPast] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   useScrollTopOnVisit(scroll);
+  const offset = useRef(0);
+  const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
   const formY = useRef(0);
   const openForm = (prefill: Partial<NewPlan>) => {
     setProposing({
@@ -68,7 +71,7 @@ export function PlansScreen() {
   const iAmCaptain = captainId === me.id;
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <Text style={type.hero}>{tr('Plans')}</Text>
 
       {captain && (
@@ -171,6 +174,7 @@ export function PlansScreen() {
           </View>
         </View>
       )}
+      <View style={{ height: keyboardRoom }} />
     </ScrollView>
   );
 }
