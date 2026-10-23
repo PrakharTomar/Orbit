@@ -1121,4 +1121,5 @@ export const HINGLISH: Record<string, string> = {
   'Posted at {0}. It goes into Monday’s weekly collage.': '{0} baje post kiya. Yeh Monday ke weekly collage mein jayegi.',
   'Everyone posted today': 'Aaj sabne post kar diya',
   'everyone’s in! 🎉': 'sab aa gaye! 🎉',
+  'Tap send, or add a caption first (optional).': 'Send dabao, ya pehle caption likho (zaroori nahi).',
 };
