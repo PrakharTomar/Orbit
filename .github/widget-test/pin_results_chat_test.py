@@ -64,11 +64,12 @@ closed = not d(text='table').exists
 print('pin bar:', pin_shown, 'search found:', found, 'search closed on tap:', closed)
 
 # Pin another message with a long press
-msg = d(textContains='Captain duty done')
+msg = d(textContains='Somebody book')
+msg = msg[msg.count - 1] if msg.count else msg
 if msg.exists:
     msg.long_click(0.8); time.sleep(1)
     tap(d(text='📌 Pin'), 'pin'); time.sleep(1.5)
-pinned = wait(d(descriptionContains='Pinned message: Captain duty'), 6)
+pinned = wait(d(descriptionContains='Pinned message: In! Somebody'), 6)
 shot('pinned')
 print('pinned by long press:', pinned)
 ok1 = bool(pin_shown and found and closed and pinned)
