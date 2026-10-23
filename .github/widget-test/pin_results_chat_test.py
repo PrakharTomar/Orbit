@@ -80,17 +80,12 @@ for _ in range(15):
     if d(text='Color Hunt').exists:
         break
     d.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.35), 0.2); time.sleep(0.6)
-tile = d(text='Color Hunt')
-tile_bounds = tile.info['bounds']
-# The tile's "Play now" button is below its name.
-buttons = d(text='Play now')
-best = None
-for i in range(buttons.count):
-    b = buttons[i].info['bounds']
-    if abs(b['left'] - tile_bounds['left']) < 60 and b['top'] > tile_bounds['top']:
-        if best is None or b['top'] < best[1]['top']:
-            best = (i, b)
-buttons[best[0]].click(); time.sleep(5)
+btn = d.xpath('//*[@text="Color Hunt"]/..//*[@text="Play now"]')
+for _ in range(6):
+    if btn.exists:
+        break
+    d.swipe(w // 2, int(h * 0.7), w // 2, int(h * 0.5), 0.2); time.sleep(0.6)
+btn.click(); time.sleep(5)
 tap(d(text='Start game'), 'start'); time.sleep(3)
 tap(d(text='End the game for everyone'), 'end'); time.sleep(3); calm()
 has_results = wait(d(textContains='Results'), 10)
