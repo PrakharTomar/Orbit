@@ -2,6 +2,7 @@
 import React, { useMemo } from 'react';
 import { Image, Text, View } from 'react-native';
 import { useStore } from '../../state/store';
+import { PastPhoto } from '../../state/types';
 import { seeded } from '../../state/gameDerive';
 import { weekdayShort } from '../../lib/dates';
 import { colors, outline, type } from '../../theme';
@@ -12,24 +13,27 @@ import { tr } from '../../lib/i18n';
 const ROUNDS = 3;
 const ZOOM = 2.8;
 
+/** The close-ups a player gets (never their own photos): the same on every phone, so results can be scored. */
+export function whoseRounds(pastPhotos: PastPhoto[], groupId: string, today: string, playerId: string) {
+  const rand = seeded(`${groupId}|${today}|whose`);
+  const pool = pastPhotos.filter((p) => p.ownerId !== playerId).sort((a, b) => a.id.localeCompare(b.id));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const picked = [...pool.filter((p, i) => pool.findIndex((q) => q.ownerId === p.ownerId) === i), ...pool].filter(
+    (p, i, all) => all.findIndex((q) => q.id === p.id) === i
+  );
+  return picked.slice(0, ROUNDS).map((p) => ({ ...p, x: rand(), y: rand() }));
+}
+
 export function WhosePhoto() {
   const { gameState, me, group, today, playEntry, busy } = useStore();
   const { pastPhotos, entries } = gameState;
   const { byId, nameOf, others } = useMembers();
 
   // The same rounds on everyone's phone: shuffled by group and day, one photo per friend where possible.
-  const rounds = useMemo(() => {
-    const rand = seeded(`${group?.id ?? 'g'}|${today}|whose`);
-    const pool = pastPhotos.filter((p) => p.ownerId !== me.id).sort((a, b) => a.id.localeCompare(b.id));
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    const picked = [...pool.filter((p, i) => pool.findIndex((q) => q.ownerId === p.ownerId) === i), ...pool].filter(
-      (p, i, all) => all.findIndex((q) => q.id === p.id) === i
-    );
-    return picked.slice(0, ROUNDS).map((p) => ({ ...p, x: rand(), y: rand() }));
-  }, [pastPhotos, group?.id, today, me.id]);
+  const rounds = useMemo(() => whoseRounds(pastPhotos, group?.id ?? 'g', today, me.id), [pastPhotos, group?.id, today, me.id]);
 
   if (rounds.length === 0) {
     return (

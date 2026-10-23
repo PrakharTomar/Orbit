@@ -44,7 +44,7 @@ export function RoundStoreProvider({ round, children }: { round: LiveRound; chil
         await parent.playEntry({ gameId: prefix + game.id, cell: 0, value });
       },
       playEntry: (input) => parent.playEntry({ ...input, gameId: prefix + input.gameId, toast: calm(input.toast) }),
-      revealSecret: (gameId, authorId) => parent.revealSecret(prefix + gameId, authorId),
+      revealSecret: (gameId, authorId, day) => parent.revealSecret(prefix + gameId, authorId, day),
       revealed,
     };
   }, [parent, round]);

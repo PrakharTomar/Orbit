@@ -110,6 +110,11 @@ export type Message = { day?: string; at?: string } & (
   | { id: string; type: 'poll'; time: string; memberId: string; pollId: string }
 );
 
+/** The message pinned to the top of the chat (one per group). */
+export type ChatPin = { messageId: string; pinnedBy: string | null; memberId: string; text: string };
+/** A message found by chat search (or shown around one). */
+export type FoundMessage = { id: string; memberId: string; text: string; at: string };
+
 /** A quick poll in the chat. votes: who picked which option (by index). */
 export type Poll = { id: string; question: string; options: string[]; createdBy: string | null; closed: boolean; votes: Record<string, number> };
 
@@ -357,7 +362,7 @@ export type Store = {
   weekly: WeeklyState;
   playEntry: (input: PlayInput) => Promise<boolean>; // true when saved
   revealed: Record<string, string | null>; // "<game>|<author>|<day>" -> secret, once you may see it
-  revealSecret: (gameId: string, authorId: string) => Promise<void>; // 'two-truths', 'hum-it', or a live round's 'live:<code>:<game>'
+  revealSecret: (gameId: string, authorId: string, day?: string) => Promise<void>; // 'two-truths', 'hum-it', or a live round's 'live:<code>:<game>'; day defaults to today
 
   rounds: LiveRound[]; // live rounds from the last two days, newest first
   startRound: (gameId: GameId | PartyGameId) => Promise<string | null>; // the new round's id
@@ -412,6 +417,11 @@ export type Store = {
 
   throwback: Throwback | null;
 
+  pin: ChatPin | null;
+  pinMessage: (messageId: string) => Promise<void>;
+  unpinMessage: () => Promise<void>;
+  searchMessages: (query: string) => Promise<FoundMessage[]>;
+  messageContext: (messageId: string) => Promise<FoundMessage[]>;
   polls: Record<string, Poll>;
   createPoll: (question: string, options: string[]) => Promise<boolean>;
   votePoll: (pollId: string, option: number | null) => Promise<void>;

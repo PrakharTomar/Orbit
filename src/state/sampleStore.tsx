@@ -63,6 +63,16 @@ function timeNow() {
  * practice: a practice round of one game, opened from the games library. It starts signed in,
  * nothing leaves the phone and no points are given.
  */
+/** One line for a demo message (pins, search). */
+function demoLine(m: Message): string {
+  if (m.type === 'text') return m.text;
+  if (m.type === 'photo') return m.caption ? `📷 ${m.caption}` : tr('📷 Photo');
+  if (m.type === 'audio' || m.type === 'voice') return tr('🎙️ Voice note');
+  if (m.type === 'plan') return tr('📍 A plan');
+  if (m.type === 'poll') return tr('📊 A poll');
+  return '';
+}
+
 export function SampleStoreProvider({ children, practice }: { children: React.ReactNode; practice?: { game?: GameId; weekly?: WeeklyGameId } }) {
   const today = todayIST();
   const isPractice = !!practice;
@@ -102,9 +112,33 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     }
   });
   const [bucket, setBucket] = useState<BucketItem[]>(() => [
-    { id: 'b1', title: 'Sunrise at Sunset Point, Mount Abu', createdBy: 'riya', createdAt: Date.now() - 9 * 86400_000, doneAt: null, doneBy: null, photo: null },
-    { id: 'b2', title: 'Paranthe Wali Gali at midnight', createdBy: 'kabir', createdAt: Date.now() - 20 * 86400_000, doneAt: Date.now() - 3 * 86400_000, doneBy: 'zoya', photo: yesterdayCollage[0] },
-    { id: 'b3', title: 'A road trip to Rishikesh, all of us', createdBy: ME, createdAt: Date.now() - 30 * 86400_000, doneAt: null, doneBy: null, photo: null },
+    {
+      id: 'b1',
+      title: 'Sunrise at Sunset Point, Mount Abu',
+      createdBy: 'riya',
+      createdAt: Date.now() - 9 * 86400_000,
+      doneAt: null,
+      doneBy: null,
+      photo: null,
+    },
+    {
+      id: 'b2',
+      title: 'Paranthe Wali Gali at midnight',
+      createdBy: 'kabir',
+      createdAt: Date.now() - 20 * 86400_000,
+      doneAt: Date.now() - 3 * 86400_000,
+      doneBy: 'zoya',
+      photo: yesterdayCollage[0],
+    },
+    {
+      id: 'b3',
+      title: 'A road trip to Rishikesh, all of us',
+      createdBy: ME,
+      createdAt: Date.now() - 30 * 86400_000,
+      doneAt: null,
+      doneBy: null,
+      photo: null,
+    },
   ]);
   const [members, setMembers] = useState<Member[]>(() => {
     const bdays: Record<string, number> = { kabir: 0, riya: 5, zoya: 23, dev: 140 };
@@ -162,6 +196,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
   const [answer, setAnswer] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [polls, setPolls] = useState<Record<string, Poll>>(initialPolls);
+  const [pinId, setPinId] = useState<string | null>('m5'); // the demo starts with Kabir's plan message pinned
   const [madeCollage, setMadeCollage] = useState<string | null>(null); // the emulator test's collage
   const voteAs = (pollId: string, memberId: string, option: number | null) =>
     setPolls((ps) => {
@@ -299,8 +334,8 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       },
       playEntry,
       revealed,
-      revealSecret: async (gameId, authorId) => {
-        setRevealed((r) => ({ ...r, [`${gameId}|${authorId}|${today}`]: secrets[`${gameId}|${authorId}`] ?? null }));
+      revealSecret: async (gameId, authorId, day) => {
+        setRevealed((r) => ({ ...r, [`${gameId}|${authorId}|${day ?? today}`]: secrets[`${gameId}|${authorId}`] ?? null }));
       },
       practice: isPractice,
       rounds: demoRounds.map((r) => ({
@@ -330,6 +365,31 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           return;
         }
         patchRound(rid, (x) => ({ ...x, status: 'playing' }));
+        // In the demo, Zoya plays her part a moment later, so the results show more than just yours.
+        if (r && !isPractice)
+          setTimeout(() => {
+            const g = `live:${r.code}:${r.gameId}`;
+            const row = (gameId: string, cell: number, value: string | null, photo: GameEntry['photo'] = null): GameEntry => ({
+              memberId: 'zoya',
+              gameId,
+              cell,
+              value,
+              photo,
+              audioUrl: null,
+              day: today,
+            });
+            const pics = Object.values(photos);
+            let add: GameEntry[] = [];
+            if (['color-hunt', 'photo-bingo', 'alphabet-live'].includes(r.gameId))
+              add = Array.from({ length: 7 }, (_, i) => row(g, i, null, pics[(i * 3) % pics.length]));
+            else if (r.gameId === 'caption-it') add = [row(g, 0, 'When the chai hits different ☕'), row(`${g}:vote`, 0, ME)];
+            else if (r.gameId === 'same-shot') add = [row(g, 0, null, photos.sunset), row(`${g}:vote`, 0, ME)];
+            else if (r.gameId === 'two-truths') {
+              add = ['I have met a cricketer', 'I can’t swim', 'I ate 30 momos once'].map((l, i) => row(g, i, l));
+              setSecrets((x) => ({ ...x, [`${g}|zoya`]: '1' }));
+            }
+            if (add.length) setEntries((es) => [...es, ...add]);
+          }, 1200);
       },
       finishMyRound: async (rid) => {
         patchRound(rid, (r) => ({ ...r, players: r.players.map((p) => (p.id === ME ? { ...p, doneAt: new Date().toISOString() } : p)) }));
@@ -371,7 +431,12 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         begin: async (rid, settings, first) => {
           const r = demoRoundsRef.current.find((x) => x.id === rid);
           if (!r) return false;
-          const s = new LocalSession(r.gameId as PartyGameId, r.code, ME, r.players.map((p) => p.id));
+          const s = new LocalSession(
+            r.gameId as PartyGameId,
+            r.code,
+            ME,
+            r.players.map((p) => p.id)
+          );
           if (!demoTry(() => s.begin(ME, settings, first))) return false;
           partySessions.current.set(rid, s);
           patchRound(rid, (x) => ({ ...x, status: 'playing' }));
@@ -402,11 +467,37 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           return ok;
         },
       },
+      pin: (() => {
+        const m = messages.find((x) => x.id === pinId);
+        return m ? { messageId: m.id, pinnedBy: 'zoya', memberId: m.memberId, text: demoLine(m) } : null;
+      })(),
+      pinMessage: async (id) => {
+        setPinId(id);
+        key.current += 1;
+        setToast({ key: key.current, text: tr('📌 Pinned to the top of the chat'), kind: 'points' });
+      },
+      unpinMessage: async () => setPinId(null),
+      searchMessages: async (q) => {
+        const words = q.trim().toLowerCase();
+        if (words.length < 2) return [];
+        return messages
+          .filter((m) => (m.type === 'text' || m.type === 'photo') && demoLine(m).toLowerCase().includes(words))
+          .reverse()
+          .map((m) => ({ id: m.id, memberId: m.memberId, text: demoLine(m), at: m.at ?? '' }));
+      },
+      messageContext: async (id) => {
+        const i = messages.findIndex((m) => m.id === id);
+        if (i < 0) return [];
+        return messages.slice(Math.max(0, i - 4), i + 5).map((m) => ({ id: m.id, memberId: m.memberId, text: demoLine(m), at: m.at ?? '' }));
+      },
       polls,
       createPoll: async (question, options) => {
         const id = `poll${Date.now()}`;
         setPolls((ps) => ({ ...ps, [id]: { id, question, options, createdBy: ME, closed: false, votes: {} } }));
-        setMessages((ms) => [...ms, { id: `m${Date.now()}`, type: 'poll', pollId: id, memberId: ME, time: timeNow(), day: todayIST(), at: new Date().toISOString() }]);
+        setMessages((ms) => [
+          ...ms,
+          { id: `m${Date.now()}`, type: 'poll', pollId: id, memberId: ME, time: timeNow(), day: todayIST(), at: new Date().toISOString() },
+        ]);
         if (!isPractice) {
           // A couple of friends vote a moment later.
           setTimeout(() => voteAs(id, 'riya', 0), 1500);
@@ -426,10 +517,17 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           return {
             week,
             photo: null,
-            awards: weeksAgo === 1 ? '🏅 Last week’s awards\n📸 Photo of the week: Riya (5 reactions)\n🔥 Every single day: Kabir (7/7 days)\n🏆 Top scorer: Zoya (140 pts)' : null,
+            awards:
+              weeksAgo === 1
+                ? '🏅 Last week’s awards\n📸 Photo of the week: Riya (5 reactions)\n🔥 Every single day: Kabir (7/7 days)\n🏆 Top scorer: Zoya (140 pts)'
+                : null,
             demo: {
               preset: (weeksAgo * 7) % 24,
-              photos: Array.from({ length: n }, (_, i) => ({ memberId: ids[(i + weeksAgo) % ids.length], day: addDays(week, i % 7), photo: pics[(i + weeksAgo) % pics.length] })),
+              photos: Array.from({ length: n }, (_, i) => ({
+                memberId: ids[(i + weeksAgo) % ids.length],
+                day: addDays(week, i % 7),
+                photo: pics[(i + weeksAgo) % pics.length],
+              })),
             },
           };
         };
@@ -438,7 +536,10 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       },
       bucket,
       addBucketItem: async (title) => {
-        setBucket((b) => [{ id: `b${Date.now()}`, title: title.trim(), createdBy: ME, createdAt: Date.now(), doneAt: null, doneBy: null, photo: null }, ...b]);
+        setBucket((b) => [
+          { id: `b${Date.now()}`, title: title.trim(), createdBy: ME, createdAt: Date.now(), doneAt: null, doneBy: null, photo: null },
+          ...b,
+        ]);
       },
       removeBucketItem: async (id) => setBucket((b) => b.filter((x) => x.id !== id)),
       completeBucketItem: async (id, photoUri) => {
@@ -447,7 +548,16 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         if (item) {
           setMessages((ms) => [
             ...ms,
-            { id: `p${Date.now()}`, type: 'photo', memberId: ME, photo: { uri: photoUri }, caption: tr('✅ Bucket list: {0}', item.title), time: timeNow(), day: todayIST(), at: new Date().toISOString() },
+            {
+              id: `p${Date.now()}`,
+              type: 'photo',
+              memberId: ME,
+              photo: { uri: photoUri },
+              caption: tr('✅ Bucket list: {0}', item.title),
+              time: timeNow(),
+              day: todayIST(),
+              at: new Date().toISOString(),
+            },
           ]);
         }
         key.current += 1;
@@ -649,14 +759,27 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         const ids = members.map((m) => m.id);
         return {
           week: monday,
-          photos: Array.from({ length: 21 }, (_, i) => ({ memberId: ids[i % ids.length], day: addDays(monday, i % 7), photo: pics[i % pics.length] })),
+          photos: Array.from({ length: 21 }, (_, i) => ({
+            memberId: ids[i % ids.length],
+            day: addDays(monday, i % 7),
+            photo: pics[i % pics.length],
+          })),
         };
       },
       postCollage: async (_job, uri, _preset, caption) => {
         setMadeCollage(uri);
         setMessages((ms) => [
           ...ms,
-          { id: `p${Date.now()}`, type: 'photo', memberId: ME, photo: { uri }, caption, time: timeNow(), day: todayIST(), at: new Date().toISOString() },
+          {
+            id: `p${Date.now()}`,
+            type: 'photo',
+            memberId: ME,
+            photo: { uri },
+            caption,
+            time: timeNow(),
+            day: todayIST(),
+            at: new Date().toISOString(),
+          },
         ]);
         return true;
       },
@@ -753,6 +876,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
   }, [
     demoRounds,
     polls,
+    pinId,
     madeCollage,
     bucket,
     typing,

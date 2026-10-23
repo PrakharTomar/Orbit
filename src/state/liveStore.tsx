@@ -33,6 +33,8 @@ import {
   BucketItem,
   PartyApi,
   Poll,
+  ChatPin,
+  FoundMessage,
   Memory,
   Reaction,
   ReplyRef,
@@ -95,6 +97,7 @@ type GroupData = {
   rounds: LiveRound[];
   bucket: BucketItem[];
   polls: Record<string, Poll>;
+  pin: ChatPin | null;
 };
 
 /**
@@ -164,6 +167,25 @@ async function loadGroups(uid: string): Promise<GroupInfo[]> {
 // "the message this one replies to". If the quoted parts ever fail to load, the chat still loads without them,
 // so one broken piece can't stop the whole group from opening.
 // (Both selects are written out in full so scripts/api-check.mjs can find and test them.)
+/** One line for a message (pins, search): its text, or what kind of thing it is. */
+function messageLine(m: { kind?: string; body?: string | null }, planTitle?: string, pollQuestion?: string): string {
+  switch (m.kind) {
+    case 'photo':
+      return m.body ? `📷 ${m.body}` : tr('📷 Photo');
+    case 'audio':
+    case 'voice':
+      return tr('🎙️ Voice note');
+    case 'plan':
+      return `📍 ${planTitle ?? tr('A plan')}`;
+    case 'poll':
+      return `📊 ${pollQuestion ?? tr('A poll')}`;
+    case 'pledge':
+      return tr('🤞 A pledge');
+    default:
+      return m.body ?? '';
+  }
+}
+
 async function loadMessages(gid: string) {
   const full = await db()
     .from('messages')
@@ -242,6 +264,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     bucketRes,
     collageBackRes,
     pollsRes,
+    pinRes,
   ] = await Promise.all([
     c
       .from('group_members')
@@ -366,6 +389,8 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       .gte('created_at', new Date(Date.now() - 60 * 86400_000).toISOString())
       .order('created_at', { ascending: false })
       .limit(60),
+    // The pinned message, with enough of it to show at the top of the chat.
+    c.from('chat_pins').select('message_id, pinned_by, m:message_id(user_id, kind, body, plan_id, poll_id)').eq('group_id', gid).maybeSingle(),
   ]);
   const talkSignals: TalkSignal[] = ((talkRes.error ? [] : (talkRes.data ?? [])) as any[]).map((t) => ({
     id: t.id,
@@ -670,6 +695,19 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     dropIns,
     talkSignals,
     rounds,
+    pin: (() => {
+      const p = pinRes.error ? null : (pinRes.data as any);
+      const m = p ? (Array.isArray(p.m) ? p.m[0] : p.m) : null;
+      if (!p || !m) return null;
+      const plan = ((plansRes.data ?? []) as any[]).find((x) => x.id === m.plan_id);
+      const poll = ((pollsRes.data ?? []) as any[]).find((x) => x.id === m.poll_id);
+      return {
+        messageId: String(p.message_id),
+        pinnedBy: p.pinned_by ?? null,
+        memberId: m.user_id ?? 'unknown',
+        text: messageLine(m, plan?.title, poll?.question),
+      };
+    })(),
     polls: Object.fromEntries(
       ((pollsRes.error ? [] : (pollsRes.data ?? [])) as any[]).map((p) => [
         p.id,
@@ -916,6 +954,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       'game_rounds',
       'bucket_items',
       'polls',
+      'chat_pins',
     ];
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
@@ -1313,9 +1352,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       weekly: data?.weekly ?? { game: weeklyGame(today), entries: [], mission: null, reveal: [] },
       playEntry,
       revealed,
-      revealSecret: async (gameId, authorId) => {
-        const key = `${gameId}|${authorId}|${today}`;
-        const { data: s, error } = await db().rpc('reveal_secret', { gid, author: authorId, d: today, gname: gameId });
+      revealSecret: async (gameId, authorId, day) => {
+        const d = day ?? today;
+        const key = `${gameId}|${authorId}|${d}`;
+        const { data: s, error } = await db().rpc('reveal_secret', { gid, author: authorId, d, gname: gameId });
         if (!error) setRevealed((r) => ({ ...r, [key]: (s as string | null) ?? null }));
       },
       practice: false,
@@ -1355,6 +1395,42 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         }),
       party,
 
+      pin: data?.pin ?? null,
+      pinMessage: (messageId) =>
+        act(async () => {
+          const { error } = await db().rpc('pin_message', { mid: Number(messageId) });
+          if (error) throw error;
+          show(tr('📌 Pinned to the top of the chat'), 'points');
+        }),
+      unpinMessage: () =>
+        act(async () => {
+          const { error } = await db().rpc('unpin_message', { gid });
+          if (error) throw error;
+        }),
+      searchMessages: async (query) => {
+        if (!gid || query.trim().length < 2) return [];
+        const { data: rows, error } = await db().rpc('search_messages', { gid, q: query.trim() });
+        if (error) {
+          show(friendly(error), 'error');
+          return [];
+        }
+        return ((rows ?? []) as any[]).map((r) => ({
+          id: String(r.id),
+          memberId: r.user_id ?? 'unknown',
+          text: messageLine(r),
+          at: String(r.created_at),
+        }));
+      },
+      messageContext: async (messageId) => {
+        const { data: rows, error } = await db().rpc('message_context', { mid: Number(messageId) });
+        if (error) return [];
+        return ((rows ?? []) as any[]).map((r) => ({
+          id: String(r.id),
+          memberId: r.user_id ?? 'unknown',
+          text: messageLine(r),
+          at: String(r.created_at),
+        }));
+      },
       polls: data?.polls ?? {},
       createPoll: async (question, options) => {
         try {

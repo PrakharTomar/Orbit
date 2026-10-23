@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import { useStore } from '../state/store';
 import { RoundStoreProvider, roundGame } from '../state/roundStore';
+import { RoundResults } from './RoundResults';
 import { LiveRound, UNKNOWN_MEMBER } from '../state/types';
 import { gameName, huntColorOf, isGridGame } from '../lib/daily';
 import { shareImage } from '../lib/sharePhoto';
@@ -142,7 +143,18 @@ function RoundBody({ round, onClose }: { round: LiveRound; onClose: () => void }
       try {
         if (Platform.OS !== 'web' && shot.current) {
           const uri = await captureRef(shot.current, { format: 'jpg', quality: 0.9, result: 'tmpfile' });
-          await sendPhoto(uri, gridCaption(game, ownerName(me.name), huntColorOf(game, members.map((m) => m.id), me.id).name));
+          await sendPhoto(
+            uri,
+            gridCaption(
+              game,
+              ownerName(me.name),
+              huntColorOf(
+                game,
+                members.map((m) => m.id),
+                me.id
+              ).name
+            )
+          );
         }
       } catch {
         // If the picture can't be made, the round still finishes.
@@ -217,7 +229,9 @@ function RoundBody({ round, onClose }: { round: LiveRound; onClose: () => void }
           </View>
         )}
 
-        {round.status !== 'lobby' && (joined || round.status === 'done') && <GameCard />}
+        {/* Once it's over: everyone's results (tap a name to see what they did). */}
+        {round.status === 'done' && <RoundResults round={round} />}
+        {round.status === 'playing' && joined && <GameCard />}
 
         {round.status === 'playing' && joined && (
           <View style={styles.box}>
@@ -251,9 +265,25 @@ function RoundBody({ round, onClose }: { round: LiveRound; onClose: () => void }
             <Text style={type.bodyStrong}>{tr('Your grid')}</Text>
             <GridPicture
               ref={shot}
-              title={gridCaption(game, ownerName(me.name), huntColorOf(game, members.map((m) => m.id), me.id).name)}
+              title={gridCaption(
+                game,
+                ownerName(me.name),
+                huntColorOf(
+                  game,
+                  members.map((m) => m.id),
+                  me.id
+                ).name
+              )}
               cells={gameState.myCells}
-              accent={game.id === 'color-hunt' ? huntColorOf(game, members.map((m) => m.id), me.id).hex : colors.violet}
+              accent={
+                game.id === 'color-hunt'
+                  ? huntColorOf(
+                      game,
+                      members.map((m) => m.id),
+                      me.id
+                    ).hex
+                  : colors.violet
+              }
             />
             {Platform.OS !== 'web' && <Button label={tr('Save / share grid')} small variant="secondary" onPress={saveGrid} />}
           </View>
@@ -274,26 +304,25 @@ function gridCaption(game: ReturnType<typeof roundGame>, who: string | null, col
 }
 
 /** The 3×3 grid as one picture (what gets posted to the chat). */
-const GridPicture = React.forwardRef<ViewInstance, { title: string; cells: (ImageSourcePropType | null)[]; accent: string }>(function GridPicture(
-  { title, cells, accent },
-  ref
-) {
-  return (
-    <View ref={ref} collapsable={false} style={[styles.picture, { borderColor: colors.ink }]}>
-      <View style={[styles.pictureBand, { backgroundColor: accent }]}>
-        <Text style={styles.pictureTitle}>{title}</Text>
+export const GridPicture = React.forwardRef<ViewInstance, { title: string; cells: (ImageSourcePropType | null)[]; accent: string }>(
+  function GridPicture({ title, cells, accent }, ref) {
+    return (
+      <View ref={ref} collapsable={false} style={[styles.picture, { borderColor: colors.ink }]}>
+        <View style={[styles.pictureBand, { backgroundColor: accent }]}>
+          <Text style={styles.pictureTitle}>{title}</Text>
+        </View>
+        <View style={styles.pictureGrid}>
+          {cells.map((c, i) => (
+            <View key={i} style={styles.pictureCell}>
+              {c ? <Image source={c} style={{ width: '100%', height: '100%' }} /> : <View style={{ flex: 1, backgroundColor: colors.paper }} />}
+            </View>
+          ))}
+        </View>
+        <Text style={styles.pictureFoot}>Orbit</Text>
       </View>
-      <View style={styles.pictureGrid}>
-        {cells.map((c, i) => (
-          <View key={i} style={styles.pictureCell}>
-            {c ? <Image source={c} style={{ width: '100%', height: '100%' }} /> : <View style={{ flex: 1, backgroundColor: colors.paper }} />}
-          </View>
-        ))}
-      </View>
-      <Text style={styles.pictureFoot}>Orbit</Text>
-    </View>
-  );
-});
+    );
+  }
+);
 
 /** A one-line result posted to the chat when a round ends (vote games); null for others. */
 export function roundSummary(round: LiveRound, game: ReturnType<typeof roundGame>, nameOf: (id: string) => string): string | null {

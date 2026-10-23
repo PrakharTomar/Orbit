@@ -31,6 +31,7 @@ import { ChevronDown, SendIcon } from '../components/Icons';
 import * as Clipboard from 'expo-clipboard';
 import { ReactionBar, ReactionPills } from '../components/Reactions';
 import { PollCard, PollComposer } from '../components/Poll';
+import { ChatSearch } from '../components/ChatSearch';
 import { RoundCard } from '../components/LiveRound';
 import { ReportPanel } from '../components/Safety';
 import { tap } from '../lib/haptics';
@@ -69,9 +70,10 @@ export function ChatScreen({
   visit?: number; // goes up each time you come back to the chat tab
   isOpen?: () => boolean; // whether the chat tab is the one on screen right now
 }) {
-  const { messages, members, me, plans, sendMessage, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
-    useStore();
-  const { markChatSeen, typing } = useStore();
+  const { messages, members, me, plans, sendMessage, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } = useStore();
+  const { markChatSeen, typing, pin, pinMessage, unpinMessage } = useStore();
+  const [searching, setSearching] = useState(false);
+  const [contextId, setContextId] = useState<string | null>(null);
   // The chat stays alive in the background when you switch tabs (so it opens instantly), so everything
   // that happens "when you open the chat" runs when it becomes the visible tab.
   // (A sleeping tab can still be re-run by React with its old props, so "is the chat open right now?"
@@ -201,6 +203,15 @@ export function ChatScreen({
     scroll.current?.scrollTo({ y: Math.max(0, y - 120), animated: true });
     setFlash(id);
     setTimeout(() => setFlash((f) => (f === id ? null : f)), 1400);
+  }
+
+  // A pinned or found message: jump to it if it's on screen, otherwise show it with the messages around it.
+  function openMessage(id: string) {
+    if (msgTops.current[id] !== undefined) jumpTo(id);
+    else {
+      setContextId(id);
+      setSearching(true);
+    }
   }
 
   function startReply(msg: Message) {
@@ -461,6 +472,38 @@ export function ChatScreen({
     <View ref={root} style={{ flex: 1, paddingBottom: keyboardInset }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1 }}>
+          {pin && (
+            <View style={styles.pinBar}>
+              <Pressable
+                onPress={() => openMessage(pin.messageId)}
+                style={styles.pinMain}
+                accessibilityRole="button"
+                accessibilityLabel={tr('Pinned message: {0}', pin.text)}
+              >
+                <Text style={styles.pinIcon}>📌</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.pinWho} numberOfLines={1}>
+                    {pin.memberId === me.id ? tr('You') : byId(pin.memberId).name}
+                  </Text>
+                  <Text style={type.small} numberOfLines={1}>
+                    {pin.text}
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable onPress={unpinMessage} style={styles.pinBtn} accessibilityRole="button" accessibilityLabel={tr('Unpin')} hitSlop={8}>
+                <Text style={styles.pinBtnText}>✕</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setSearching(true)}
+                style={styles.pinBtn}
+                accessibilityRole="button"
+                accessibilityLabel={tr('Search the chat')}
+                hitSlop={8}
+              >
+                <Text style={styles.pinBtnText}>🔍</Text>
+              </Pressable>
+            </View>
+          )}
           <ScrollView
             ref={scroll}
             contentContainerStyle={styles.list}
@@ -486,6 +529,26 @@ export function ChatScreen({
             )}
             {rows}
           </ScrollView>
+          {!pin && (
+            <Pressable
+              onPress={() => setSearching(true)}
+              style={styles.searchFab}
+              accessibilityRole="button"
+              accessibilityLabel={tr('Search the chat')}
+            >
+              <Text style={styles.pinBtnText}>🔍</Text>
+            </Pressable>
+          )}
+          <ChatSearch
+            visible={searching}
+            context={contextId}
+            onClose={() => {
+              setSearching(false);
+              setContextId(null);
+            }}
+            onJump={jumpTo}
+            isLoaded={(id) => msgTops.current[id] !== undefined}
+          />
           {floatingDay && (
             <View style={styles.floatingDay} pointerEvents="none">
               <Text style={styles.dayPill}>{chatDayLabel(floatingDay)}</Text>
@@ -546,6 +609,20 @@ export function ChatScreen({
                   accessibilityRole="button"
                 >
                   <Text style={type.bodyStrong}>{tr('Copy')}</Text>
+                </Pressable>
+              )}
+              {picked.type !== 'voice' && !picked.id.startsWith('tmp-') && (
+                <Pressable
+                  onPress={() => {
+                    const id = picked.id;
+                    setPicked(null);
+                    if (pin?.messageId === id) unpinMessage();
+                    else pinMessage(id);
+                  }}
+                  style={styles.actionBtn}
+                  accessibilityRole="button"
+                >
+                  <Text style={type.bodyStrong}>{pin?.messageId === picked.id ? tr('Unpin') : tr('📌 Pin')}</Text>
                 </Pressable>
               )}
               {picked.type === 'photo' && photoUri(picked) && (
@@ -949,8 +1026,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pinBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: 12,
+    marginTop: 4,
+    marginBottom: 2,
+    paddingLeft: 12,
+    paddingRight: 6,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.tintGold,
+  },
+  pinMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pinIcon: { fontSize: 16 },
+  pinWho: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
+  pinBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.ink,
+  },
+  pinBtnText: { fontSize: 14, color: colors.ink },
+  searchFab: {
+    position: 'absolute',
+    top: 8,
+    right: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.ink,
+  },
   attachMenu: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8 },
-  attachChoice: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 8 },
+  attachChoice: {
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    backgroundColor: colors.card,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
   attachText: { fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
   micText: { fontSize: 20 },
   viewer: { flex: 1, backgroundColor: '#0E0B22', paddingTop: 44, paddingBottom: 24 },
