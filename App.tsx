@@ -73,6 +73,15 @@ function Main() {
     prevTab.current = tab;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
+  // Switching to another group always opens its Today tab (unless a notification chose a tab).
+  // Worked out while rendering, so the new group never flashes up on the old tab.
+  const keepTabOnSwitch = useRef(false);
+  const [shownGroup, setShownGroup] = useState(group?.id);
+  if (group?.id !== shownGroup) {
+    setShownGroup(group?.id);
+    if (shownGroup && group?.id && !keepTabOnSwitch.current && tab !== 'today') setTab('today');
+    keepTabOnSwitch.current = false;
+  }
   // Tabs opened so far (each stays mounted after its first visit).
   const [seen, setSeen] = useState<Set<TabKey>>(() => new Set(['today']));
   useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
@@ -96,12 +105,16 @@ function Main() {
     () =>
       onNotificationTap((d) => {
         if (d.groupId) setTappedGroup(d.groupId);
-        if (d.tab) setTab(d.tab);
+        if (d.tab) {
+          if (d.groupId) keepTabOnSwitch.current = true; // a notification picks its own tab, even in another group
+          setTab(d.tab);
+        }
       }),
     []
   );
   useEffect(() => {
     if (tappedGroup && groups.some((g) => g.id === tappedGroup)) {
+      if (tappedGroup === group?.id) keepTabOnSwitch.current = false; // already there: no switch to protect
       switchGroup(tappedGroup);
       setTappedGroup(null);
     }
