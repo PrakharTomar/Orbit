@@ -11,7 +11,6 @@ import { GroupSection } from '../components/Safety';
 import { WrappedSection } from '../components/Wrapped';
 import { notificationStatus, sendTest, turnOnNotifications } from '../lib/notifications';
 import { NotifyPrefs } from '../lib/notifyPrefs';
-import { EpisodeCard } from '../components/Voice';
 import { BellIcon, FlameIcon, PlusIcon } from '../components/Icons';
 import { daysUntil, parseShortDate, shortDate } from '../lib/dates';
 import { useStore } from '../state/store';
@@ -97,11 +96,6 @@ export function UsScreen() {
       <View style={{ marginTop: 28 }}>
         <SectionTitle title={tr('Group Wrapped')} />
         <WrappedSection />
-      </View>
-
-      <View style={{ marginTop: 28 }}>
-        <SectionTitle title={tr('Episode')} />
-        <EpisodeCard />
       </View>
 
       <View style={{ marginTop: 28 }}>
