@@ -69,8 +69,7 @@ export function ChatScreen({
   visit?: number; // goes up each time you come back to the chat tab
   isOpen?: () => boolean; // whether the chat tab is the one on screen right now
 }) {
-  const { messages, members, me, plans, sendMessage, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } =
-    useStore();
+  const { messages, members, me, plans, sendMessage, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } = useStore();
   const { markChatSeen, typing } = useStore();
   // The chat stays alive in the background when you switch tabs (so it opens instantly), so everything
   // that happens "when you open the chat" runs when it becomes the visible tab.
@@ -640,7 +639,6 @@ function Composer({
 }) {
   const { group, busy, sendMessage, sendTyping, sendPhoto, sendAudio, voiceSupported } = useStore();
   const [draft, setDraft] = useState('');
-  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const input = inputRef;
   const setReplyTo = (r: null) => r === null && clearReply();
@@ -650,23 +648,17 @@ function Composer({
   async function attach() {
     setMenu(false);
     const uri = await pickPhoto();
-    if (uri) {
-      setPendingPhoto(uri);
-      setTimeout(() => input.current?.focus(), 50);
-    }
+    if (!uri) return;
+    // Straight into the chat. Anything already typed in the box goes with it as its caption.
+    const caption = draft.trim() || undefined;
+    setDraft('');
+    const reply = replyTo ?? undefined;
+    setReplyTo(null);
+    await sendPhoto(uri, caption, reply);
   }
 
   async function send() {
     const text = draft.trim();
-    if (pendingPhoto) {
-      const uri = pendingPhoto;
-      setPendingPhoto(null);
-      setDraft('');
-      const reply = replyTo ?? undefined;
-      setReplyTo(null);
-      await sendPhoto(uri, text || undefined, reply);
-      return;
-    }
     if (!text || busy) return;
     setDraft('');
     const reply = replyTo ?? undefined;
@@ -676,15 +668,6 @@ function Composer({
 
   return (
     <>
-      {pendingPhoto && (
-        <View style={styles.replyBar}>
-          <Image source={{ uri: pendingPhoto }} style={styles.pendingThumb} />
-          <Text style={[type.small, { flex: 1 }]}>{tr('Add a caption, then send.')}</Text>
-          <Pressable onPress={() => setPendingPhoto(null)} accessibilityRole="button" accessibilityLabel={tr('Remove photo')} style={{ padding: 6 }}>
-            <Text style={type.bodyStrong}>✕</Text>
-          </Pressable>
-        </View>
-      )}
       {recording && (
         <View style={styles.actions}>
           <Recorder
@@ -741,7 +724,7 @@ function Composer({
           onSubmitEditing={send}
           returnKeyType="send"
         />
-        {!draft.trim() && !pendingPhoto && voiceSupported ? (
+        {!draft.trim() && voiceSupported ? (
           <Pressable
             onPress={() => setRecording((r) => !r)}
             style={[styles.send, recording && { backgroundColor: colors.pink }]}
@@ -952,7 +935,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   attachMenu: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8 },
-  attachChoice: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 8 },
+  attachChoice: {
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    backgroundColor: colors.card,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
   attachText: { fontFamily: fonts.bodyBold, fontSize: 20, color: colors.ink },
   micText: { fontSize: 20 },
   viewer: { flex: 1, backgroundColor: '#0E0B22', paddingTop: 44, paddingBottom: 24 },

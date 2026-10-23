@@ -1,7 +1,8 @@
 // Reactions: the emoji row you pick from, the little counts under a message or photo,
 // and the photo viewer where you react to or reply to someone's daily photo.
-import React, { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View, ViewInstance } from 'react-native';
+import { useKeyboardInset } from '../lib/useKeyboardInset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../state/store';
 import { Emoji, Member, Reaction, REACTIONS } from '../state/types';
@@ -82,6 +83,9 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
   const [draft, setDraft] = useState('');
   const [sent, setSent] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // The keyboard would cover the reply box at the bottom: the sheet lifts itself above it (the photo shrinks).
+  const root = useRef<ViewInstance>(null);
+  const keyboard = useKeyboardInset(root);
   if (!member?.photo || !member.postId) return null;
   const key = `post:${member.postId}`;
   const list = reactions[key] ?? [];
@@ -92,64 +96,66 @@ export function PhotoSheet({ member, onClose }: { member: Member | null; onClose
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} transparent>
       <SafeAreaView style={styles.sheet} edges={['top', 'bottom']}>
-        <View style={styles.sheetHead}>
-          <Avatar member={member} size={34} />
-          <View style={{ flex: 1 }}>
-            <Text style={[type.bodyStrong, { color: colors.onAccent }]}>{isMe ? tr('Your photo') : tr('{0}’s photo', member.name)}</Text>
-            {member.postedAt && <Text style={[type.small, { color: colors.onAccentSoft }]}>{tr('Posted at {0}', member.postedAt)}</Text>}
+        <View ref={root} collapsable={false} style={{ flex: 1, paddingBottom: keyboard }}>
+          <View style={styles.sheetHead}>
+            <Avatar member={member} size={34} />
+            <View style={{ flex: 1 }}>
+              <Text style={[type.bodyStrong, { color: colors.onAccent }]}>{isMe ? tr('Your photo') : tr('{0}’s photo', member.name)}</Text>
+              {member.postedAt && <Text style={[type.small, { color: colors.onAccentSoft }]}>{tr('Posted at {0}', member.postedAt)}</Text>}
+            </View>
+            <SaveImageButton uri={imageUri(member.photo)} style={styles.saveBtn} onNote={setNote} />
+            <Button label={tr('Close')} small variant="secondary" onPress={onClose} />
           </View>
-          <SaveImageButton uri={imageUri(member.photo)} style={styles.saveBtn} onNote={setNote} />
-          <Button label={tr('Close')} small variant="secondary" onPress={onClose} />
-        </View>
-        <View style={styles.photoWrap}>
-          <Image source={member.photo} style={styles.photo} resizeMode="contain" />
-        </View>
-        <View style={{ gap: 12, padding: 16 }}>
-          {note && <Text style={[type.small, { color: colors.onAccent, textAlign: 'center' }]}>{note}</Text>}
-          <ReactionBar mine={mine} onPick={(e) => react('post', member.postId!, e)} />
-          {list.length > 0 && (
-            <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center' }]}>
-              {list.map((r) => `${nameOf(r.memberId)} ${r.emoji}`).join('   ')}
-            </Text>
-          )}
-          {!isMe &&
-            (reporting ? (
-              <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 10 }}>
-                <ReportPanel kind="post" targetId={member.postId} onDone={() => setReporting(false)} />
-              </View>
-            ) : (
-              <Pressable onPress={() => setReporting(true)} accessibilityRole="button">
-                <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center', textDecorationLine: 'underline' }]}>
-                  {tr('Report this photo')}
-                </Text>
-              </Pressable>
-            ))}
-          {!isMe &&
-            (sent ? (
-              <Text style={[type.bodyStrong, { color: colors.onAccent, textAlign: 'center' }]}>{tr('Sent to the chat ✓')}</Text>
-            ) : (
-              <View style={styles.replyRow}>
-                <TextInput
-                  value={draft}
-                  onChangeText={setDraft}
-                  maxLength={2000}
-                  placeholder={tr('Reply to {0}’s photo', member.name)}
-                  placeholderTextColor={colors.inkSoft}
-                  style={styles.replyInput}
-                />
-                <Button
-                  label={tr('Send')}
-                  small
-                  variant="sun"
-                  disabled={!draft.trim()}
-                  onPress={async () => {
-                    await sendMessage(draft.trim(), { kind: 'post', id: member.postId!, memberId: member.id, photo: member.photo ?? null });
-                    setDraft('');
-                    setSent(true);
-                  }}
-                />
-              </View>
-            ))}
+          <View style={styles.photoWrap}>
+            <Image source={member.photo} style={styles.photo} resizeMode="contain" />
+          </View>
+          <View style={{ gap: 12, padding: 16 }}>
+            {note && <Text style={[type.small, { color: colors.onAccent, textAlign: 'center' }]}>{note}</Text>}
+            <ReactionBar mine={mine} onPick={(e) => react('post', member.postId!, e)} />
+            {list.length > 0 && (
+              <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center' }]}>
+                {list.map((r) => `${nameOf(r.memberId)} ${r.emoji}`).join('   ')}
+              </Text>
+            )}
+            {!isMe &&
+              (reporting ? (
+                <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 10 }}>
+                  <ReportPanel kind="post" targetId={member.postId} onDone={() => setReporting(false)} />
+                </View>
+              ) : (
+                <Pressable onPress={() => setReporting(true)} accessibilityRole="button">
+                  <Text style={[type.small, { color: colors.onAccentSoft, textAlign: 'center', textDecorationLine: 'underline' }]}>
+                    {tr('Report this photo')}
+                  </Text>
+                </Pressable>
+              ))}
+            {!isMe &&
+              (sent ? (
+                <Text style={[type.bodyStrong, { color: colors.onAccent, textAlign: 'center' }]}>{tr('Sent to the chat ✓')}</Text>
+              ) : (
+                <View style={styles.replyRow}>
+                  <TextInput
+                    value={draft}
+                    onChangeText={setDraft}
+                    maxLength={2000}
+                    placeholder={tr('Reply to {0}’s photo', member.name)}
+                    placeholderTextColor={colors.inkSoft}
+                    style={styles.replyInput}
+                  />
+                  <Button
+                    label={tr('Send')}
+                    small
+                    variant="sun"
+                    disabled={!draft.trim()}
+                    onPress={async () => {
+                      await sendMessage(draft.trim(), { kind: 'post', id: member.postId!, memberId: member.id, photo: member.photo ?? null });
+                      setDraft('');
+                      setSent(true);
+                    }}
+                  />
+                </View>
+              ))}
+          </View>
         </View>
       </SafeAreaView>
     </Modal>
