@@ -1,7 +1,8 @@
 // The owner's stats page: who's using Orbit and how much, which games get played, what people say in
 // feedback, and any crashes. Only Orbit's owners see the button (and only they can load the numbers).
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useKeyboardScroll } from '../lib/useKeyboardScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Button, Card, Chip, SectionTitle } from './ui';
@@ -111,6 +112,13 @@ export function OwnerStatsPage({ onClose, sample }: { onClose: () => void; sampl
 function StatsBody({ s }: { s: OwnerStats }) {
   const [metric, setMetric] = useState<'people' | 'opens' | 'minutes'>('people');
   const [copied, setCopied] = useState(false);
+  const [peopleQuery, setPeopleQuery] = useState('');
+  const [feedbackQuery, setFeedbackQuery] = useState('');
+  const scroll = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const keyboardRoom = useKeyboardScroll(scroll, offset); // keeps a search box above the keyboard
+  const people = s.members.filter((m) => matches(peopleQuery, m.name, m.groups));
+  const feedback = s.feedback.filter((f) => matches(feedbackQuery, f.name, f.groups, f.body));
   const last7 = s.days.slice(-7);
   const personDays = last7.reduce((n, d) => n + d.people, 0);
   const perPerson = personDays ? Math.round(s.minutes_7 / personDays) : 0;
@@ -131,7 +139,14 @@ function StatsBody({ s }: { s: OwnerStats }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      ref={scroll}
+      onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={32}
+      contentContainerStyle={styles.body}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
       {/* The big numbers */}
       <View style={styles.tiles}>
         <Tile n={s.people} label="people" sub={s.new_people_7 ? `+${s.new_people_7} this week` : 'no one new this week'} tint={colors.tintGold} />
@@ -245,29 +260,39 @@ function StatsBody({ s }: { s: OwnerStats }) {
           title="Feedback"
           action={<Chip label={s.rating.count ? `${s.rating.average} ★ from ${s.rating.count}` : 'no ratings yet'} color={colors.tintGold} />}
         />
-        <View style={{ gap: 10 }}>
-          {s.feedback.length === 0 && (
-            <Card>
-              <Text style={type.small}>Nothing yet. People can send it from the bottom of the Us tab.</Text>
-            </Card>
-          )}
-          {s.feedback.map((f) => (
-            <Card key={f.id} style={{ gap: 4 }}>
-              <View style={styles.rowBetween}>
-                <Text style={type.bodyStrong}>
-                  {f.name}
-                  {f.rating ? `  ${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}` : ''}
-                </Text>
-                <Text style={styles.tiny}>{when(f.at)}</Text>
-              </View>
-              {f.body ? (
-                <Text style={type.body} selectable>
-                  {f.body}
-                </Text>
-              ) : null}
-            </Card>
-          ))}
-        </View>
+        {s.feedback.length === 0 ? (
+          <Card>
+            <Text style={type.small}>Nothing yet. People can send it from the bottom of the Us tab.</Text>
+          </Card>
+        ) : (
+          <View style={{ gap: 8 }}>
+            <SearchBar value={feedbackQuery} onChange={setFeedbackQuery} placeholder="Search by name, group or words" />
+            <Text style={styles.tiny}>{countLine(feedback.length, s.feedback.length, 'message', 'messages', feedbackQuery)}</Text>
+            <ScrollBox empty={feedback.length === 0 ? `Nothing matches “${feedbackQuery.trim()}”.` : null}>
+              {feedback.map((f, i) => (
+                <View key={f.id} style={[styles.boxRow, i === feedback.length - 1 && { borderBottomWidth: 0 }]}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[type.bodyStrong, { flexShrink: 1 }]} numberOfLines={1}>
+                      {f.name}
+                      {f.rating ? `  ${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}` : ''}
+                    </Text>
+                    <Text style={styles.tiny}>{when(f.at)}</Text>
+                  </View>
+                  {f.groups ? (
+                    <Text style={styles.tiny} numberOfLines={1}>
+                      {f.groups}
+                    </Text>
+                  ) : null}
+                  {f.body ? (
+                    <Text style={type.body} selectable>
+                      {f.body}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </ScrollBox>
+          </View>
+        )}
       </View>
 
       {/* Problems */}
@@ -310,26 +335,30 @@ function StatsBody({ s }: { s: OwnerStats }) {
       {/* People */}
       <View style={styles.section}>
         <SectionTitle title="People" action={<Chip label="30 days" />} />
-        <View style={[styles.board, sticker(4)]}>
-          {s.members.map((m, i) => (
-            <View key={m.id} style={[styles.person, i === s.members.length - 1 && { borderBottomWidth: 0 }]}>
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text style={type.bodyStrong} numberOfLines={1}>
-                  {m.name ?? 'No name yet'}
-                </Text>
-                <Text style={styles.tiny} numberOfLines={1}>
-                  {m.groups ?? 'no group'}
-                  {m.version ? ` · ${m.version}` : ''}
-                </Text>
+        <View style={{ gap: 8 }}>
+          <SearchBar value={peopleQuery} onChange={setPeopleQuery} placeholder="Search by name or group" />
+          <Text style={styles.tiny}>{countLine(people.length, s.members.length, 'person', 'people', peopleQuery)}</Text>
+          <ScrollBox empty={people.length === 0 ? `No one matches “${peopleQuery.trim()}”.` : null}>
+            {people.map((m, i) => (
+              <View key={m.id} style={[styles.person, i === people.length - 1 && { borderBottomWidth: 0 }]}>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text style={type.bodyStrong} numberOfLines={1}>
+                    {m.name ?? 'No name yet'}
+                  </Text>
+                  <Text style={styles.tiny} numberOfLines={1}>
+                    {m.groups ?? 'no group'}
+                    {m.version ? ` · ${m.version}` : ''}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={type.small}>{ago(m.last_active, s.today)}</Text>
+                  <Text style={styles.tiny}>
+                    {m.days_30} {m.days_30 === 1 ? 'day' : 'days'} · {m.minutes_30} min
+                  </Text>
+                </View>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={type.small}>{ago(m.last_active, s.today)}</Text>
-                <Text style={styles.tiny}>
-                  {m.days_30} days · {m.minutes_30} min
-                </Text>
-              </View>
-            </View>
-          ))}
+            ))}
+          </ScrollBox>
         </View>
       </View>
 
@@ -342,7 +371,59 @@ function StatsBody({ s }: { s: OwnerStats }) {
           <Text style={styles.tiny}>Supabase free plan limits. Detailed traffic (requests, bandwidth): supabase.com → your project → Reports.</Text>
         </Card>
       </View>
+      <View style={{ height: keyboardRoom }} />
     </ScrollView>
+  );
+}
+
+/** Every word you type has to appear somewhere in the name, group(s) or text (any case). */
+function matches(query: string, ...fields: (string | null | undefined)[]): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = fields.filter(Boolean).join(' ').toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
+/** "12 people" or, while searching, "3 of 12 people" */
+function countLine(shown: number, total: number, one: string, many: string, query: string): string {
+  const noun = total === 1 ? one : many;
+  return query.trim() ? `${shown} of ${total} ${noun}` : `${total} ${noun}${total > 5 ? ' · scroll inside the box' : ''}`;
+}
+
+function SearchBar({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <View style={styles.search}>
+      <Text style={{ fontSize: 15 }}>🔍</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.inkSoft}
+        style={styles.searchInput}
+        returnKeyType="search"
+        autoCorrect={false}
+      />
+      {value ? (
+        <Pressable onPress={() => onChange('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+          <Text style={styles.clear}>✕</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** A box that stays the same size however long the list gets; the list scrolls inside it. */
+function ScrollBox({ children, empty }: { children: React.ReactNode; empty: string | null }) {
+  return (
+    <View style={[styles.board, styles.box, sticker(4)]}>
+      {empty ? (
+        <Text style={[type.small, { padding: 16 }]}>{empty}</Text>
+      ) : (
+        <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+          {children}
+        </ScrollView>
+      )}
+    </View>
   );
 }
 
@@ -402,11 +483,39 @@ export const SAMPLE_OWNER_STATS: OwnerStats = {
     { id: '2', name: 'Ritik', groups: 'The Psychopaths', joined: null, last_active: '2026-10-23', days_30: 4, minutes_30: 96, version: '1.3.3 android' },
     { id: '3', name: 'Tina', groups: 'The Psychopaths', joined: null, last_active: '2026-10-20', days_30: 2, minutes_30: 31, version: '1.3.2 android' },
     { id: '4', name: 'Harsh', groups: 'Gang', joined: null, last_active: null, days_30: 0, minutes_30: 0, version: null },
+    ...['Aditi', 'Kabir', 'Meera', 'Rohan', 'Sana', 'Vikram', 'Neha', 'Arjun', 'Isha', 'Dev', 'Zoya', 'Kunal', 'Pooja', 'Yash', 'Ananya', 'Rahul'].map(
+      (name, i) => ({
+        id: `x${i}`,
+        name,
+        groups: ['Hostel Gang', 'Office Lunch', 'School Friends', 'The Psychopaths'][i % 4],
+        joined: null,
+        last_active: `2026-10-${String(24 - (i % 6)).padStart(2, '0')}`,
+        days_30: 6 - (i % 6),
+        minutes_30: 120 - i * 6,
+        version: '1.3.3 android',
+      })
+    ),
   ],
-  rating: { average: 4.5, count: 2 },
+  rating: { average: 4, count: 8 },
   feedback: [
-    { id: 2, name: 'Ritik', rating: 5, body: 'Spy Among Us is too good 😂 add more word pairs', context: 'Us tab · 1.3.3 android', at: '2026-10-24T06:10:00Z' },
-    { id: 1, name: 'Tina', rating: 4, body: 'Chat photos take a while to load sometimes', context: 'Us tab · 1.3.3 android', at: '2026-10-23T15:22:00Z' },
+    { id: 2, name: 'Ritik', rating: 5, body: 'Spy Among Us is too good 😂 add more word pairs', context: 'Us tab · 1.3.3 android', at: '2026-10-24T06:10:00Z', groups: 'The Psychopaths' },
+    { id: 1, name: 'Tina', rating: 4, body: 'Chat photos take a while to load sometimes', context: 'Us tab · 1.3.3 android', at: '2026-10-23T15:22:00Z', groups: 'The Psychopaths' },
+    ...[
+      ['Aditi', 5, 'The daily photo ring spinning is so cute'],
+      ['Kabir', 3, 'Notifications come a little late for me'],
+      ['Meera', 4, 'Love the weekly collage!'],
+      ['Rohan', 2, 'Hard to find the reminders, maybe move them up'],
+      ['Sana', 5, null],
+      ['Vikram', 4, 'Can we have more Most Likely To prompts'],
+    ].map(([name, rating, body], i) => ({
+      id: 100 + i,
+      name: name as string,
+      rating: rating as number,
+      body: body as string | null,
+      context: 'Us tab · 1.3.3 android',
+      at: `2026-10-${String(22 - i).padStart(2, '0')}T10:00:00Z`,
+      groups: ['Hostel Gang', 'Office Lunch', 'School Friends'][i % 3],
+    })),
   ],
   errors_7: 1,
   refusals_7: 11,
@@ -451,5 +560,19 @@ const styles = StyleSheet.create({
   track: { height: 12, borderRadius: 6, backgroundColor: colors.line, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6 },
   board: { backgroundColor: colors.card, borderRadius: 20, borderWidth: outline, borderColor: colors.ink, overflow: 'hidden' },
+  box: { maxHeight: 380 },
+  boxRow: { gap: 3, paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 2, borderBottomColor: colors.line },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 999,
+    backgroundColor: colors.card,
+    paddingHorizontal: 14,
+  },
+  searchInput: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.ink, paddingVertical: 9, ...({ outlineWidth: 0 } as object) },
+  clear: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.inkSoft },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 2, borderBottomColor: colors.line },
 });

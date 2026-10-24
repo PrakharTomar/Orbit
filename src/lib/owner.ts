@@ -30,7 +30,7 @@ export type OwnerStats = {
     version: string | null;
   }[];
   rating: { average: number | null; count: number };
-  feedback: { id: number; name: string; rating: number | null; body: string | null; context: string | null; at: string }[];
+  feedback: { id: number; name: string; rating: number | null; body: string | null; context: string | null; at: string; groups?: string | null }[];
   errors_7: number;
   refusals_7: number;
   errors: { id: number; name: string; message: string; context: string | null; at: string }[];

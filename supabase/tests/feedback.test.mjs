@@ -164,7 +164,7 @@ check('live rounds: rounds and players (round moves are not daily plays)', games
 check('most played first', s.games[0].id === 'spy' && s.games[1].id === 'most-likely', JSON.stringify(s.games.map((x) => x.id)));
 const kabir = s.members.find((m) => m.name === 'Kabir');
 check('each person: groups, last active, days and minutes this month', kabir.groups === 'Stats Gang' && kabir.days_30 === 1 && kabir.minutes_30 === 10 && kabir.version === '1.3.3 android', JSON.stringify(kabir));
-check('feedback, newest first, with the average', s.feedback.length === 6 && s.feedback[0].name === 'Kabir' && s.rating.count === 5 && Number(s.rating.average) === 3.6, JSON.stringify(s.rating));
+check('feedback, newest first, with groups and the average', s.feedback.length === 6 && s.feedback[0].name === 'Kabir' && s.feedback[0].groups === 'Stats Gang' && s.rating.count === 5 && Number(s.rating.average) === 3.6, JSON.stringify(s.rating));
 check('real errors only in the list', s.errors.length === 4 && s.errors_7 === 4 && s.refusals_7 === 2 && !s.errors.some((e) => e.message.includes('P0001')), JSON.stringify([s.errors.length, s.errors_7, s.refusals_7]));
 check('storage used', s.storage.files_mb === 3 && s.storage.database_mb > 0, JSON.stringify(s.storage));
 check('and this week in numbers', s.week.rounds === 1 && s.week.messages >= 0, JSON.stringify(s.week));
