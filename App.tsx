@@ -23,6 +23,8 @@ import { PlansScreen } from './src/screens/PlansScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
 import { UsScreen } from './src/screens/UsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { TourOverlay } from './src/tour/TourOverlay';
+import { finishTour, tourNeeded } from './src/tour/api';
 import { colors, isDark } from './src/theme';
 import { onNotificationTap } from './src/lib/notifications';
 import { installGlobalErrorReporting } from './src/lib/errors';
@@ -59,6 +61,7 @@ function Main() {
   const chatUnread = useMemo(() => unreadChat(messages, me.id, members.find((m) => m.id === me.id)?.chatSeenAt ?? null), [messages, me.id, members]);
   const [tab, setTab] = useState<TabKey>('today');
   const [settingsOpen, setSettingsOpen] = useState(false); // the Settings page (⚙️ in the top bar)
+  const [touring, setTouring] = useState(false); // the app tour (new people, or replayed from Settings)
   const { markChatSeen } = useStore();
   // Each return to the chat tab is a new visit; leaving it counts everything there as read.
   // (Counted while rendering, so the chat already knows it's a new visit when it appears.)
@@ -153,10 +156,26 @@ function Main() {
     });
     return () => sub.remove();
   }, [status, tab, settingsOpen]);
-  // Signing out (or leaving your last group) closes Settings.
+  // Signing out (or leaving your last group) closes Settings and the tour.
   useEffect(() => {
-    if (status !== 'ready') setSettingsOpen(false);
+    if (status !== 'ready') {
+      setSettingsOpen(false);
+      setTouring(false);
+    }
   }, [status]);
+  // New people get the tour once, a second after they first land in a group.
+  useEffect(() => {
+    if (status !== 'ready' || mode !== 'live') return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    tourNeeded().then((needed) => {
+      if (needed && alive) timer = setTimeout(() => alive && setTouring(true), 1000);
+    });
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [status, mode]);
 
   let body: React.ReactNode;
   if (status === 'loading') {
@@ -195,7 +214,25 @@ function Main() {
           </Tab>
         </View>
         <TabBar active={tab} onChange={setTab} badges={{ chat: chatUnread }} />
-        {settingsOpen && <SettingsScreen onClose={() => setSettingsOpen(false)} />}
+        {settingsOpen && (
+          <SettingsScreen
+            onClose={() => setSettingsOpen(false)}
+            onTour={() => {
+              setSettingsOpen(false);
+              setTouring(true);
+            }}
+          />
+        )}
+        {touring && (
+          <TourOverlay
+            onTab={setTab}
+            onDone={() => {
+              setTouring(false);
+              setTab('today');
+              finishTour();
+            }}
+          />
+        )}
         <WeeklyCollageMaker />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>

@@ -9,6 +9,7 @@ import { useStore } from '../state/store';
 import { Button } from './ui';
 import { GroupSetupScreen } from '../screens/GroupSetupScreen';
 import { tr } from '../lib/i18n';
+import { spot } from '../tour/spots';
 
 export type TabKey = 'today' | 'chat' | 'plans' | 'play' | 'us';
 
@@ -41,7 +42,7 @@ export function Header({ onSettings }: { onSettings?: () => void }) {
 
   return (
     <View style={styles.header}>
-      <Pressable style={styles.groupPill} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Switch group">
+      <Pressable ref={spot('header.group')} collapsable={false} style={styles.groupPill} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Switch group">
         <View style={styles.groupDot} />
         <Text style={styles.groupName} numberOfLines={1}>
           {group?.name ?? tr('Orbit')}
@@ -49,15 +50,17 @@ export function Header({ onSettings }: { onSettings?: () => void }) {
         <ChevronDown />
       </Pressable>
       <View style={styles.stats}>
-        <View style={[styles.stat, { backgroundColor: colors.card }]} accessibilityLabel={`${me.streak}-day streak`}>
-          <FlameIcon size={16} />
-          <Text style={styles.statText}>{me.streak}</Text>
-        </View>
-        <View style={[styles.stat, { backgroundColor: colors.sun }]} accessibilityLabel={`${me.points} points this week`}>
-          <Text style={[styles.statText, { color: onBright }]}>{tr('{0} pts', me.points)}</Text>
+        <View ref={spot('header.stats')} collapsable={false} style={styles.stats}>
+          <View style={[styles.stat, { backgroundColor: colors.card }]} accessibilityLabel={`${me.streak}-day streak`}>
+            <FlameIcon size={16} />
+            <Text style={styles.statText}>{me.streak}</Text>
+          </View>
+          <View style={[styles.stat, { backgroundColor: colors.sun }]} accessibilityLabel={`${me.points} points this week`}>
+            <Text style={[styles.statText, { color: onBright }]}>{tr('{0} pts', me.points)}</Text>
+          </View>
         </View>
         {onSettings && (
-          <Pressable onPress={onSettings} style={styles.gear} accessibilityRole="button" accessibilityLabel={tr('Settings')} hitSlop={6}>
+          <Pressable ref={spot('header.settings')} collapsable={false} onPress={onSettings} style={styles.gear} accessibilityRole="button" accessibilityLabel={tr('Settings')} hitSlop={6}>
             <GearIcon size={20} />
           </Pressable>
         )}
@@ -150,6 +153,8 @@ export function TabBar({
         return (
           <Pressable
             key={key}
+            ref={spot(`tab.${key}`)}
+            collapsable={false}
             onPress={() => onChange(key)}
             style={styles.tab}
             accessibilityRole="tab"

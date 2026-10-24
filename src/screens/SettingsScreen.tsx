@@ -19,7 +19,7 @@ import { BackIcon } from '../components/Icons';
 import { colors, fonts, outline, type } from '../theme';
 import { tr } from '../lib/i18n';
 
-export function SettingsScreen({ onClose }: { onClose: () => void }) {
+export function SettingsScreen({ onClose, onTour }: { onClose: () => void; onTour: () => void }) {
   const scroll = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
   const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
@@ -43,6 +43,14 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
       >
         <OwnerStatsEntry />
         <ProfileCard />
+        <Pressable onPress={onTour} style={styles.tour} accessibilityRole="button">
+          <Text style={styles.tourEmoji}>🎬</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={type.bodyStrong}>{tr('Watch the app tour')}</Text>
+            <Text style={type.small}>{tr('A quick, fun walk through every tab')}</Text>
+          </View>
+          <Text style={styles.tourGo}>▶</Text>
+        </Pressable>
 
         <View style={{ marginTop: 28 }}>
           <SectionTitle title={tr('Your metro stations')} />
@@ -285,6 +293,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   page: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40 },
+  tour: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 12,
+    backgroundColor: colors.tintGold,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  tourEmoji: { fontSize: 26 },
+  tourGo: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
   code: { fontFamily: fonts.display, fontSize: 36, letterSpacing: 8, color: colors.ink, textAlign: 'center' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   quietChip: { borderWidth: 2, borderColor: colors.ink, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.card },

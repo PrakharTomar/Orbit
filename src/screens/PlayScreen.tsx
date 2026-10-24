@@ -19,6 +19,7 @@ import { tr } from '../lib/i18n';
 import { PARTY_DEFS } from '../party';
 import { PartyDef } from '../party/types';
 import { HowTo } from '../components/party/kit';
+import { spot, useTourScroll } from '../tour/spots';
 
 const TILE_TINTS = [colors.tintPeach, colors.tintLilac, colors.tintMint, colors.tintPink, colors.tintSky, colors.tintCream];
 
@@ -29,6 +30,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
   useScrollTopOnVisit(scroll);
   const offset = useRef(0);
   const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
+  useTourScroll('play', scroll, offset);
   const { members, me, gameState, rounds, startRound } = useStore();
   const [openRound, setOpenRound] = useState<string | null>(null);
   const live = rounds.filter((r) => r.status !== 'done');
@@ -64,7 +66,7 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
         </View>
       )}
 
-      <View style={[styles.today, sticker(5)]}>
+      <View ref={spot('play.today')} collapsable={false} style={[styles.today, sticker(5)]}>
         <Text style={type.small}>{tr('Game of the day, picked at 8 am')}</Text>
         <Text style={type.title}>{game.name}</Text>
         <Text style={[type.body, { marginTop: 2 }]}>{tr('{0} Everyone plays before midnight.', gameDescription(game, huntColorOf(game, members.map((m) => m.id), me.id).name))}</Text>
@@ -102,10 +104,12 @@ export function PlayScreen({ onPlay }: { onPlay: () => void }) {
       </View>
 
       <View style={{ marginTop: 28 }}>
-        <SectionTitle title={tr('Party games')} action={<Chip label={tr('{0} games', PARTY_DEFS.length)} color={colors.card} />} />
-        <Text style={[type.small, { marginBottom: 12 }]}>
-          {tr('Play together, live, as many rounds as you like. Start one and everyone gets a notification and a card in the chat to join. Scores add up until the host ends it, then the results go to the chat.')}
-        </Text>
+        <View ref={spot('play.party')} collapsable={false}>
+          <SectionTitle title={tr('Party games')} action={<Chip label={tr('{0} games', PARTY_DEFS.length)} color={colors.card} />} />
+          <Text style={[type.small, { marginBottom: 12 }]}>
+            {tr('Play together, live, as many rounds as you like. Start one and everyone gets a notification and a card in the chat to join. Scores add up until the host ends it, then the results go to the chat.')}
+          </Text>
+        </View>
         <View style={styles.library}>
           {PARTY_DEFS.map((d, i) => (
             <View key={d.id} style={[styles.gameTile, { backgroundColor: TILE_TINTS[(i + 2) % TILE_TINTS.length] }]}>

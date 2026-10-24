@@ -41,6 +41,7 @@ import { colors, fonts, onBright, outline, type } from '../theme';
 import { tr } from '../lib/i18n';
 import { dayNumber, todayIST } from '../lib/dates';
 import { useKeyboardInset } from '../lib/useKeyboardInset';
+import { spot } from '../tour/spots';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -494,6 +495,8 @@ export function ChatScreen({
                 <Text style={styles.pinBtnText}>✕</Text>
               </Pressable>
               <Pressable
+                ref={spot('chat.search')}
+                collapsable={false}
                 onPress={() => setSearching(true)}
                 style={styles.pinBtn}
                 accessibilityRole="button"
@@ -531,6 +534,8 @@ export function ChatScreen({
           </ScrollView>
           {!pin && (
             <Pressable
+              ref={spot('chat.search')}
+              collapsable={false}
               onPress={() => setSearching(true)}
               style={styles.searchFab}
               accessibilityRole="button"
@@ -793,7 +798,7 @@ function Composer({
         </View>
       )}
       <PollComposer visible={asking} onClose={() => setAsking(false)} />
-      <View style={styles.composer}>
+      <View ref={spot('chat.composer')} collapsable={false} style={styles.composer}>
         <Pressable
           onPress={() => setMenu((m) => !m)}
           style={[styles.attach, menu && { backgroundColor: colors.sun }]}

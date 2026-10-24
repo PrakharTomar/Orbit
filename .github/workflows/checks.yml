@@ -24,5 +24,7 @@ jobs:
         run: npm run test:db
       - name: Party game rules
         run: node scripts/party-test.mjs
+      - name: The app tour still points at things that exist
+        run: node scripts/tour-check.mjs
       - name: App requests match the live database
         run: node scripts/api-check.mjs

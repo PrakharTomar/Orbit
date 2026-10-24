@@ -6,15 +6,54 @@
       "date": "2026-10-24",
       "title": "Settings, feedback and smoother updates",
       "added": [
-        { "en": "A Settings page: tap ⚙️ next to your points", "hi": "Settings page: points ke paas ⚙️ dabao" },
-        { "en": "Send feedback from Settings, straight to Orbit's maker", "hi": "Settings se feedback bhejo, seedha Orbit banane wale tak" },
-        { "en": "Updates now tell you what's new before you restart", "hi": "Ab update restart se pehle batata hai kya naya hai" }
+        {
+          "en": "A Settings page: tap ⚙️ next to your points",
+          "hi": "Settings page: points ke paas ⚙️ dabao"
+        },
+        {
+          "en": "Send feedback from Settings, straight to Orbit's maker",
+          "hi": "Settings se feedback bhejo, seedha Orbit banane wale tak"
+        },
+        {
+          "en": "Updates now tell you what's new before you restart",
+          "hi": "Ab update restart se pehle batata hai kya naya hai"
+        }
       ],
       "changed": [
-        { "en": "The Us tab now holds just your group: leaderboard, Wrapped, shop, birthdays, reminders", "hi": "Us tab mein ab sirf group ki cheezein: leaderboard, Wrapped, shop, birthdays, reminders" }
+        {
+          "en": "The Us tab now holds just your group: leaderboard, Wrapped, shop, birthdays, reminders",
+          "hi": "Us tab mein ab sirf group ki cheezein: leaderboard, Wrapped, shop, birthdays, reminders"
+        }
       ],
       "fixed": [
-        { "en": "Daily questions show in English when English is chosen", "hi": "English chuna ho to daily question English mein aata hai" }
+        {
+          "en": "Daily questions show in English when English is chosen",
+          "hi": "English chuna ho to daily question English mein aata hai"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "date": "2026-10-24",
+      "title": {
+        "en": "Meet the app tour",
+        "hi": "App tour aa gaya"
+      },
+      "added": [
+        {
+          "en": "A guided tour of every tab for new friends who join",
+          "hi": "Naye doston ke liye har tab ka guided tour"
+        },
+        {
+          "en": "Replay it any time: ⚙️ Settings → Watch the app tour",
+          "hi": "Kabhi bhi dobara dekho: ⚙️ Settings → App ka tour dekho"
+        }
+      ],
+      "changed": [
+        {
+          "en": "A clearer settings icon, and tabs switch instantly again",
+          "hi": "Saaf settings icon, aur tabs fir se turant badalte hain"
+        }
       ]
     }
   ]

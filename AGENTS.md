@@ -4,6 +4,9 @@
   release to `public/release-notes.json` (next `id`, today's date, a short `title`, and `added` /
   `changed` / `fixed` items in plain words, each `{ "en": ..., "hi": ... }`). Phones show these above
   the Restart button (`src/components/UpdateBanner.tsx`). Notes describe what users will notice, not code.
+- **Keep the app tour current.** New people get a guided tour (`src/tour/steps.ts`), also replayable from
+  Settings. When a feature is added, moved or removed, add, move or drop its step and mark the thing
+  on screen with `ref={spot('…')}`. `scripts/tour-check.mjs` (in Checks) fails if a step's target is gone.
 - Orbit doesn't use Expo Router: navigation is the five tabs in `App.tsx` (and the Settings page).
 
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.

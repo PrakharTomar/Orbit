@@ -16,6 +16,7 @@ import { BirthdaysSection } from '../components/Birthdays';
 import { Reminder, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 import { tr } from '../lib/i18n';
+import { spot, useTourScroll } from '../tour/spots';
 
 const REPEAT_LABEL: Record<Reminder['repeat'], string> = { once: tr('On the day'), daily: tr('Every day'), weekly: tr('Every week') };
 
@@ -29,6 +30,7 @@ export function UsScreen() {
   useScrollTopOnVisit(scroll);
   const offset = useRef(0);
   const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
+  useTourScroll('us', scroll, offset);
   const { members, me, reminders, group, removeReminder, isAdmin, busy } = useStore();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -50,7 +52,7 @@ export function UsScreen() {
         <HomeScreenTip />
       </View>
 
-      <View style={{ marginTop: 16 }}>
+      <View ref={spot('us.week')} collapsable={false} style={{ marginTop: 16 }}>
         <SectionTitle title={tr('This week')} action={<Chip label={tr('Resets Monday')} color={colors.card} />} />
         <View style={[styles.board, sticker(5)]}>
           {ranked.map((m, i) => (
@@ -78,22 +80,22 @@ export function UsScreen() {
         )}
       </View>
 
-      <View style={{ marginTop: 28 }}>
+      <View ref={spot('us.wrapped')} collapsable={false} style={{ marginTop: 28 }}>
         <SectionTitle title={tr('Group Wrapped')} />
         <WrappedSection />
       </View>
 
-      <View style={{ marginTop: 28 }}>
+      <View ref={spot('us.shop')} collapsable={false} style={{ marginTop: 28 }}>
         <SectionTitle title={tr('Points shop')} />
         <ShopSection />
       </View>
 
-      <View style={{ marginTop: 28 }}>
+      <View ref={spot('us.birthdays')} collapsable={false} style={{ marginTop: 28 }}>
         <SectionTitle title={tr('Birthdays')} />
         <BirthdaysSection />
       </View>
 
-      <View style={{ marginTop: 28 }}>
+      <View ref={spot('us.reminders')} collapsable={false} style={{ marginTop: 28 }}>
         <SectionTitle title={tr('Group reminders')} />
         <Text style={[type.body, { marginBottom: 12 }]}>
           {tr('Set one and everyone in {0} gets the same notification at the same time.', group?.name ?? tr('the group'))}

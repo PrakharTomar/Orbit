@@ -26,6 +26,7 @@ import { useStore } from '../state/store';
 import { Member, planStatus, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, outline, type } from '../theme';
 import { tr } from '../lib/i18n';
+import { spot, useTourScroll } from '../tour/spots';
 
 function todayLabel() {
   return new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -41,6 +42,7 @@ export function TodayScreen() {
   const spots = { photo: useRef<ViewInstance>(null), game: useRef<ViewInstance>(null), question: useRef<ViewInstance>(null) };
   const offset = useRef(0);
   const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
+  useTourScroll('today', scroll, offset);
   const [burst, setBurst] = useState(0);
   const [more, setMore] = useState(false);
   const [viewing, setViewing] = useState<Member | null>(null);
@@ -74,12 +76,15 @@ export function TodayScreen() {
         <DropInsSection />
         <TalkSection />
 
-        <TodayChecklist onJump={jump} onAllDone={() => setBurst((b) => b + 1)} />
+        <View ref={spot('today.checklist')} collapsable={false}>
+          <TodayChecklist onJump={jump} onAllDone={() => setBurst((b) => b + 1)} />
+        </View>
 
-        <View style={{ marginVertical: 8 }}>
+        <View ref={spot('today.ring')} collapsable={false} style={{ marginVertical: 8 }}>
           <OrbitRing members={members} meId={me.id} />
         </View>
 
+        <View ref={spot('today.post')} collapsable={false}>
         <Button
           label={busy ? tr('Uploading…') : posted ? tr('Change today’s photo') : tr('Post today’s photo')}
           variant={posted ? 'secondary' : 'primary'}
@@ -87,6 +92,7 @@ export function TodayScreen() {
           onPress={onPost}
           disabled={busy}
         />
+        </View>
         <Text style={[type.small, styles.center]}>
           {posted
             ? tr('Posted at {0}. It goes into Monday’s weekly collage.', me.postedAt)
@@ -115,11 +121,15 @@ export function TodayScreen() {
 
         <View style={styles.section} ref={spots.game} collapsable={false}>
           <SectionTitle title={tr('Game of the day')} action={<GameChip />} />
-          <GameCard key={gameState.game.id} />
+          <View ref={spot('today.game')} collapsable={false}>
+            <GameCard key={gameState.game.id} />
+          </View>
         </View>
 
         <View ref={spots.question} collapsable={false}>
-          <DailyQuestion />
+          <View ref={spot('today.question')} collapsable={false}>
+            <DailyQuestion />
+          </View>
         </View>
 
         {/* Less urgent things fold away so Today stays short. */}

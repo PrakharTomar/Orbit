@@ -15,6 +15,7 @@ import { BucketList } from '../components/BucketList';
 import { NewPlan, Plan, planStatus, Rsvp, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, sticker, textOn, type } from '../theme';
 import { tr } from '../lib/i18n';
+import { spot, useTourScroll } from '../tour/spots';
 
 const FUSE = 48 * 60 * 60 * 1000;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -49,6 +50,7 @@ export function PlansScreen() {
   useScrollTopOnVisit(scroll);
   const offset = useRef(0);
   const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
+  useTourScroll('plans', scroll, offset);
   const formY = useRef(0);
   const openForm = (prefill: Partial<NewPlan>) => {
     setProposing({
@@ -86,7 +88,7 @@ export function PlansScreen() {
         </Card>
       )}
 
-      <View style={{ marginBottom: 20 }}>
+      <View ref={spot('plans.free')} collapsable={false} style={{ marginBottom: 20 }}>
         <FreeTimeRadar onPlan={(when, day, slot) => openForm({ when, happensOn: day, startsAt: slot === 'lunch' ? '13:00' : '19:00' })} />
       </View>
 
@@ -107,7 +109,7 @@ export function PlansScreen() {
         </Text>
       )}
 
-      <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>
+      <View ref={spot('plans.propose')} collapsable={false} onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>
         {proposing !== null ? (
           <ProposeForm
             key={`${proposing.title}|${proposing.when}|${proposing.where}|${proposing.happensOn}|${proposing.startsAt}`}
