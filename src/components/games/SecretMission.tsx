@@ -36,7 +36,7 @@ export function SecretMission() {
   return (
     <View style={{ marginTop: 6, gap: 12 }}>
       {!mission ? (
-        <Text style={type.body}>{tr('Secret Mission needs at least two people in the group. Invite a friend from the Us tab.')}</Text>
+        <Text style={type.body}>{tr('Secret Mission needs at least two people in the group. Invite a friend from ⚙️ Settings.')}</Text>
       ) : (
         <>
           <Pressable

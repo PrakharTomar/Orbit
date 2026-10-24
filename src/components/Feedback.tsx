@@ -1,4 +1,4 @@
-// Quick feedback, at the very bottom of the Us tab: a star rating and/or a few words. It goes straight to
+// Quick feedback, on the Settings page: a star rating and/or a few words. It goes straight to
 // Orbit's maker (with a notification), so problems and ideas from friends' phones aren't missed.
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';

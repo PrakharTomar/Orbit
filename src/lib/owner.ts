@@ -46,7 +46,7 @@ function message(e: unknown): string {
 /** Sends feedback. Returns null when it went, or the problem in plain words. */
 export async function sendFeedback(stars: number | null, words: string): Promise<string | null> {
   try {
-    const ctx = `Us tab · ${Constants.expoConfig?.version ?? '?'} ${Platform.OS}`;
+    const ctx = `Settings · ${Constants.expoConfig?.version ?? '?'} ${Platform.OS}`;
     const { error } = await db().rpc('send_feedback', { stars, words, ctx });
     return error ? message(error) : null;
   } catch (e) {

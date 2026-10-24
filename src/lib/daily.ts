@@ -138,12 +138,12 @@ const MOST_LIKELY = [
 ];
 
 export const QUESTIONS = [
-  tr('Aaj ki sabse bakwaas meeting kaunsi thi?'),
+  tr('What was the most pointless meeting or class you sat through today?'),
   tr('What made you laugh today?'),
   tr('Best thing you ate this week?'),
   tr('If you could skip one thing tomorrow, what would it be?'),
   tr('What song is stuck in your head?'),
-  tr('Aaj ka sabse bada achievement, chhota hi sahi?'),
+  tr('What was your biggest win today, even a small one?'),
   tr('What are you secretly looking forward to?'),
   tr('Which app did you open the most today?'),
   tr('One thing you would tell your college self?'),
@@ -151,7 +151,7 @@ export const QUESTIONS = [
   tr('Worst advice you have ever received?'),
   tr('Where would you go if you got a free day tomorrow?'),
   tr('What is one thing you want to learn this year?'),
-  tr('Kis cheez pe sabse zyada paisa udaya is month?'),
+  tr('What did you spend the most money on this month?'),
   tr('What would your perfect Sunday look like?'),
   tr('Who in this group do you owe a call?'),
   tr('Weirdest thing you saw today?'),

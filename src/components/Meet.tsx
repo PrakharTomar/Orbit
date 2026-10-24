@@ -82,7 +82,7 @@ export function StationPicker({ value, onChange, placeholder }: { value: string 
   );
 }
 
-/** Your home and work stations, for the Us tab. */
+/** Your home and work stations, for the Settings page. */
 export function MyStations() {
   const { me, setStations, busy } = useStore();
   const [home, setHome] = useState<string | null>(me.homeStation ?? null);
@@ -193,7 +193,7 @@ export function MeetCard({ onPlan }: { onPlan: (station: string) => void }) {
         {missing.length > 0 && (
           <Text style={[type.small, { marginTop: 6 }]}>
             {tr(
-              '{0} {1} added a {2} station yet (Us tab).',
+              '{0} {1} added a {2} station yet (⚙️ Settings).',
               missing.map((m) => (m.id === me.id ? 'You' : m.name)).join(', '),
               missing.length === 1 ? tr('hasn’t') : tr('haven’t'),
               from

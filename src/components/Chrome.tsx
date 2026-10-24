@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, onBright, onBrightFill, outline, sticker, textOn, type } from '../theme';
-import { ChatIcon, ChevronDown, DiceIcon, FlameIcon, PinIcon, PlusIcon, SunIcon, UsIcon } from './Icons';
+import { ChatIcon, ChevronDown, DiceIcon, FlameIcon, GearIcon, PinIcon, PlusIcon, SunIcon, UsIcon } from './Icons';
 import { Toast } from '../state/types';
 import { useStore } from '../state/store';
 import { Button } from './ui';
@@ -20,7 +20,7 @@ const TABS: { key: TabKey; label: string; color: string; Icon: typeof SunIcon }[
   { key: 'us', label: tr('Us'), color: colors.violetSoft, Icon: UsIcon },
 ];
 
-export function Header() {
+export function Header({ onSettings }: { onSettings?: () => void }) {
   const { me, group, groups, switchGroup } = useStore();
   const [open, setOpenState] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -56,6 +56,11 @@ export function Header() {
         <View style={[styles.stat, { backgroundColor: colors.sun }]} accessibilityLabel={`${me.points} points this week`}>
           <Text style={[styles.statText, { color: onBright }]}>{tr('{0} pts', me.points)}</Text>
         </View>
+        {onSettings && (
+          <Pressable onPress={onSettings} style={styles.gear} accessibilityRole="button" accessibilityLabel={tr('Settings')} hitSlop={6}>
+            <GearIcon size={19} />
+          </Pressable>
+        )}
       </View>
 
       <Modal visible={open} animationType="none" transparent statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
@@ -206,12 +211,22 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     borderRadius: 999,
     paddingVertical: 7,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     flexShrink: 1,
   },
   groupDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.violet, borderWidth: 2, borderColor: colors.ink },
   groupName: { fontFamily: fonts.display, fontSize: 17, color: colors.ink, flexShrink: 1 },
-  stats: { flexDirection: 'row', gap: 8 },
+  stats: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  gear: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stat: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -220,7 +235,7 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     borderRadius: 999,
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
   },
   statText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   backdrop: { backgroundColor: 'rgba(26, 20, 70, 0.35)' },

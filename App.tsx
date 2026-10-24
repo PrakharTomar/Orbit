@@ -21,6 +21,7 @@ import { ChatScreen } from './src/screens/ChatScreen';
 import { PlansScreen } from './src/screens/PlansScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
 import { UsScreen } from './src/screens/UsScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import { colors, isDark } from './src/theme';
 import { onNotificationTap } from './src/lib/notifications';
 import { installGlobalErrorReporting } from './src/lib/errors';
@@ -56,6 +57,7 @@ function Main() {
   const { status, toast, switchGroup, groups, group, messages, me, members, mode } = useStore();
   const chatUnread = useMemo(() => unreadChat(messages, me.id, members.find((m) => m.id === me.id)?.chatSeenAt ?? null), [messages, me.id, members]);
   const [tab, setTab] = useState<TabKey>('today');
+  const [settingsOpen, setSettingsOpen] = useState(false); // the Settings page (⚙️ in the top bar)
   const { markChatSeen } = useStore();
   // Each return to the chat tab is a new visit; leaving it counts everything there as read.
   // (Counted while rendering, so the chat already knows it's a new visit when it appears.)
@@ -83,6 +85,7 @@ function Main() {
   if (group?.id !== shownGroup) {
     setShownGroup(group?.id);
     if (shownGroup && group?.id && !keepTabOnSwitch.current && tab !== 'today') setTab('today');
+    if (shownGroup && settingsOpen) setSettingsOpen(false); // e.g. after leaving a group from Settings
     keepTabOnSwitch.current = false;
   }
   // Usage for the owner's stats page: opens, minutes, and time on each tab (real accounts only).
@@ -113,7 +116,11 @@ function Main() {
     () =>
       onNotificationTap((d) => {
         if (d.groupId) setTappedGroup(d.groupId);
-        if (d.open === 'stats') requestStats(); // a crash or feedback alert (owners only)
+        if (d.open === 'stats') {
+          // A crash or feedback alert (owners only): the stats button is on the Settings page.
+          setSettingsOpen(true);
+          requestStats();
+        } else if (d.tab) setSettingsOpen(false);
         if (d.tab) {
           if (d.groupId) keepTabOnSwitch.current = true; // a notification picks its own tab, even in another group
           setTab(d.tab);
@@ -133,6 +140,10 @@ function Main() {
   // Android back button: from any tab other than Today, go back to Today; on Today it closes the app as usual.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (status === 'ready' && settingsOpen) {
+        setSettingsOpen(false);
+        return true;
+      }
       if (status === 'ready' && tab !== 'today') {
         setTab('today');
         return true;
@@ -140,7 +151,11 @@ function Main() {
       return false;
     });
     return () => sub.remove();
-  }, [status, tab]);
+  }, [status, tab, settingsOpen]);
+  // Signing out (or leaving your last group) closes Settings.
+  useEffect(() => {
+    if (status !== 'ready') setSettingsOpen(false);
+  }, [status]);
 
   let body: React.ReactNode;
   if (status === 'loading') {
@@ -152,7 +167,7 @@ function Main() {
   } else {
     body = (
       <View style={{ flex: 1 }}>
-        <Header />
+        <Header onSettings={() => setSettingsOpen(true)} />
         <View style={{ flex: 1 }}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
           <Tab name="today" active={tab} seen={seen} visit={visits.today}>
@@ -179,6 +194,7 @@ function Main() {
           </Tab>
         </View>
         <TabBar active={tab} onChange={setTab} badges={{ chat: chatUnread }} />
+        {settingsOpen && <SettingsScreen onClose={() => setSettingsOpen(false)} />}
         <WeeklyCollageMaker />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>

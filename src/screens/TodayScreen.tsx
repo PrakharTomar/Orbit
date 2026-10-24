@@ -107,7 +107,7 @@ export function TodayScreen() {
               <PhotoTile key={m.id} member={m} isMe={m.id === me.id} locked={!posted && m.id !== me.id} onOpen={() => setViewing(m)} />
             ))}
           </Grid>
-          {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>{tr('Invite friends from the Us tab to fill this grid.')}</Text>}
+          {members.length === 1 && <Text style={[type.small, { marginTop: 10 }]}>{tr('Invite friends from ⚙️ Settings to fill this grid.')}</Text>}
         </View>
 
         <ThrowbackCard />

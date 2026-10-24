@@ -33,7 +33,7 @@ function when(at: string): string {
   return isNaN(t) ? '' : `${shortDate(todayIST(t))}, ${timeLabel(at)}`;
 }
 
-/** The button on the Us tab (owners only). Also opens itself when a crash or feedback notification is tapped. */
+/** The button on the Settings page (owners only). Also opens itself when a crash or feedback notification is tapped. */
 export function OwnerStatsEntry() {
   const { mode } = useStore();
   const [owner, setOwner] = useState(false);
@@ -262,7 +262,7 @@ function StatsBody({ s }: { s: OwnerStats }) {
         />
         {s.feedback.length === 0 ? (
           <Card>
-            <Text style={type.small}>Nothing yet. People can send it from the bottom of the Us tab.</Text>
+            <Text style={type.small}>Nothing yet. People can send it from ⚙️ Settings → Feedback.</Text>
           </Card>
         ) : (
           <View style={{ gap: 8 }}>

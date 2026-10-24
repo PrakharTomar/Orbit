@@ -235,7 +235,7 @@ export const HINGLISH: Record<string, string> = {
   'From home': 'Ghar se',
   'From work': 'Office se',
   'Who’s coming? Tap to leave someone out.': 'Kaun aa raha hai? Kisi ko hatane ke liye tap karo.',
-  '{0} {1} added a {2} station yet (Us tab).': '{0} ne abhi tak {2} station add nahi kiya (Us tab).',
+  '{0} {1} added a {2} station yet (⚙️ Settings).': '{0} ne abhi tak {2} station add nahi kiya (⚙️ Settings).',
   'hasn’t': '',
   'haven’t': '',
   'Pick at least two people with a station to find a meeting point.': 'Milne ki jagah dhoondhne ke liye station wale kam se kam do log chuno.',
@@ -494,8 +494,8 @@ export const HINGLISH: Record<string, string> = {
   'Tap the best shot to vote. You can’t vote for your own.': 'Best shot pe tap karke vote do. Apne ko vote nahi de sakte.',
   'Leading: {0}': 'Aage: {0}',
   'Change your shot': 'Apna shot badlo',
-  'Secret Mission needs at least two people in the group. Invite a friend from the Us tab.':
-    'Secret Mission ke liye group mein kam se kam do log chahiye. Us tab se kisi dost ko invite karo.',
+  'Secret Mission needs at least two people in the group. Invite a friend from ⚙️ Settings.':
+    'Secret Mission ke liye group mein kam se kam do log chahiye. ⚙️ Settings se kisi dost ko invite karo.',
   'Your target: {0}': 'Tumhara target: {0}',
   'Tap to hide. Don’t get caught!': 'Chhupane ke liye tap karo. Pakde mat jaana!',
   'Tap to see your secret mission': 'Apna secret mission dekhne ke liye tap karo',
@@ -755,7 +755,7 @@ export const HINGLISH: Record<string, string> = {
   'Post before midnight to start your streak.': 'Streak shuru karne ke liye midnight se pehle post karo.',
   'Today’s photos': 'Aaj ki photos',
   'Post yours to unblur everyone else’s.': 'Sabki photos unblur karne ke liye apni daalo.',
-  'Invite friends from the Us tab to fill this grid.': 'Ye grid bharne ke liye Us tab se dosto ko invite karo.',
+  'Invite friends from ⚙️ Settings to fill this grid.': 'Ye grid bharne ke liye ⚙️ Settings se dosto ko invite karo.',
   'Game of the day': 'Aaj ka game',
   'Show less': 'Kam dikhao',
   'Yesterday’s collage and coming up': 'Kal ka collage aur aage kya hai',
@@ -1174,7 +1174,7 @@ export const HINGLISH: Record<string, string> = {
   'One minute earlier': 'Ek minute pehle',
   'One minute later': 'Ek minute baad',
   'for any minute': 'koi bhi minute',
-  // Feedback (Us tab)
+  // Feedback (Settings)
   Feedback: 'Feedback',
   'How’s Orbit working for you?': 'Orbit kaisa chal raha hai?',
   'Something broken, confusing, or something you love? Tell us.': 'Kuch toota, samajh nahi aaya, ya kuch bahut pasand aaya? Batao.',
@@ -1187,4 +1187,9 @@ export const HINGLISH: Record<string, string> = {
   'Pick some stars or write a few words': 'Star chuno ya kuch likho',
   'That’s a bit long. Keep it under 1000 characters': 'Thoda lamba hai. 1000 characters se kam rakho',
   'Thanks, that’s plenty for today! Send more tomorrow': 'Thanks, aaj ke liye kaafi hai! Kal aur bhejna',
+  // Daily questions (written in English; these are the Hinglish versions)
+  'What was the most pointless meeting or class you sat through today?': 'Aaj ki sabse bakwaas meeting ya class kaunsi thi?',
+  'What was your biggest win today, even a small one?': 'Aaj ka sabse bada achievement, chhota hi sahi?',
+  'What did you spend the most money on this month?': 'Kis cheez pe sabse zyada paisa udaya is month?',
+  Account: 'Account',
 };

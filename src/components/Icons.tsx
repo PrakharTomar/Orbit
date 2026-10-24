@@ -143,3 +143,25 @@ export function BellIcon({ size = 18, color = colors.ink }: Props) {
     </Svg>
   );
 }
+
+export function GearIcon({ size = 20, color = colors.ink }: Props) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M10.3 3.2h3.4l.5 2.4 1.7.9 2.3-.9 1.7 2.9-1.8 1.6v2l1.8 1.6-1.7 2.9-2.3-.9-1.7.9-.5 2.4h-3.4l-.5-2.4-1.7-.9-2.3.9-1.7-2.9 1.8-1.6v-2L4.1 8.5l1.7-2.9 2.3.9 1.7-.9z"
+        stroke={color}
+        fill="none"
+        {...stroke}
+      />
+      <Circle cx={12} cy={12} r={2.8} stroke={color} fill="none" {...stroke} />
+    </Svg>
+  );
+}
+
+export function BackIcon({ size = 22, color = colors.ink }: Props) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M15 5l-7 7 7 7" stroke={color} fill="none" {...stroke} strokeWidth={2.8} />
+    </Svg>
+  );
+}
