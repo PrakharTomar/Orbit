@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Orbit · Privacy policy</title>
+<meta name="description" content="How Orbit, the friend-group app, handles your data." />
+<style>
+  :root { --paper: #F3F0FF; --ink: #1A1446; --soft: #5A5287; --violet: #6B4EFF; --card: #FFFFFF; }
+  @media (prefers-color-scheme: dark) { :root { --paper: #12102A; --ink: #F1EEFF; --soft: #B7B0DA; --violet: #9C88FF; --card: #1E1940; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 8px 0 4px; }
+  h2 { font-size: 20px; margin: 28px 0 6px; }
+  p, li { color: var(--ink); }
+  .muted { color: var(--soft); font-size: 14px; }
+  .card { background: var(--card); border: 2px solid var(--ink); border-radius: 18px; padding: 16px 18px; margin-top: 20px; }
+  a { color: var(--violet); }
+  ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="muted"><a href="/">← Orbit</a></p>
+  <h1>Privacy policy</h1>
+  <p class="muted">Last updated 24 October 2026</p>
+
+  <div class="card">
+    <p><strong>In short:</strong> Orbit is a small app for friend groups. What you share in Orbit is seen only by the people in your group. We don't sell your data, show ads, or use it for anything other than running the app.</p>
+  </div>
+
+  <h2>What Orbit collects</h2>
+  <ul>
+    <li><strong>Your Google account basics</strong> when you sign in: your name and email address. Orbit doesn't get your Google password or anything else from your Google account.</li>
+    <li><strong>What you add to the app:</strong> daily photos, chat messages, photos and voice notes in chat, game answers, plans, polls, reminders, reactions, your birthday and metro stations if you add them.</li>
+    <li><strong>A notification token</strong> for your phone, so Orbit can send you notifications.</li>
+    <li><strong>Crash reports:</strong> if the app hits an error, a short technical report (what went wrong, app version, phone type) is saved so it can be fixed. It doesn't include your messages or photos.</li>
+  </ul>
+
+  <h2>Who can see it</h2>
+  <p>Everything you share is visible only to the members of the group you share it in. Some things are private to you (for example your secret word in a game until it's over). Orbit's developer can access the stored data only to run and fix the app.</p>
+
+  <h2>Where it's stored, and for how long</h2>
+  <ul>
+    <li>Data is stored with Supabase (database and file storage). Notifications are delivered through Expo and Google Firebase Cloud Messaging.</li>
+    <li>Daily photos are deleted after about two to four weeks, once they've been made into the group's weekly collage.</li>
+    <li>Chat photos, voice notes and collages are deleted after a year. Voice notes in games are deleted after a week.</li>
+    <li>Other content stays until you or your group delete it, or you delete your account.</li>
+  </ul>
+
+  <h2>Your choices</h2>
+  <ul>
+    <li>You can delete your own messages, leave a group, block people and report content inside the app.</li>
+    <li>You can delete your account in the app (Us → Settings → Delete my account). This removes your profile, sign-in and most of what you've shared (daily photos, game answers, votes and so on). Messages you sent in a group chat stay in that chat for the group, without your name.</li>
+    <li>You can turn notifications off in the app or in your phone's settings.</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>Orbit isn't meant for children under 13.</p>
+
+  <h2>Changes and contact</h2>
+  <p>If this policy changes, the new version will be posted on this page. For questions, contact Orbit's developer at the support email shown on Orbit's Google sign-in screen.</p>
+</main>
+</body>
+</html>
