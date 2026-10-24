@@ -13,7 +13,8 @@ import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { StoreProvider, useStore } from './src/state/store';
 import { unreadChat } from './src/state/unread';
 import { Header, TabBar, TabKey, ToastBanner } from './src/components/Chrome';
-import { UpdateBanner } from './src/components/UpdateBanner';
+import { Release, UpdateBanner, UpdateCard } from './src/components/UpdateBanner';
+import releaseNotes from './public/release-notes.json';
 import { SignInScreen } from './src/screens/SignInScreen';
 import { GroupSetupScreen } from './src/screens/GroupSetupScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
@@ -239,6 +240,17 @@ export default function App() {
     return (
       <View style={[styles.root, { justifyContent: 'center' }]}>
         <OrbitRing members={all} meId={ME} />
+      </View>
+    );
+  }
+
+  // Web only: the "what's new" update card with this version's notes (for checking the design).
+  if (loaded && Platform.OS === 'web' && typeof location !== 'undefined' && location.search.includes('whatsnew-preview')) {
+    return (
+      <View style={[styles.root, { justifyContent: 'flex-end' }]}>
+        <View style={{ width: '100%', maxWidth: 440, flex: 1 }}>
+          <UpdateCard notes={[...releaseNotes.releases].reverse() as Release[]} small={false} onLater={() => {}} onOpen={() => {}} onRestart={() => {}} />
+        </View>
       </View>
     );
   }

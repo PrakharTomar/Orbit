@@ -1192,4 +1192,13 @@ export const HINGLISH: Record<string, string> = {
   'What was your biggest win today, even a small one?': 'Aaj ka sabse bada achievement, chhota hi sahi?',
   'What did you spend the most money on this month?': 'Kis cheez pe sabse zyada paisa udaya is month?',
   Account: 'Account',
+  // Update card
+  'What’s new': 'Kya naya hai',
+  'New': 'Naya',
+  'Better': 'Behtar',
+  'Fixed': 'Theek kiya',
+  'A fresh Orbit is ready': 'Naya Orbit tayyar hai',
+  'Here’s what changed. Restart to get it.': 'Ye badla hai. Restart karke le lo.',
+  'Restart and update': 'Restart karke update karo',
+  'Later': 'Baad mein',
 };

@@ -1,3 +1,11 @@
+# Orbit: house rules (read first)
+
+- **Every automatic update gets release notes.** Before pushing app changes to `main`, add the next
+  release to `public/release-notes.json` (next `id`, today's date, a short `title`, and `added` /
+  `changed` / `fixed` items in plain words, each `{ "en": ..., "hi": ... }`). Phones show these above
+  the Restart button (`src/components/UpdateBanner.tsx`). Notes describe what users will notice, not code.
+- Orbit doesn't use Expo Router: navigation is the five tabs in `App.tsx` (and the Settings page).
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
