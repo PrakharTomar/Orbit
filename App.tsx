@@ -1,6 +1,6 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { reduceMotion } from './src/lib/motion';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -41,90 +41,69 @@ import { OrbitRing } from './src/components/OrbitRing';
 
 installGlobalErrorReporting();
 
-const TAB_ORDER: TabKey[] = ['today', 'chat', 'plans', 'play', 'us'];
-
 /**
- * One tab: mounted on first visit, then kept (frozen while you're on another tab). When it comes back
- * on screen it glides in a little from the side you're moving towards and fades up, so switching
- * tabs feels smooth instead of jumping.
+ * One tab: mounted on first visit, then kept (frozen while you're on another tab). Switching tabs
+ * cross-fades: the tab you leave fades out on top while the new one fades in underneath.
  */
-function Tab({
-  name,
-  active,
-  from,
-  seen,
-  visit,
-  children,
-}: {
-  name: TabKey;
-  active: TabKey;
-  from: TabKey;
-  seen: Set<TabKey>;
-  visit: number;
-  children: React.ReactNode;
-}) {
+function Tab({ name, active, seen, visit, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; visit: number; children: React.ReactNode }) {
   const on = name === active;
-  const show = useRef(new Animated.Value(1)).current;
-  const dir = Math.sign(TAB_ORDER.indexOf(name) - TAB_ORDER.indexOf(from)); // +1: coming from a tab on the left
-  const wasOn = useRef(on);
-  // Set before the frame is drawn, so the tab never flashes in at full strength first.
+  const fade = useRef(new Animated.Value(1)).current;
+  // Worked out while rendering, so the tab you leave never disappears for a frame before fading.
+  const [wasOn, setWasOn] = useState(on);
+  const [leaving, setLeaving] = useState(false);
+  if (wasOn !== on) {
+    setWasOn(on);
+    setLeaving(!on && !reduceMotion());
+  }
   useLayoutEffect(() => {
-    if (on && !wasOn.current && !reduceMotion()) {
-      show.setValue(0);
-      Animated.timing(show, { toValue: 1, duration: 230, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    if (reduceMotion()) {
+      fade.setValue(1);
+      return;
     }
-    wasOn.current = on;
-  }, [on, show]);
-  if (!on && !seen.has(name)) return null;
+    if (on) {
+      fade.setValue(0);
+      Animated.timing(fade, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    } else if (leaving) {
+      Animated.timing(fade, { toValue: 0, duration: 160, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
+        if (finished) setLeaving(false);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on]);
+  if (!on && !leaving && !seen.has(name)) return null;
+  const style = on ? { flex: 1, opacity: fade } : leaving ? [StyleSheet.absoluteFill, { opacity: fade, zIndex: 1 }] : { display: 'none' as const };
   return (
-    <Animated.View
-      style={
-        on
-          ? {
-              flex: 1,
-              opacity: show.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
-              transform: [{ translateX: show.interpolate({ inputRange: [0, 1], outputRange: [dir * 28, 0] }) }],
-            }
-          : { display: 'none' }
-      }
-    >
-      <Freeze freeze={!on}>
+    <Animated.View style={style} pointerEvents={leaving ? 'none' : 'auto'}>
+      <Freeze freeze={!on && !leaving}>
         <TabVisit.Provider value={visit}>{children}</TabVisit.Provider>
       </Freeze>
     </Animated.View>
   );
 }
 
-/** The Settings page slides in from the right over the tabs, and back out when you leave it. */
-function SlideOver({ open, children }: { open: boolean; children: React.ReactNode }) {
-  const { width } = useWindowDimensions();
-  const x = useRef(new Animated.Value(open ? 0 : 1)).current;
+/** The Settings page fades in over the tabs, and fades away when you leave it. */
+function FadeOver({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const fade = useRef(new Animated.Value(open ? 1 : 0)).current;
   const [mounted, setMounted] = useState(open);
   useEffect(() => {
     if (open) setMounted(true);
     if (reduceMotion()) {
-      x.setValue(open ? 0 : 1);
+      fade.setValue(open ? 1 : 0);
       if (!open) setMounted(false);
       return;
     }
-    Animated.timing(x, {
-      toValue: open ? 0 : 1,
-      duration: open ? 280 : 220,
-      easing: open ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+    Animated.timing(fade, {
+      toValue: open ? 1 : 0,
+      duration: open ? 220 : 160,
+      easing: open ? Easing.out(Easing.quad) : Easing.in(Easing.quad),
       useNativeDriver: true,
     }).start(({ finished }) => {
       if (finished && !open) setMounted(false);
     });
-  }, [open, x]);
+  }, [open, fade]);
   if (!mounted) return null;
-  const w = Math.min(width, 440);
   return (
-    <Animated.View
-      style={[
-        StyleSheet.absoluteFill,
-        { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, w] }) }] },
-      ]}
-    >
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]} pointerEvents={open ? 'auto' : 'none'}>
       {children}
     </Animated.View>
   );
@@ -141,9 +120,7 @@ function Main() {
   // Every tab counts its visits: coming back to one starts it fresh (at the top; the chat at the newest message).
   const [visits, setVisits] = useState<Record<TabKey, number>>({ today: 0, chat: 0, plans: 0, play: 0, us: 0 });
   const [visitTab, setVisitTab] = useState(tab);
-  const [fromTab, setFromTab] = useState(tab); // the tab you just left (which way the new one glides in)
   if (visitTab !== tab) {
-    setFromTab(visitTab);
     setVisitTab(tab);
     setVisits((v) => ({ ...v, [tab]: v[tab] + 1 }));
   }
@@ -249,10 +226,10 @@ function Main() {
         <Header onSettings={() => setSettingsOpen(true)} />
         <View style={{ flex: 1 }}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
-          <Tab name="today" active={tab} from={fromTab} seen={seen} visit={visits.today}>
+          <Tab name="today" active={tab} seen={seen} visit={visits.today}>
             <TodayScreen />
           </Tab>
-          <Tab name="chat" active={tab} from={fromTab} seen={seen} visit={visits.chat}>
+          <Tab name="chat" active={tab} seen={seen} visit={visits.chat}>
             <ChatScreen
               key={group?.id}
               active={tab === 'chat'}
@@ -262,20 +239,20 @@ function Main() {
               onOpenPlay={() => setTab('play')}
             />
           </Tab>
-          <Tab name="plans" active={tab} from={fromTab} seen={seen} visit={visits.plans}>
+          <Tab name="plans" active={tab} seen={seen} visit={visits.plans}>
             <PlansScreen />
           </Tab>
-          <Tab name="play" active={tab} from={fromTab} seen={seen} visit={visits.play}>
+          <Tab name="play" active={tab} seen={seen} visit={visits.play}>
             <PlayScreen onPlay={() => setTab('today')} />
           </Tab>
-          <Tab name="us" active={tab} from={fromTab} seen={seen} visit={visits.us}>
+          <Tab name="us" active={tab} seen={seen} visit={visits.us}>
             <UsScreen />
           </Tab>
         </View>
         <TabBar active={tab} onChange={setTab} badges={{ chat: chatUnread }} />
-        <SlideOver open={settingsOpen}>
+        <FadeOver open={settingsOpen}>
           <SettingsScreen onClose={() => setSettingsOpen(false)} />
-        </SlideOver>
+        </FadeOver>
         <WeeklyCollageMaker />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>
