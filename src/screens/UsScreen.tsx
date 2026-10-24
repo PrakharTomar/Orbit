@@ -36,14 +36,22 @@ export function UsScreen() {
   useScrollTopOnVisit(scroll);
   const offset = useRef(0);
   const keyboardRoom = useKeyboardScroll(scroll, offset); // room for the keyboard under a text box
-  const { members, me, reminders, group } = useStore();
+  const { members, me, reminders, group, removeReminder, isAdmin, busy } = useStore();
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const ranked = [...members].sort((a, b) => b.points - a.points || b.streak - a.streak);
   const byId = (id: string) => members.find((m) => m.id === id) ?? UNKNOWN_MEMBER;
   const topStreak = [...members].sort((a, b) => b.streak - a.streak)[0];
 
   return (
-    <ScrollView ref={scroll} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      ref={scroll}
+      onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={32}
+      contentContainerStyle={styles.page}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={type.hero}>{tr('Us')}</Text>
       <View style={{ marginTop: 10 }}>
         <HomeScreenTip />
@@ -119,7 +127,32 @@ export function UsScreen() {
                     <BellIcon size={14} color={colors.inkSoft} />
                     <Text style={type.small}>{tr('{0} at {1}', REPEAT_LABEL[r.repeat], clock(r.time))}</Text>
                   </View>
+                  {cancelling === r.id && (
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                      <Button
+                        label={tr('Yes, cancel it')}
+                        small
+                        disabled={busy}
+                        onPress={async () => {
+                          await removeReminder(r.id);
+                          setCancelling(null);
+                        }}
+                      />
+                      <Button label={tr('Keep it')} small variant="secondary" onPress={() => setCancelling(null)} />
+                    </View>
+                  )}
                 </View>
+                {(r.setBy === me.id || isAdmin) && cancelling !== r.id && (
+                  <Pressable
+                    onPress={() => setCancelling(r.id)}
+                    style={styles.cancelReminder}
+                    accessibilityRole="button"
+                    accessibilityLabel={tr('Cancel reminder: {0}', r.title)}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.cancelReminderText}>✕</Text>
+                  </Pressable>
+                )}
               </Card>
             );
           })}
@@ -460,6 +493,18 @@ const styles = StyleSheet.create({
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   code: { fontFamily: fonts.display, fontSize: 36, letterSpacing: 8, color: colors.ink, textAlign: 'center' },
   reminder: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
+  cancelReminder: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+    alignSelf: 'flex-start',
+  },
+  cancelReminderText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   days: {
     width: 58,
     height: 58,

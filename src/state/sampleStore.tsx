@@ -30,7 +30,7 @@ import {
   LiveRound,
   BucketItem,
   GiftPool,
-  PRICES,
+  shopPrice,
   Reaction,
   Shop,
   Member,
@@ -610,11 +610,12 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       buy: async (item, arg) => {
         const me = members.find((m) => m.id === ME)!;
         key.current += 1;
-        if (me.total < PRICES[item]) {
-          setToast({ key: key.current, text: tr('You need {0} points (you have {1})', PRICES[item], me.total), kind: 'error' });
+        const price = shopPrice(item, arg);
+        if (me.total < price) {
+          setToast({ key: key.current, text: tr('You need {0} points (you have {1})', price, me.total), kind: 'error' });
           return false;
         }
-        setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, total: m.total - PRICES[item], title: item === 'title' ? arg : m.title } : m)));
+        setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, total: m.total - price, title: item === 'title' ? arg : m.title } : m)));
         setShop((s) =>
           item === 'freeze'
             ? { ...s, freezes: s.freezes + 1 }
@@ -718,6 +719,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       addReminder: async (r) => {
         setReminders((rs) => [...rs, { ...r, id: `r${Date.now()}`, setBy: ME }].sort((a, b) => a.dueDate.localeCompare(b.dueDate)));
       },
+      removeReminder: async (id) => setReminders((rs) => rs.filter((r) => r.id !== id)),
       pledges,
       makePledge: async (body, deadline) => {
         const now = Date.now();

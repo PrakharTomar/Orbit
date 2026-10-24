@@ -89,5 +89,27 @@ check('freeze applied overnight', used === 1);
 check('streak survives with the freeze', (await admin(`select public.photo_streak($1,$2) s`, [g.id, A])).rows[0].s === 3);
 check('a second run does not use another', (await admin(`select private.apply_streak_freezes() n`)).rows[0].n === 0);
 check('B (no streak) keeps nothing used', (await admin(`select count(*)::int n from public.streak_freezes where user_id=$1`, [B])).rows[0].n === 0);
+
+// New titles: each has its own price; the old ones are gone; re-buying after the reset works.
+await give(B, 200, 'b1');
+let b0 = await bal(B);
+check('Chai Sommelier costs 30', !(await fails(B, `select public.shop_buy($1,'title','Chai Sommelier')`, [g.id])) && (await bal(B)) === b0 - 30);
+b0 = await bal(B);
+check('Delulu CEO costs 120', !(await fails(B, `select public.shop_buy($1,'title','Delulu CEO')`, [g.id])) && (await bal(B)) === b0 - 120);
+check('The Final Boss (250) needs enough points', await fails(B, `select public.shop_buy($1,'title','The Final Boss')`, [g.id]));
+check('retired titles can’t be bought', await fails(B, `select public.shop_buy($1,'title','Meme Lord')`, [g.id]));
+check('only the newest title is worn', (await admin(`select title from public.member_titles where user_id=$1 and active`, [B])).rows.map((r) => r.title).join() === 'Delulu CEO');
+await admin(`delete from public.member_titles where user_id = $1 and title = 'Chai Sommelier'`, [B]);
+check('a title bought before can be bought again after a reset', !(await fails(B, `select public.shop_buy($1,'title','Chai Sommelier')`, [g.id])));
+
+// Reminders: the person who set it, or an admin, can cancel it.
+const rem = async (who) => (await as(who, `insert into public.reminders (group_id, created_by, title, due_date) values ($1,$2,'Rent',current_date + 3) returning id`, [g.id, who])).rows[0].id;
+const r1 = await rem(B);
+check('others can’t cancel your reminder', (await as(C, `delete from public.reminders where id = $1 returning id`, [r1])).rows.length === 0);
+check('you can cancel your own', (await as(B, `delete from public.reminders where id = $1 returning id`, [r1])).rows.length === 1);
+const r2 = await rem(B);
+check('an admin can cancel anyone’s', (await as(A, `delete from public.reminders where id = $1 returning id`, [r2])).rows.length === 1);
+const r3 = await rem(A);
+check('a member can’t cancel an admin’s', (await as(B, `delete from public.reminders where id = $1 returning id`, [r3])).rows.length === 0);
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2016,6 +2016,13 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
             .insert({ group_id: gid, created_by: uid, title: r.title, due_date: r.dueDate, repeat: r.repeat, remind_at: r.time });
           if (error) throw error;
         }),
+      removeReminder: (id) =>
+        act(async () => {
+          const { data: gone, error } = await db().from('reminders').delete().eq('id', id).select('id');
+          if (error) throw error;
+          if (!gone?.length) throw new Error(tr('Only the person who set it (or an admin) can cancel it'));
+          show(tr('Reminder cancelled'), 'points');
+        }),
     };
   }, [
     authChecked,

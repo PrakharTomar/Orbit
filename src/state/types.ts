@@ -14,18 +14,37 @@ export type Reaction = { memberId: string; emoji: Emoji };
 export type ReplyRef =
   { kind: 'message'; id: string; memberId: string; text: string } | { kind: 'post'; id: string; memberId: string; photo: ImageSourcePropType | null };
 
+// Titles in the points shop, cheapest first (the database has the same list and prices).
 export const TITLES = [
-  'Chai Sommelier',
-  'Plan Wizard',
-  'Night Owl',
-  'Meme Lord',
-  'Main Character',
-  'Snack Scout',
-  'Metro Navigator',
-  'Hype Machine',
+  { name: 'Chai Sommelier', price: 30 },
+  { name: 'Night Owl', price: 30 },
+  { name: 'Snack Bandit', price: 30 },
+  { name: 'Meme Dealer', price: 40 },
+  { name: 'Metro Navigator', price: 40 },
+  { name: 'Professional Overthinker', price: 50 },
+  { name: 'Certified Yapper', price: 50 },
+  { name: 'Plan Dodger', price: 50 },
+  { name: 'Reply Pending', price: 60 },
+  { name: 'Side Quest Specialist', price: 60 },
+  { name: 'Ghost Mode', price: 60 },
+  { name: 'Last Seen Legend', price: 70 },
+  { name: 'Plot Twist', price: 80 },
+  { name: 'Night Shift Legend', price: 80 },
+  { name: 'Main Character Energy', price: 100 },
+  { name: 'Chaos Coordinator', price: 100 },
+  { name: 'Delulu CEO', price: 120 },
+  { name: 'The Lore Keeper', price: 120 },
+  { name: 'Certified Menace', price: 150 },
+  { name: 'Unhinged Royalty', price: 180 },
+  { name: 'The Final Boss', price: 250 },
 ] as const;
-export const PRICES = { freeze: 60, title: 40, pick: 100 } as const;
-export type ShopItem = keyof typeof PRICES;
+export const PRICES = { freeze: 60, pick: 100 } as const;
+export type ShopItem = 'freeze' | 'title' | 'pick';
+/** What something in the points shop costs (a title's own price). */
+export function shopPrice(item: ShopItem, arg?: string | null): number {
+  if (item === 'title') return TITLES.find((t) => t.name === arg)?.price ?? 0;
+  return PRICES[item];
+}
 /** What you've bought with points, and who picked which upcoming game. */
 export type Shop = {
   freezes: number; // unused streak freezes you hold (max 2)
@@ -406,6 +425,7 @@ export type Store = {
 
   reminders: Reminder[];
   addReminder: (r: Omit<Reminder, 'id' | 'setBy'>) => Promise<void>;
+  removeReminder: (id: string) => Promise<void>; // the person who set it, or an admin
 
   pledges: Pledge[]; // newest first: open ones plus recently settled
   makePledge: (body: string, deadline: string) => Promise<void>;
