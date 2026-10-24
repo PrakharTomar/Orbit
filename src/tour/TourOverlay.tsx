@@ -24,14 +24,16 @@ async function locate(step: TourStep, H: number): Promise<Rect | null> {
   const shown = Math.min(r.h, H * 0.38);
   if (scroller && (r.y < top || r.y + shown > bottom)) {
     scroller.scrollTo(scroller.offset() + r.y - 140);
-    // Wait until the scroll has settled (the spot stops moving), then use where it ended up.
-    let last = r.y;
-    for (let n = 0; n < 12; n++) {
-      await wait(n === 0 ? 260 : 110);
+    // Wait until the scroll has settled, then use where the spot ended up. (On Android the scroll starts
+    // a moment later, so "hasn't moved yet" mustn't count as settled: give it at least ~0.5 s, then
+    // wait for two readings in a row that agree.)
+    let last = Number.NaN;
+    for (let n = 0; n < 16; n++) {
+      await wait(140);
       const now = await measureSpot(step.target);
       if (!now) return null;
       r = now;
-      if (Math.abs(now.y - last) < 1) break;
+      if (n >= 3 && Math.abs(now.y - last) < 1) break;
       last = now.y;
     }
   }
