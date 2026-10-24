@@ -58,7 +58,7 @@ export function Header({ onSettings }: { onSettings?: () => void }) {
         </View>
         {onSettings && (
           <Pressable onPress={onSettings} style={styles.gear} accessibilityRole="button" accessibilityLabel={tr('Settings')} hitSlop={6}>
-            <GearIcon size={19} />
+            <GearIcon size={20} />
           </Pressable>
         )}
       </View>
