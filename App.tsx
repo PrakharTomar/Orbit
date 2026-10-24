@@ -61,10 +61,10 @@ function Tab({ name, active, seen, visit, children }: { name: TabKey; active: Ta
       return;
     }
     if (on) {
-      fade.setValue(0);
-      Animated.timing(fade, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      fade.setValue(0.15); // starts just visible, so the new tab shows up straight away
+      Animated.timing(fade, { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     } else if (leaving) {
-      Animated.timing(fade, { toValue: 0, duration: 160, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
+      Animated.timing(fade, { toValue: 0, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
         if (finished) setLeaving(false);
       });
     }
@@ -94,8 +94,8 @@ function FadeOver({ open, children }: { open: boolean; children: React.ReactNode
     }
     Animated.timing(fade, {
       toValue: open ? 1 : 0,
-      duration: open ? 220 : 160,
-      easing: open ? Easing.out(Easing.quad) : Easing.in(Easing.quad),
+      duration: open ? 150 : 110,
+      easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start(({ finished }) => {
       if (finished && !open) setMounted(false);
