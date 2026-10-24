@@ -27,22 +27,46 @@ const AWARDS: Award[] = [
   { title: tr('Promise keeper'), key: 'pledgesKept', unit: (n) => tr('{0} pledge{1} kept', n, n === 1 ? '' : 's') },
 ];
 
+// Wrapped numbers are refreshed at most every 10 minutes (not on every new message or photo). They're
+// kept here between visits, so coming back to the Us tab shows them straight away.
+const REFRESH = 10 * 60 * 1000;
+const cache = new Map<string, { at: number; w: Wrapped | null }>();
+
 export function WrappedSection() {
   const { today, loadWrapped, group } = useStore();
   // In the first week of a month, last month's Wrapped leads; otherwise this month so far.
   const early = Number(today.slice(8)) <= 7;
   const [which, setWhich] = useState<'this' | 'last'>(early ? 'last' : 'this');
-  const [data, setData] = useState<Wrapped | null | 'loading'>('loading');
   const day = which === 'this' ? today : lastMonthDay(today);
+  const key = `${group?.id ?? ''}|${day.slice(0, 7)}`;
+  const [data, setData] = useState<Wrapped | null | 'loading'>(() => cache.get(key)?.w ?? 'loading');
+  // The store hands out a new loadWrapped whenever anything changes; only the latest one is used, and
+  // a change on its own doesn't trigger a reload.
+  const load = useRef(loadWrapped);
+  load.current = loadWrapped;
 
   useEffect(() => {
     let live = true;
-    setData('loading');
-    loadWrapped(day).then((w) => live && setData(w));
+    const fetchNow = () =>
+      load.current(day).then((got) => {
+        const w = got ?? cache.get(key)?.w ?? null; // a failed refresh (no internet) keeps the last numbers
+        cache.set(key, { at: Date.now(), w });
+        if (live) setData(w);
+      });
+    const hit = cache.get(key);
+    if (hit) setData(hit.w);
+    else setData('loading');
+    // Fetch now only if there's nothing yet or it's over 10 minutes old; then every 10 minutes while shown.
+    let timer = setTimeout(function tick() {
+      fetchNow().finally(() => {
+        if (live) timer = setTimeout(tick, REFRESH);
+      });
+    }, hit ? Math.max(0, hit.at + REFRESH - Date.now()) : 0);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-  }, [day, group?.id, loadWrapped]);
+  }, [key, day]);
 
   const thisName = monthName(today.slice(0, 7));
   const lastName = monthName(lastMonthDay(today).slice(0, 7));

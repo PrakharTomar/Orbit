@@ -55,6 +55,20 @@
           "hi": "Saaf settings icon, aur tabs fir se turant badalte hain"
         }
       ]
+    },
+    {
+      "id": 3,
+      "date": "2026-10-24",
+      "title": {
+        "en": "Calmer Group Wrapped",
+        "hi": "Shaant Group Wrapped"
+      },
+      "changed": [
+        {
+          "en": "Group Wrapped now refreshes every 10 minutes instead of on every new message, and shows up instantly when you come back",
+          "hi": "Group Wrapped ab har message pe nahi, har 10 minute mein update hota hai, aur wapas aane pe turant dikhta hai"
+        }
+      ]
     }
   ]
 }
