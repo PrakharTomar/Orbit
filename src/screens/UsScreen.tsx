@@ -267,15 +267,7 @@ function AddReminder({ onDone }: { onDone: () => void }) {
         ]}
       />
       <Text style={[type.bodyStrong, { marginTop: 12, marginBottom: 6 }]}>{tr('At')}</Text>
-      <Options
-        value={time}
-        onChange={setTime}
-        options={[
-          ['09:00', '9 am'],
-          ['18:00', '6 pm'],
-          ['21:00', '9 pm'],
-        ]}
-      />
+      <TimePicker value={time} onChange={setTime} />
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
         <Button
@@ -452,6 +444,66 @@ function Row({ label, onPress, danger }: { label: string; onPress: () => void; d
   );
 }
 
+/** Pick any time: hour 1–12, minute 0–59 (quick 5-minute steps plus ±1), and am/pm. Value is "HH:MM" (24-hour). */
+function TimePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [h24, m] = value.split(':').map(Number);
+  const pm = h24 >= 12;
+  const h12 = h24 % 12 || 12;
+  const set = (hour12: number, minute: number, isPm: boolean) => {
+    const h = (hour12 % 12) + (isPm ? 12 : 0);
+    onChange(`${String(h).padStart(2, '0')}:${String((minute + 60) % 60).padStart(2, '0')}`);
+  };
+  const chip = (on: boolean) => [styles.timeChip, on && { backgroundColor: colors.violet, borderColor: colors.violet }];
+  const chipText = (on: boolean) => [styles.timeChipText, on && { color: colors.onAccent }];
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={styles.timeShow}>
+        <Text style={styles.timeBig}>
+          {h12}:{String(m).padStart(2, '0')}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {[false, true].map((isPm) => (
+            <Pressable
+              key={String(isPm)}
+              onPress={() => set(h12, m, isPm)}
+              style={chip(pm === isPm)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: pm === isPm }}
+            >
+              <Text style={chipText(pm === isPm)}>{isPm ? 'PM' : 'AM'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      <Text style={type.small}>{tr('Hour')}</Text>
+      <View style={styles.timeGrid}>
+        {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
+          <Pressable key={h} onPress={() => set(h, m, pm)} style={chip(h === h12)} accessibilityRole="button" accessibilityLabel={`${h} o'clock`}>
+            <Text style={chipText(h === h12)}>{h}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={type.small}>{tr('Minute')}</Text>
+      <View style={styles.timeGrid}>
+        {Array.from({ length: 12 }, (_, i) => i * 5).map((mm) => (
+          <Pressable key={mm} onPress={() => set(h12, mm, pm)} style={chip(mm === m)} accessibilityRole="button" accessibilityLabel={`${mm} minutes`}>
+            <Text style={chipText(mm === m)}>:{String(mm).padStart(2, '0')}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Pressable onPress={() => set(h12, m - 1, pm)} style={chip(false)} accessibilityRole="button" accessibilityLabel={tr('One minute earlier')}>
+          <Text style={chipText(false)}>−1 min</Text>
+        </Pressable>
+        <Pressable onPress={() => set(h12, m + 1, pm)} style={chip(false)} accessibilityRole="button" accessibilityLabel={tr('One minute later')}>
+          <Text style={chipText(false)}>+1 min</Text>
+        </Pressable>
+        <Text style={type.small}>{tr('for any minute')}</Text>
+      </View>
+    </View>
+  );
+}
+
 function Options<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -475,6 +527,20 @@ function Options<T extends string>({ value, onChange, options }: { value: T; onC
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40 },
+  timeShow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  timeBig: { fontFamily: fonts.display, fontSize: 34, color: colors.ink },
+  timeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  timeChip: {
+    minWidth: 44,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.ink,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    backgroundColor: colors.card,
+  },
+  timeChipText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
   board: { backgroundColor: colors.card, borderRadius: 24, borderWidth: outline, borderColor: colors.ink, overflow: 'hidden' },
   rankRow: {
     flexDirection: 'row',

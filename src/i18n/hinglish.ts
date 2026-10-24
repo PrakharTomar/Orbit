@@ -1169,4 +1169,9 @@ export const HINGLISH: Record<string, string> = {
   'Reminder cancelled': 'Reminder cancel ho gaya',
   'Only the person who set it (or an admin) can cancel it': 'Sirf set karne wala (ya admin) hi cancel kar sakta hai',
   'That title isn’t in the shop': 'Yeh title shop mein nahi hai',
+  'Hour': 'Ghanta',
+  'Minute': 'Minute',
+  'One minute earlier': 'Ek minute pehle',
+  'One minute later': 'Ek minute baad',
+  'for any minute': 'koi bhi minute',
 };
