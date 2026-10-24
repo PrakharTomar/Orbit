@@ -20,6 +20,8 @@ import { AppearanceCard } from '../components/Appearance';
 import { ProfileCard } from '../components/ProfileCard';
 import { WidgetCard } from '../components/WidgetCard';
 import { BirthdaysSection } from '../components/Birthdays';
+import { FeedbackCard } from '../components/Feedback';
+import { OwnerStatsEntry } from '../components/OwnerStats';
 import { Reminder, UNKNOWN_MEMBER } from '../state/types';
 import { colors, fonts, onBright, outline, sticker, type } from '../theme';
 import { tr } from '../lib/i18n';
@@ -53,6 +55,7 @@ export function UsScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <Text style={type.hero}>{tr('Us')}</Text>
+      <OwnerStatsEntry />
       <View style={{ marginTop: 10 }}>
         <HomeScreenTip />
       </View>
@@ -186,6 +189,11 @@ export function UsScreen() {
       </View>
 
       <Settings />
+
+      <View style={{ marginTop: 36 }}>
+        <SectionTitle title={tr('Feedback')} />
+        <FeedbackCard />
+      </View>
       <View style={{ height: keyboardRoom }} />
     </ScrollView>
   );

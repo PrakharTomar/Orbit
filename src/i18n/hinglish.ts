@@ -1174,4 +1174,17 @@ export const HINGLISH: Record<string, string> = {
   'One minute earlier': 'Ek minute pehle',
   'One minute later': 'Ek minute baad',
   'for any minute': 'koi bhi minute',
+  // Feedback (Us tab)
+  Feedback: 'Feedback',
+  'How’s Orbit working for you?': 'Orbit kaisa chal raha hai?',
+  'Something broken, confusing, or something you love? Tell us.': 'Kuch toota, samajh nahi aaya, ya kuch bahut pasand aaya? Batao.',
+  '{0} out of 5': '5 mein se {0}',
+  'A few words (optional)': 'Do-chaar shabd (zaroori nahi)',
+  'Send feedback': 'Feedback bhejo',
+  'Thanks! That went straight to Orbit’s maker.': 'Thanks! Seedha Orbit banane wale tak pahunch gaya.',
+  'Send more': 'Aur bhejo',
+  'Pick 1 to 5 stars': '1 se 5 star chuno',
+  'Pick some stars or write a few words': 'Star chuno ya kuch likho',
+  'That’s a bit long. Keep it under 1000 characters': 'Thoda lamba hai. 1000 characters se kam rakho',
+  'Thanks, that’s plenty for today! Send more tomorrow': 'Thanks, aaj ke liye kaafi hai! Kal aur bhejna',
 };

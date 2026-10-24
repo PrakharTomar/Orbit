@@ -12,7 +12,7 @@ import { GameId, gameOfTheDay, questionOfTheDay, SAME_SHOT_OPENS, weeklyGame } f
 import { tr } from './i18n';
 
 export type ReminderLike = { title: string; dueDate: string; repeat: 'once' | 'daily' | 'weekly'; time: string };
-export type TapData = { tab?: 'today' | 'chat' | 'plans' | 'play' | 'us'; groupId?: string; kind?: string };
+export type TapData = { tab?: 'today' | 'chat' | 'plans' | 'play' | 'us'; groupId?: string; kind?: string; open?: string };
 
 let prepared: Promise<boolean> | null = null;
 

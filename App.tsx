@@ -24,6 +24,9 @@ import { UsScreen } from './src/screens/UsScreen';
 import { colors, isDark } from './src/theme';
 import { onNotificationTap } from './src/lib/notifications';
 import { installGlobalErrorReporting } from './src/lib/errors';
+import { startUsage, usageTab } from './src/lib/usage';
+import { OwnerStatsPage, SAMPLE_OWNER_STATS } from './src/components/OwnerStats';
+import { requestStats } from './src/lib/owner';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
@@ -50,7 +53,7 @@ function Tab({ name, active, seen, visit, children }: { name: TabKey; active: Ta
 }
 
 function Main() {
-  const { status, toast, switchGroup, groups, group, messages, me, members } = useStore();
+  const { status, toast, switchGroup, groups, group, messages, me, members, mode } = useStore();
   const chatUnread = useMemo(() => unreadChat(messages, me.id, members.find((m) => m.id === me.id)?.chatSeenAt ?? null), [messages, me.id, members]);
   const [tab, setTab] = useState<TabKey>('today');
   const { markChatSeen } = useStore();
@@ -82,6 +85,11 @@ function Main() {
     if (shownGroup && group?.id && !keepTabOnSwitch.current && tab !== 'today') setTab('today');
     keepTabOnSwitch.current = false;
   }
+  // Usage for the owner's stats page: opens, minutes, and time on each tab (real accounts only).
+  useEffect(() => {
+    if (status === 'ready' && mode === 'live') startUsage();
+  }, [status, mode]);
+  useEffect(() => usageTab(tab), [tab]);
   // Tabs opened so far (each stays mounted after its first visit).
   const [seen, setSeen] = useState<Set<TabKey>>(() => new Set(['today']));
   useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
@@ -105,6 +113,7 @@ function Main() {
     () =>
       onNotificationTap((d) => {
         if (d.groupId) setTappedGroup(d.groupId);
+        if (d.open === 'stats') requestStats(); // a crash or feedback alert (owners only)
         if (d.tab) {
           if (d.groupId) keepTabOnSwitch.current = true; // a notification picks its own tab, even in another group
           setTab(d.tab);
@@ -215,6 +224,15 @@ export default function App() {
       <View style={[styles.root, { justifyContent: 'center' }]}>
         <OrbitRing members={all} meId={ME} />
       </View>
+    );
+  }
+
+  // Web only: the owner's stats page with made-up numbers (for checking the design).
+  if (loaded && Platform.OS === 'web' && typeof location !== 'undefined' && location.search.includes('stats-preview')) {
+    return (
+      <SafeAreaProvider>
+        <OwnerStatsPage onClose={() => {}} sample={SAMPLE_OWNER_STATS} />
+      </SafeAreaProvider>
     );
   }
 
