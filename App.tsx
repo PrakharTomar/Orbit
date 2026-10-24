@@ -1,7 +1,6 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { reduceMotion } from './src/lib/motion';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -41,71 +40,16 @@ import { OrbitRing } from './src/components/OrbitRing';
 
 installGlobalErrorReporting();
 
-/**
- * One tab: mounted on first visit, then kept (frozen while you're on another tab). Switching tabs
- * cross-fades: the tab you leave fades out on top while the new one fades in underneath.
- */
+/** One tab: mounted on first visit, then kept (frozen while you're on another tab). Switching is instant. */
 function Tab({ name, active, seen, visit, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; visit: number; children: React.ReactNode }) {
+  if (name !== active && !seen.has(name)) return null;
   const on = name === active;
-  const fade = useRef(new Animated.Value(1)).current;
-  // Worked out while rendering, so the tab you leave never disappears for a frame before fading.
-  const [wasOn, setWasOn] = useState(on);
-  const [leaving, setLeaving] = useState(false);
-  if (wasOn !== on) {
-    setWasOn(on);
-    setLeaving(!on && !reduceMotion());
-  }
-  useLayoutEffect(() => {
-    if (reduceMotion()) {
-      fade.setValue(1);
-      return;
-    }
-    if (on) {
-      fade.setValue(0.15); // starts just visible, so the new tab shows up straight away
-      Animated.timing(fade, { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    } else if (leaving) {
-      Animated.timing(fade, { toValue: 0, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
-        if (finished) setLeaving(false);
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on]);
-  if (!on && !leaving && !seen.has(name)) return null;
-  const style = on ? { flex: 1, opacity: fade } : leaving ? [StyleSheet.absoluteFill, { opacity: fade, zIndex: 1 }] : { display: 'none' as const };
   return (
-    <Animated.View style={style} pointerEvents={leaving ? 'none' : 'auto'}>
-      <Freeze freeze={!on && !leaving}>
+    <View style={on ? { flex: 1 } : { display: 'none' }}>
+      <Freeze freeze={!on}>
         <TabVisit.Provider value={visit}>{children}</TabVisit.Provider>
       </Freeze>
-    </Animated.View>
-  );
-}
-
-/** The Settings page fades in over the tabs, and fades away when you leave it. */
-function FadeOver({ open, children }: { open: boolean; children: React.ReactNode }) {
-  const fade = useRef(new Animated.Value(open ? 1 : 0)).current;
-  const [mounted, setMounted] = useState(open);
-  useEffect(() => {
-    if (open) setMounted(true);
-    if (reduceMotion()) {
-      fade.setValue(open ? 1 : 0);
-      if (!open) setMounted(false);
-      return;
-    }
-    Animated.timing(fade, {
-      toValue: open ? 1 : 0,
-      duration: open ? 150 : 110,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished && !open) setMounted(false);
-    });
-  }, [open, fade]);
-  if (!mounted) return null;
-  return (
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]} pointerEvents={open ? 'auto' : 'none'}>
-      {children}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -250,9 +194,7 @@ function Main() {
           </Tab>
         </View>
         <TabBar active={tab} onChange={setTab} badges={{ chat: chatUnread }} />
-        <FadeOver open={settingsOpen}>
-          <SettingsScreen onClose={() => setSettingsOpen(false)} />
-        </FadeOver>
+        {settingsOpen && <SettingsScreen onClose={() => setSettingsOpen(false)} />}
         <WeeklyCollageMaker />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>
