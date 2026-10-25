@@ -38,7 +38,7 @@ import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
 import { LaunchLoader } from './src/components/LaunchLoader';
 import { TabVisit } from './src/lib/tabVisit';
-import { tourScroller } from './src/tour/spots';
+import { pagerFrame, tabFrame, tourScroller } from './src/tour/spots';
 import { CollagePreview, WeeklyCollageMaker } from './src/components/WeeklyCollage';
 import { initialMembers, ME, photos as samplePhotos } from './src/data/sample';
 import { OrbitRing } from './src/components/OrbitRing';
@@ -107,6 +107,8 @@ function Tab({
   const style = width > 0 ? [StyleSheet.absoluteFill, { transform: [{ translateX: x }] }] : on ? { flex: 1 } : { display: 'none' as const };
   return (
     <Animated.View
+      ref={tabFrame(name)}
+      collapsable={false}
       style={style}
       pointerEvents={on ? 'auto' : 'none'}
       importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
@@ -355,7 +357,7 @@ function Main() {
     body = (
       <View style={{ flex: 1 }}>
         <Header onSettings={() => setSettingsOpen(true)} />
-        <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setPageW(Math.round(e.nativeEvent.layout.width))} {...pager.panHandlers}>
+        <View ref={pagerFrame} collapsable={false} style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setPageW(Math.round(e.nativeEvent.layout.width))} {...pager.panHandlers}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
           <Tab name="today" active={tab} mounted={mounted.has('today')} visit={0} pos={pos} width={pageW}>
             <TodayM />

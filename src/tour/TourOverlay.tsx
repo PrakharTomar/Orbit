@@ -15,10 +15,14 @@ type Hole = Rect & { r: number };
 /** Finds the step's target, scrolling its tab first if it's off screen. */
 async function locate(step: TourStep, H: number): Promise<Rect | null> {
   if (!step.target) return null;
-  let r = await measureSpot(step.target);
+  // Tab buttons and the top bar sit outside the tabs and never scroll; things inside a tab are measured
+  // against their tab (see measureSpot) and might be below the fold.
+  const inTab = step.tab && !/^(tab|header)\./.test(step.target) ? step.tab : undefined;
+  const target = step.target;
+  const measure = () => measureSpot(target, inTab);
+  let r = await measure();
   if (!r) return null;
-  // Tab buttons and the top bar never scroll; things inside a tab might be below the fold.
-  const scroller = step.tab && !/^(tab|header)\./.test(step.target) ? tourScroller(step.tab) : undefined;
+  const scroller = inTab ? tourScroller(inTab) : undefined;
   const top = 120;
   const bottom = H - 330; // room for the card under it
   const shown = Math.min(r.h, H * 0.38);
@@ -30,7 +34,7 @@ async function locate(step: TourStep, H: number): Promise<Rect | null> {
     let last = Number.NaN;
     for (let n = 0; n < 16; n++) {
       await wait(140);
-      const now = await measureSpot(step.target);
+      const now = await measure();
       if (!now) return null;
       r = now;
       if (n >= 3 && Math.abs(now.y - last) < 1) break;

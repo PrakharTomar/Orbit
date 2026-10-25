@@ -41,6 +41,12 @@ time.sleep(25); calm()
 adb('monkey', '-p', 'in.orbitapp.friends', '-c', 'android.intent.category.LAUNCHER', '1')
 time.sleep(12); calm()
 tap(d(textContains='Continue with Google'), 'sign-in'); time.sleep(4); calm()
+# Swipe around first (like a real person): the tabs move on the phone's animation thread, which used to
+# throw the spotlight off for things inside a tab.
+w, h = d.window_size()
+for dx in [(0.85, 0.15), (0.85, 0.15), (0.15, 0.85), (0.15, 0.85)]:
+    d.swipe(int(w * dx[0]), int(h * 0.2), int(w * dx[1]), int(h * 0.2), 0.15); time.sleep(1.2); calm()
+time.sleep(2)
 tap(d(description='Settings'), 'settings'); time.sleep(2)
 tap(d(text='Watch the app tour'), 'tour'); time.sleep(3)
 
