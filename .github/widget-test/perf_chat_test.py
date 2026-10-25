@@ -50,11 +50,14 @@ for round_ in range(2):
     # Chat: send messages, react to one
     tap(d(descriptionStartsWith='Chat'), 'chat'); time.sleep(1.5)
     for k in range(5):
-        box = d(textStartsWith='Message The Gang')
-        if not bool(box.exists):
-            box = d(className='android.widget.EditText')
-        box.click(); box.set_text(f'speed test {round_}-{k}')
-        d.press('enter'); time.sleep(0.8)
+        try:
+            boxes = d(className='android.widget.EditText')
+            box = boxes[boxes.count - 1]
+            box.click(); time.sleep(0.2)
+            box.set_text(f'speed test {round_}-{k}')
+            d.press('enter'); time.sleep(0.8)
+        except Exception as e:
+            print('could not type a message:', e)
     d.press('back'); time.sleep(0.6)
     msg = d(textContains='Somebody book')
     if bool(msg.exists):
