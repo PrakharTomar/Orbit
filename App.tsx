@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, PanResponder, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { popupOpen } from './src/components/AppModal';
-import { perfLabel, perfMark } from './src/lib/perfMark';
+import { perfLabel, perfMark, renders } from './src/lib/perfMark';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -436,7 +436,7 @@ function JsFrameMeter() {
     };
     raf = requestAnimationFrame(loop);
     const tick = setInterval(() => {
-      setText(`jsframes ${frames} long ${long} worst ${Math.round(worst)}`);
+      setText(`jsframes ${frames} long ${long} worst ${Math.round(worst)} renders ${renders.n}`);
       setSlowText(
         'slow ' +
           Object.entries(slow)

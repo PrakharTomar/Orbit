@@ -12,3 +12,6 @@ export function perfMark(what: string, ms = 1500) {
 export function perfLabel(): string {
   return Date.now() < until ? label : 'idle';
 }
+
+/** Test copies only: how many times a screen or part that reads the store has redrawn. */
+export const renders = { n: 0 };

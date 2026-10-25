@@ -9,7 +9,7 @@
 // is different. Actions (sendMessage, rsvp…) always call the newest version, so they're never stale.
 import React, { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Store } from './types';
-import { perfMark } from '../lib/perfMark';
+import { perfMark, renders } from '../lib/perfMark';
 
 type Host = {
   get: () => Store;
@@ -77,6 +77,7 @@ export function useStore(): Store {
   };
   const store = useSyncExternalStore(host.subscribe, snapshot, snapshot);
 
+  renders.n += 1;
   // Start recording afresh for this drawing; every part read below is remembered.
   used.current = new Set();
   return new Proxy(store, {

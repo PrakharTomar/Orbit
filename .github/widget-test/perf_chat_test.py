@@ -54,7 +54,7 @@ def meter():
     m = d(textStartsWith='jsframes ')
     t = m.info.get('text', '') if bool(m.exists) else ''
     nums = [int(x) for x in re.findall(r'\d+', t)]
-    return nums if len(nums) == 3 else [0, 0, 0]
+    return nums[:4] if len(nums) >= 4 else (nums + [0, 0, 0, 0])[:4]
 
 
 time.sleep(20); calm()
@@ -99,7 +99,7 @@ for round_ in range(2):
 time.sleep(1.2)
 mem('end')
 after = meter()
-if after == [0, 0, 0]:
+if after == [0, 0, 0, 0]:
     d.screenshot(f'{OUT}/end.png')
 secs = time.time() - start
 gfx = adb('dumpsys', 'gfxinfo', 'in.orbitapp.friends')
@@ -107,6 +107,7 @@ janky = re.search(r'Janky frames: (\d+) \(([\d.]+)%\)', gfx)
 total = re.search(r'Total frames rendered: (\d+)', gfx)
 p90 = re.search(r'90th percentile: (\d+)ms', gfx)
 frames, long_, worst = after[0] - before[0], after[1] - before[1], after[2]
+print(f'screen redraws (parts reading the app data) during the workload: {after[3] - before[3]}')
 with open(f'{OUT}/gfxinfo.txt', 'w') as f:
     f.write(gfx)
 sl = d(textStartsWith='slow')
