@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, PanResponder, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { popupOpen } from './src/components/AppModal';
+import { perfLabel, perfMark } from './src/lib/perfMark';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -142,6 +143,7 @@ function Main() {
   }, [index, pos]);
   const goTo = useCallback(
     (t: TabKey) => {
+      perfMark(`tap to ${t}`);
       pos.stopAnimation();
       dragging.current = false;
       setGliding(null);
@@ -163,16 +165,21 @@ function Main() {
       const speed = Math.max(Math.abs(vx), 1.4); // px per ms: a fast flick finishes fast
       const duration = Math.max(110, Math.min(280, left / speed));
       if (target !== i) setGliding(TAB_ORDER[target]);
+      perfMark(`glide to ${TAB_ORDER[target]}`);
       Animated.timing(pos, { toValue: target, duration, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(({ finished }) => {
         dragging.current = false;
         setGliding(null);
-        if (finished && target !== indexRef.current) setTab(TAB_ORDER[target]);
+        if (finished && target !== indexRef.current) {
+          perfMark(`switch to ${TAB_ORDER[target]}`);
+          setTab(TAB_ORDER[target]);
+        }
       });
     };
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_e, g) =>
         !popupOpen() && pageWRef.current > 0 && Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
       onPanResponderGrant: () => {
+        perfMark('drag', 2000);
         dragging.current = true;
         pos.stopAnimation();
       },
@@ -404,7 +411,9 @@ function Main() {
  */
 function JsFrameMeter() {
   const [text, setText] = useState('jsframes 0 long 0 worst 0');
+  const [slowText, setSlowText] = useState('slow');
   useEffect(() => {
+    const slow: Record<string, number> = {};
     let frames = 0;
     let long = 0;
     let worst = 0;
@@ -415,21 +424,39 @@ function JsFrameMeter() {
       if (last) {
         const gap = t - last;
         frames += 1;
-        if (gap > 34) long += 1;
+        if (gap > 34) {
+          long += 1;
+          const l = perfLabel();
+          slow[l] = (slow[l] ?? 0) + Math.round(gap - 16.7);
+        }
         if (gap > worst) worst = gap;
       }
       last = t;
       if (alive) raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    const tick = setInterval(() => setText(`jsframes ${frames} long ${long} worst ${Math.round(worst)}`), 1000);
+    const tick = setInterval(() => {
+      setText(`jsframes ${frames} long ${long} worst ${Math.round(worst)}`);
+      setSlowText(
+        'slow ' +
+          Object.entries(slow)
+            .sort((a, b) => b[1] - a[1])
+            .map(([k, v]) => `${k}=${v}`)
+            .join('; ')
+      );
+    }, 1000);
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
       clearInterval(tick);
     };
   }, []);
-  return <Text style={[styles.testMarker, { left: 120 }]}>{text}</Text>;
+  return (
+    <>
+      <Text style={[styles.testMarker, { left: 120 }]}>{text}</Text>
+      <Text style={[styles.testMarker, { left: 240 }]}>{slowText}</Text>
+    </>
+  );
 }
 
 /** Tells the app when your group has loaded, so the launch animation can fade away. */

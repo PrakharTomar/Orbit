@@ -109,6 +109,8 @@ p90 = re.search(r'90th percentile: (\d+)ms', gfx)
 frames, long_, worst = after[0] - before[0], after[1] - before[1], after[2]
 with open(f'{OUT}/gfxinfo.txt', 'w') as f:
     f.write(gfx)
+sl = d(textStartsWith='slow')
+print('time lost to slow frames, by what the app was doing (ms):', sl.info.get('text', '') if bool(sl.exists) else '?')
 print(f'workload: {secs:.0f} s')
 print(f'JS frames: {frames}, dropped (>34 ms): {long_} ({(100 * long_ / max(frames, 1)):.1f}%), worst pause: {worst} ms')
 print(f'screen frames: {total.group(1) if total else "?"}, janky: {janky.group(1) + " (" + janky.group(2) + "%)" if janky else "?"}, 90th percentile: {p90.group(1) if p90 else "?"} ms')

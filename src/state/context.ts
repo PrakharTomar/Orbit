@@ -9,6 +9,7 @@
 // is different. Actions (sendMessage, rsvp…) always call the newest version, so they're never stale.
 import React, { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Store } from './types';
+import { perfMark } from '../lib/perfMark';
 
 type Host = {
   get: () => Store;
@@ -42,6 +43,7 @@ export function StoreHost({ value, children }: { value: Store; children: React.R
       first.current = false;
       return;
     }
+    perfMark('store update', 600);
     for (const cb of [...(host.current as Host & { listeners: Set<() => void> }).listeners]) cb();
   }, [value]);
   return React.createElement(StoreContext.Provider, { value: host.current }, children);
