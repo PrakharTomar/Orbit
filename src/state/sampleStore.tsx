@@ -4,6 +4,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   initialFreeTimes,
   initialMembers,
+  initialSeen,
   initialMessages,
   initialPlans,
   initialPledges,
@@ -140,6 +141,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       photo: null,
     },
   ]);
+  const [seenAt, setSeenAt] = useState<Record<string, string | null>>(initialSeen);
   const [members, setMembers] = useState<Member[]>(() => {
     const bdays: Record<string, number> = { kabir: 0, riya: 5, zoya: 23, dev: 140 };
     return initialMembers.map((m) => (m.id in bdays ? { ...m, birthday: birthdayIn(bdays[m.id], todayIST()) } : m));
@@ -299,6 +301,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       leaveGroup: async () => setStatus('needsGroup'),
       today,
       members,
+      seenAt,
       me: members.find((m) => m.id === ME)!,
       captainId: 'kabir',
       yesterday: yesterdayCollage,
@@ -595,7 +598,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
           setTimeout(() => setTyping(['riya']), 600);
           setTimeout(() => {
             setTyping([]);
-            setMembers((ms) => ms.map((m) => (m.id === 'riya' ? { ...m, chatSeenAt: new Date().toISOString() } : m)));
+            setSeenAt((s) => ({ ...s, riya: new Date().toISOString() }));
           }, 2600);
           setTimeout(() => {
             const now = new Date();
@@ -701,7 +704,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       resetInvite: async () => {},
       removeMember: async (id) => setMembers((ms) => ms.filter((m) => m.id !== id)),
       makeAdmin: async (id) => setMembers((ms) => ms.map((m) => (m.id === id ? { ...m, role: 'admin' } : m))),
-      markChatSeen: () => setMembers((ms) => ms.map((m) => (m.id === ME ? { ...m, chatSeenAt: new Date().toISOString() } : m))),
+      markChatSeen: () => setSeenAt((s) => ({ ...s, [ME]: new Date().toISOString() })),
       typing,
       sendTyping: () => {},
       deleteMessage: async (id) => setMessages((ms) => ms.filter((m) => m.id !== id)),
@@ -894,6 +897,7 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     toast,
     today,
     members,
+    seenAt,
     postPhoto,
     game,
     week,

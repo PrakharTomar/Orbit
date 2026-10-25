@@ -63,8 +63,8 @@ const UsM = React.memo(UsScreen);
 
 /** The tab bar, with the chat's unread count (worked out here, so only the bar redraws for new messages). */
 function ChatBadgeTabBar({ active, onChange }: { active: TabKey; onChange: (t: TabKey) => void }) {
-  const { messages, me, members } = useStore();
-  const seenAt = members.find((m) => m.id === me.id)?.chatSeenAt ?? null;
+  const { messages, me, seenAt: seenMap } = useStore();
+  const seenAt = seenMap[me.id] ?? null;
   const chatUnread = useMemo(() => unreadChat(messages, me.id, seenAt), [messages, me.id, seenAt]);
   return <TabBar active={active} onChange={onChange} badges={{ chat: chatUnread }} />;
 }

@@ -65,7 +65,6 @@ export type Member = {
   title?: string | null; // a title bought in the points shop
   homeStation?: string | null; // nearest metro station to home
   workStation?: string | null; // nearest metro station to work or college
-  chatSeenAt?: string | null; // when they last had this group's chat open (for "Seen by" and unread counts)
   upiId?: string | null; // for paying back bill splits
   birthday?: Birthday | null; // day and month only
   role?: 'admin' | 'member';
@@ -404,6 +403,8 @@ export type Store = {
   answerQuestion: (text: string) => Promise<void>;
 
   messages: Message[];
+  /** When each person last had this group's chat open (for "Seen by" and unread counts). */
+  seenAt: Record<string, string | null>;
   sendMessage: (text: string, replyTo?: ReplyRef) => Promise<void>;
   sendPhoto: (uri: string, caption?: string, replyTo?: ReplyRef) => Promise<void>;
   sendAudio: (uri: string, durationMs: number, replyTo?: ReplyRef) => Promise<void>;

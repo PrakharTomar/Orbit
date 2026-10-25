@@ -71,6 +71,9 @@ const none = Promise.resolve({ data: null, error: null });
 
 type GroupData = {
   members: Member[];
+  /** When each person last had the chat open. Kept apart from members, so someone reading the chat
+   * doesn't redraw everything that shows people. */
+  seen: Record<string, string | null>;
   captainId: string | null;
   yesterday: ImageSourcePropType[];
   messages: Message[];
@@ -152,6 +155,7 @@ function keepSame<T extends Record<string, unknown>>(prev: T, next: T): T {
   return share(prev, next, 3) as T;
 }
 
+const EMPTY_SEEN: Record<string, string | null> = {};
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
 
 function friendly(e: unknown): string {
@@ -589,9 +593,9 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       upiId: m.profiles?.upi_id ?? null,
       birthday: m.profiles?.birth_month ? { month: m.profiles.birth_month, day: m.profiles.birth_day } : null,
       workStation: m.profiles?.work_station ?? null,
-      chatSeenAt: m.chat_seen_at ?? null,
     };
   });
+  const seen: Record<string, string | null> = Object.fromEntries(memberRows.map((m) => [m.user_id as string, m.chat_seen_at ?? null]));
 
   const yesterday = posts.filter((p) => p.day === yesterdayDay && urls[p.photo_path]).map((p) => ({ uri: urls[p.photo_path] }));
 
@@ -701,6 +705,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
 
   return {
     members,
+    seen,
     captainId,
     yesterday,
     messages,
@@ -925,7 +930,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   const roundStatusRef = useRef<Record<string, string>>({});
   roundStatusRef.current = Object.fromEntries((data?.rounds ?? []).map((r) => [r.id, r.status]));
   const setSeen = useCallback((memberId: string, at: string | null) => {
-    setData((d) => (d ? { ...d, members: d.members.map((m) => (m.id === memberId ? { ...m, chatSeenAt: at } : m)) } : d));
+    setData((d) => (d && d.seen[memberId] !== at ? { ...d, seen: { ...d.seen, [memberId]: at } } : d));
   }, []);
 
   // Who's typing: each "typing" signal counts for 4 seconds; a message from them clears it.
@@ -1338,6 +1343,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
 
       today,
       members,
+      seenAt: data?.seen ?? EMPTY_SEEN,
       me,
       captainId: data?.captainId ?? null,
       yesterday: data?.yesterday ?? [],

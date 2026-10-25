@@ -71,7 +71,7 @@ export function ChatScreen({
   visit?: number; // goes up each time you come back to the chat tab
   isOpen?: () => boolean; // whether the chat tab is the one on screen right now
 }) {
-  const { messages, members, me, plans, group, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } = useStore();
+  const { messages, members, seenAt, me, plans, group, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } = useStore();
   const { markChatSeen, typing, pin, pinMessage, unpinMessage } = useStore();
   const [searching, setSearching] = useState(false);
   const [contextId, setContextId] = useState<string | null>(null);
@@ -136,7 +136,7 @@ export function ChatScreen({
   // messages only pull you down if you're already at the bottom. Otherwise a ↓ button counts them.
   // Worked out once when the chat opens (like WhatsApp, the divider doesn't move while you're reading).
   const findUnread = () => {
-    const seen = members.find((m) => m.id === me.id)?.chatSeenAt;
+    const seen = seenAt[me.id];
     if (!seen) return { id: null as string | null, count: 0 };
     const i = messages.findIndex((m) => m.at && m.memberId !== me.id && Date.parse(m.at) > Date.parse(seen));
     return i < 0 ? { id: null, count: 0 } : { id: messages[i].id, count: messages.slice(i).filter((m) => m.memberId !== me.id).length };
@@ -241,7 +241,7 @@ export function ChatScreen({
   const others = members.filter((m) => m.id !== me.id);
   const seenBy =
     myLast && !(myLast.type === 'text' && myLast.pending)
-      ? others.filter((m) => m.chatSeenAt && Date.parse(m.chatSeenAt) >= Date.parse(myLast.at!))
+      ? others.filter((m) => seenAt[m.id] && Date.parse(seenAt[m.id]!) >= Date.parse(myLast.at!))
       : [];
   const seenLabel = !seenBy.length
     ? null

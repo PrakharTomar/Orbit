@@ -17,6 +17,10 @@ export const photos = {
 export const ME = 'me';
 export const SAMPLE_GROUP = { id: 'sample-gang', name: 'The Gang', inviteCode: 'GANG42' };
 
+// When each person last had the chat open. You last read before this morning's plan, so the demo chat
+// shows an "unread" divider.
+export const initialSeen: Record<string, string | null> = { [ME]: `${dayIST(0)}T05:50:00Z` };
+
 export const initialMembers: Member[] = [
   {
     id: ME,
@@ -28,8 +32,6 @@ export const initialMembers: Member[] = [
     streak: 6,
     homeStation: 'Rajouri Garden',
     workStation: 'Cyber City',
-    // Last read before this morning's plan, so the demo chat shows an "unread" divider.
-    chatSeenAt: `${dayIST(0)}T05:50:00Z`,
   },
   {
     id: 'riya',

@@ -16,7 +16,20 @@ if ! grep -q "warmup: running bundle-$EXPECTED_SHA" $OUT/warmup.txt; then
   exit 0
 fi
 adb logcat -c
-python3 .github/widget-test/${TEST_SCRIPT:-add_widget.py} $OUT 2>&1 | tee $OUT/output.txt; echo "test exit ${PIPESTATUS[0]}" > $OUT/result.txt
+# TEST_SCRIPT can name several tests (space-separated): each runs on a freshly started app, with its
+# screenshots in its own folder; output.txt collects every test's result line.
+: > $OUT/output.txt
+FAILED=0
+for SCRIPT in ${TEST_SCRIPT:-add_widget.py}; do
+  NAME=${SCRIPT%.py}
+  mkdir -p $OUT/$NAME
+  adb shell am force-stop in.orbitapp.friends; sleep 2
+  python3 .github/widget-test/$SCRIPT $OUT/$NAME 2>&1 | tee $OUT/$NAME/output.txt
+  CODE=${PIPESTATUS[0]}
+  [ "$CODE" = "0" ] || FAILED=1
+  { echo "== $NAME (exit $CODE)"; grep -E "^(ok|FAIL) |RESULT|Could not|redraws|time lost|JS frames|workload|memory end" $OUT/$NAME/output.txt; } >> $OUT/output.txt
+done
+echo "test exit $FAILED" > $OUT/result.txt
 adb shell appwidget 2>/dev/null | head -5
 adb shell dumpsys appwidget > $OUT/dumpsys-appwidget.txt
 adb logcat -d > $OUT/logcat.txt
