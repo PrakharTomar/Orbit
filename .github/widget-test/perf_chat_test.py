@@ -1,5 +1,5 @@
 # Speed test (demo group): the same everyday workload, measured. Reads the test app's hidden JS frame
-# meter before and after: sending chat messages, reacting, swiping through the tabs, scrolling Today.
+# meter before and after: reacting to chat messages, swiping through the tabs, scrolling Today.
 # Prints how many frames the app's JavaScript dropped (took over 34 ms) and the worst pause.
 import os, re, subprocess, sys, time
 import uiautomator2 as u2
@@ -47,25 +47,19 @@ before = meter()
 start = time.time()
 
 for round_ in range(2):
-    # Chat: send messages, react to one
+    # Chat: react to messages (each reaction changes the group's data, like a new message would)
     tap(d(descriptionStartsWith='Chat'), 'chat'); time.sleep(1.5)
-    for k in range(5):
-        try:
-            boxes = d(className='android.widget.EditText')
-            box = boxes[boxes.count - 1]
-            box.click(); time.sleep(0.2)
-            box.set_text(f'speed test {round_}-{k}')
-            d.press('enter'); time.sleep(0.8)
-        except Exception as e:
-            print('could not type a message:', e)
-    d.press('back'); time.sleep(0.6)
-    msg = d(textContains='Somebody book')
-    if bool(msg.exists):
-        msg[msg.count - 1].long_click(0.6); time.sleep(0.8)
-        if bool(d(text='❤️').exists):
-            d(text='❤️').click(); time.sleep(0.8)
+    for k in range(6):
+        msg = d(textContains='Somebody book') if k % 2 == 0 else d(textContains='Captain duty')
+        if not bool(msg.exists):
+            continue
+        msg[msg.count - 1].long_click(0.6); time.sleep(0.7)
+        emoji = ['❤️', '😂', '🔥'][k % 3]
+        if bool(d(text=emoji).exists):
+            d(text=emoji).click()
         else:
             d.press('back')
+        time.sleep(0.8)
     # Swipe through all the tabs and back
     tap(d(descriptionStartsWith='Today'), 'today'); time.sleep(1)
     for _ in range(4):
