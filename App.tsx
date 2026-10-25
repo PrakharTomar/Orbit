@@ -46,6 +46,13 @@ installGlobalErrorReporting();
 
 const TAB_ORDER: TabKey[] = ['today', 'chat', 'plans', 'play', 'us'];
 
+// Emulator test copies only: an invisible label naming the code version they're running, so the test can
+// wait until the newest test update has arrived before it starts (see .github/widget-test/warmup.py).
+const TEST_MARKER =
+  process.env.EXPO_PUBLIC_SAMPLE_APP === '1' || process.env.EXPO_PUBLIC_WIDGET_DEMO === '1'
+    ? `bundle-${process.env.EXPO_PUBLIC_TEST_SHA || 'embedded'}`
+    : null;
+
 /** One tab: mounted on first visit, then kept (frozen while you're on another tab). Switching is instant. */
 function Tab({ name, active, seen, visit, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; visit: number; children: React.ReactNode }) {
   if (name !== active && !seen.has(name)) return null;
@@ -336,6 +343,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
+        {TEST_MARKER && <View accessible accessibilityLabel={TEST_MARKER} style={styles.testMarker} />}
         {loaded && (
           <StoreProvider>
             {/* On a wide screen the app sits in a phone-width column. */}
@@ -355,6 +363,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  testMarker: { position: 'absolute', top: 0, left: 0, width: 2, height: 2, opacity: 0.01 },
   root: { flex: 1, backgroundColor: colors.paper, alignItems: 'center' },
   column: {
     flex: 1,

@@ -42,7 +42,7 @@ def on(tab):
 
 
 w, h = d.window_size()
-mid = int(h * 0.45)
+mid = int(h * 0.2)  # near the top of each tab: titles and cards, no sideways rows
 
 
 def swipe(direction, y=mid):
@@ -94,6 +94,8 @@ if bool(msg.exists):
     results['swipe right on a message replies'] = bool(d(description='Cancel reply').exists)
     results['and stays on Chat'] = on('Chat')
     shot('reply')
+    d.press('back')  # close the keyboard the reply opened (it covers the tab bar)
+    time.sleep(1)
 
 # Today: open a photo and swipe inside the viewer; the viewer stays and so does Today.
 tap(d(descriptionStartsWith='Today'), 'today'); time.sleep(2)

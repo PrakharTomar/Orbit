@@ -1,6 +1,11 @@
-# Tests the home-screen widget on a real Android emulator, on demand. It builds an emulator copy of
-# the app (with a sample streak), adds the widget from the launcher like a person would, and saves
-# screenshots and logs as a downloadable artifact. Pass an earlier run's id to skip the build.
+# Tests the app on a real Android emulator, on demand (push to the widget-test branch). Saves
+# screenshots and logs to the widget-test-results branch.
+#
+# Fast path (about 10 minutes): the emulator copy of the app is built once (apk-run.txt names that run)
+# and listens to a private update channel, "emulator-test", that real phones never use. Each test
+# publishes the code being tested to that channel (test-update job) while the emulator starts up, and
+# warmup.py waits until the app is running exactly that code before the test begins. A fresh build
+# (about 25 minutes) is only needed when the phone-level parts change: empty apk-run.txt to rebuild.
 name: Widget test
 
 on:
@@ -48,6 +53,9 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      # This copy listens to the private emulator-test update channel, never the real one.
+      - name: Point the emulator copy at the test update channel
+        run: node -e "const f='app.json';const a=require('./'+f);a.expo.updates.requestHeaders['expo-channel-name']='emulator-test';require('fs').writeFileSync(f,JSON.stringify(a,null,2))"
       - run: npx expo prebuild --platform android --no-install
         env:
           CI: '1'
@@ -57,6 +65,7 @@ jobs:
         env:
           EXPO_PUBLIC_WIDGET_DEMO: ${{ contains(env.TEST_SCRIPT, 'widget') && '1' || '' }}
           EXPO_PUBLIC_SAMPLE_APP: ${{ contains(env.TEST_SCRIPT, 'chat') && '1' || '' }}
+          EXPO_PUBLIC_TEST_SHA: ${{ github.sha }}
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
       - uses: actions/upload-artifact@v4
         with:
@@ -64,11 +73,42 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 7
 
+  # Sends the code being tested to the emulator copy, as an update on the private emulator-test channel
+  # (runs alongside the emulator starting up). Skipped after a fresh build, which already has the code.
+  test-update:
+    needs: pick
+    if: ${{ needs.pick.outputs.apk_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Publish the code to the emulator-test channel
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_WIDGET_DEMO: ${{ contains(env.TEST_SCRIPT, 'widget') && '1' || '' }}
+          EXPO_PUBLIC_SAMPLE_APP: ${{ contains(env.TEST_SCRIPT, 'chat') && '1' || '' }}
+          EXPO_PUBLIC_TEST_SHA: ${{ github.sha }}
+        run: |
+          npx eas-cli@25 channel:create emulator-test --non-interactive || true
+          npx eas-cli@25 update \
+            --channel emulator-test \
+            --platform android \
+            --environment production \
+            --message "Emulator test ${{ github.sha }}" \
+            --non-interactive
+
   emulator:
     needs: [pick, build]
     if: ${{ always() && (needs.build.result == 'success' || needs.pick.outputs.apk_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
