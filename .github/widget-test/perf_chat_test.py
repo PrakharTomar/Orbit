@@ -30,6 +30,15 @@ def tap(sel, name, tries=20):
     d.screenshot(f'{OUT}/missing-{name}.png'); print('Could not find', name); sys.exit(1)
 
 
+def keyboard_off():
+    # A stray reply opens the keyboard, which hides the tab bar: close it.
+    for _ in range(2):
+        if 'mInputShown=true' in adb('dumpsys', 'input_method'):
+            d.press('back'); time.sleep(0.5)
+    if bool(d(description='Cancel reply').exists):
+        d(description='Cancel reply').click(); time.sleep(0.4)
+
+
 def meter():
     m = d(textStartsWith='jsframes ')
     t = m.info.get('text', '') if bool(m.exists) else ''
@@ -54,12 +63,16 @@ for round_ in range(2):
         if not bool(msg.exists):
             continue
         msg[msg.count - 1].long_click(0.6); time.sleep(0.7)
-        emoji = ['❤️', '😂', '🔥'][k % 3]
-        if bool(d(text=emoji).exists):
-            d(text=emoji).click()
+        btn = d(descriptionStartsWith='React ')
+        if not bool(btn.exists):
+            btn = d(descriptionStartsWith='Remove ')
+        if bool(btn.exists):
+            btn[k % max(1, min(btn.count, 3))].click()
         else:
             d.press('back')
         time.sleep(0.8)
+        keyboard_off()
+    keyboard_off()
     # Swipe through all the tabs and back
     tap(d(descriptionStartsWith='Today'), 'today'); time.sleep(1)
     for _ in range(4):
