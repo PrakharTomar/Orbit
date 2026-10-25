@@ -33,7 +33,7 @@ function todayLabel() {
 }
 
 export function TodayScreen() {
-  const { members, me, postPhoto, busy, gameState, today } = useStore();
+  const { members, me, postPhoto, busy, gameState } = useStore();
   const posted = Boolean(me.photo);
   const { done: doneToday } = useTodayProgress(); // any one of the three keeps the streak
   const scroll = useRef<ScrollViewInstance>(null);

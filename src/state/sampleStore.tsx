@@ -45,7 +45,7 @@ import {
   Toast,
   Poll,
 } from './types';
-import { StoreContext } from './context';
+import { StoreHost } from './context';
 import { deriveGame } from './gameDerive';
 import { DEFAULT_PREFS, NotifyPrefs } from '../lib/notifyPrefs';
 import { tr } from '../lib/i18n';
@@ -912,5 +912,5 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
     celebrate,
   ]);
 
-  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+  return <StoreHost value={store}>{children}</StoreHost>;
 }

@@ -20,12 +20,14 @@ import { spot, useTourScroll } from '../tour/spots';
 const FUSE = 48 * 60 * 60 * 1000;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
-function useNow() {
+/** The time, refreshed every `every` ms. Only the plan cards tick every second (for their countdown);
+ * the rest of the page checks every 30 seconds, so the whole tab isn't redrawn each second. */
+function useNow(every: number) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(Date.now()), every);
     return () => clearInterval(t);
-  }, []);
+  }, [every]);
   return now;
 }
 
@@ -62,7 +64,7 @@ export function PlansScreen() {
     });
     setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, formY.current - 16), animated: true }), 80);
   };
-  const now = useNow();
+  const now = useNow(30_000);
   const active = plans.filter((p) => {
     const s = planStatus(p, now);
     // A locked plan stays up top until the day after it happens (or a week, if it has no date).
@@ -101,7 +103,7 @@ export function PlansScreen() {
       </View>
 
       {active.map((p) => (
-        <ActivePlan key={p.id} plan={p} now={now} />
+        <ActivePlan key={p.id} plan={p} />
       ))}
       {active.length === 0 && proposing === null && (
         <Text style={[type.body, { color: colors.inkSoft, marginBottom: 4 }]}>
@@ -181,7 +183,8 @@ export function PlansScreen() {
   );
 }
 
-function ActivePlan({ plan, now }: { plan: Plan; now: number }) {
+function ActivePlan({ plan }: { plan: Plan }) {
+  const now = useNow(1000);
   const { members, me, rsvp, busy } = useStore();
   const left = plan.fuseEndsAt - now;
   const share = Math.max(0, Math.min(1, left / FUSE));

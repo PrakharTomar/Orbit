@@ -4,7 +4,7 @@
 // uploads) is the real store, so a move in a round is saved exactly like a daily one.
 import React, { useMemo } from 'react';
 import { gameOfTheDay, GameId, TodayGame } from '../lib/daily';
-import { StoreContext, useStore } from './context';
+import { StoreHost, useStore } from './context';
 import { deriveGame } from './gameDerive';
 import { LiveRound, Store } from './types';
 
@@ -48,5 +48,5 @@ export function RoundStoreProvider({ round, children }: { round: LiveRound; chil
       revealed,
     };
   }, [parent, round]);
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+  return <StoreHost value={value}>{children}</StoreHost>;
 }

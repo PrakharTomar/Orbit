@@ -58,7 +58,7 @@ import {
   WeeklyState,
 } from './types';
 import { deriveGame, hasPlayed } from './gameDerive';
-import { StoreContext } from './context';
+import { StoreHost } from './context';
 import { lang, tr, trMessage } from '../lib/i18n';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -102,25 +102,54 @@ type GroupData = {
 
 /**
  * A fresh load keeps the parts that didn't change as they were (same objects), so screens only redraw
- * what actually changed, and a load where nothing changed redraws nothing at all.
+ * what actually changed, and a load where nothing changed redraws nothing at all. It looks a few levels
+ * deep: in a list (messages, members…) every item that's unchanged stays the same object, matched by
+ * its id, so one new photo in the chat redraws one message, not all of them.
  */
-function keepSame<T extends Record<string, unknown>>(prev: T, next: T): T {
-  const out: Record<string, unknown> = { ...next };
-  let changed = false;
-  for (const k of Object.keys(next)) {
-    const a = prev[k];
-    const b = next[k];
-    if (a === b) continue;
-    let same = false;
-    try {
-      same = JSON.stringify(a) === JSON.stringify(b);
-    } catch {
-      same = false;
-    }
-    if (same) out[k] = a;
-    else changed = true;
+function sameJson(a: unknown, b: unknown): boolean {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
   }
-  return changed || Object.keys(prev).length !== Object.keys(next).length ? (out as T) : prev;
+}
+const idOf = (x: unknown): string | undefined =>
+  x && typeof x === 'object' && 'id' in x && (typeof (x as { id: unknown }).id === 'string' || typeof (x as { id: unknown }).id === 'number')
+    ? String((x as { id: unknown }).id)
+    : undefined;
+const isPlain = (x: unknown): x is Record<string, unknown> =>
+  !!x && typeof x === 'object' && !Array.isArray(x) && Object.getPrototypeOf(x) === Object.prototype;
+
+function share(a: unknown, b: unknown, depth: number): unknown {
+  if (a === b) return a;
+  if (depth <= 0) return sameJson(a, b) ? a : b;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const old = new Map<string, unknown>();
+    a.forEach((x, i) => old.set(idOf(x) ?? `#${i}`, x));
+    let all = a.length === b.length;
+    const out = b.map((x, i) => {
+      const was = old.get(idOf(x) ?? `#${i}`);
+      const kept = was === undefined ? x : share(was, x, depth - 1);
+      if (kept !== a[i]) all = false;
+      return kept;
+    });
+    return all ? a : out;
+  }
+  if (isPlain(a) && isPlain(b)) {
+    const keys = Object.keys(b);
+    let all = keys.length === Object.keys(a).length;
+    const out: Record<string, unknown> = {};
+    for (const k of keys) {
+      out[k] = share(a[k], b[k], depth - 1);
+      if (out[k] !== a[k]) all = false;
+    }
+    return all ? a : out;
+  }
+  return sameJson(a, b) ? a : b;
+}
+
+function keepSame<T extends Record<string, unknown>>(prev: T, next: T): T {
+  return share(prev, next, 3) as T;
 }
 
 const PLACEHOLDER_ME: Member = { id: 'me', name: 'You', color: '#6B4EFF', points: 0, total: 0, streak: 0 };
@@ -2045,5 +2074,5 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
     typingMap,
   ]);
 
-  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+  return <StoreHost value={store}>{children}</StoreHost>;
 }

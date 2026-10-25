@@ -36,7 +36,7 @@ import { RoundCard } from '../components/LiveRound';
 import { ReportPanel } from '../components/Safety';
 import { tap } from '../lib/haptics';
 import { useStore } from '../state/store';
-import { Message, planStatus, ReplyRef, UNKNOWN_MEMBER } from '../state/types';
+import { Member, Message, planStatus, Reaction, ReplyRef, UNKNOWN_MEMBER, VoiceNote } from '../state/types';
 import { colors, fonts, onBright, outline, type } from '../theme';
 import { tr } from '../lib/i18n';
 import { dayNumber, todayIST } from '../lib/dates';
@@ -71,7 +71,7 @@ export function ChatScreen({
   visit?: number; // goes up each time you come back to the chat tab
   isOpen?: () => boolean; // whether the chat tab is the one on screen right now
 }) {
-  const { messages, members, me, plans, sendMessage, group, busy, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } = useStore();
+  const { messages, members, me, plans, group, voiceNotes, pledges, reactions, react, isAdmin, deleteMessage } = useStore();
   const { markChatSeen, typing, pin, pinMessage, unpinMessage } = useStore();
   const [searching, setSearching] = useState(false);
   const [contextId, setContextId] = useState<string | null>(null);
@@ -270,6 +270,18 @@ export function ChatScreen({
   // ---- Photos
   const [viewing, setViewing] = useState<Extract<Message, { type: 'photo' }> | null>(null);
 
+  // What a message bubble can do, kept in one stable holder so unchanged bubbles never redraw.
+  const bubbleActs = useRef<BubbleActs>(null as unknown as BubbleActs);
+  bubbleActs.current = {
+    reply: (m) => startReply(m),
+    pick: (m) => setPicked(m),
+    jump: (id) => jumpTo(id),
+    view: (m) => setViewing(m as Extract<Message, { type: 'photo' }>),
+    top: (id, y) => {
+      msgTops.current[id] = y;
+    },
+  };
+
   function render(msg: Message, prev?: Message) {
     if (msg.type === 'plan') {
       const plan = plans.find((p) => p.id === msg.planId);
@@ -337,87 +349,21 @@ export function ChatScreen({
         </View>
       );
     }
-    const mine = msg.memberId === me.id;
-    const sender = byId(msg.memberId);
     const sameAsPrev = !!prev && isBubble(prev) && prev.memberId === msg.memberId;
-    const pending = 'pending' in msg && !!msg.pending;
-    const list = reactions[`message:${msg.id}`];
     return (
-      <SwipeToReply
+      <Bubble
         key={msg.id}
-        enabled={!pending}
-        onReply={() => startReply(msg)}
-        onLayout={(y) => {
-          msgTops.current[msg.id] = y;
-        }}
-        style={[sameAsPrev && !list?.length && { marginTop: -6 }]}
-      >
-        <View style={[styles.row, mine && { justifyContent: 'flex-end' }]}>
-          {!mine && (sameAsPrev ? <View style={{ width: 32 }} /> : <Avatar member={sender} size={32} />)}
-          <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
-            <Pressable
-              disabled={pending}
-              onLongPress={() => {
-                tap();
-                setPicked(msg);
-              }}
-              delayLongPress={300}
-              style={[
-                styles.bubble,
-                mine ? styles.mine : styles.theirs,
-                pending && { opacity: 0.6 },
-                (picked?.id === msg.id || flash === msg.id) && styles.picked,
-              ]}
-              accessibilityHint={tr('Press and hold to react, reply or copy. Swipe right to reply.')}
-            >
-              {!mine && !sameAsPrev && (
-                <Text style={styles.sender}>
-                  {sender.name}
-                  {sender.title ? <Text style={styles.senderTitle}> · {sender.title}</Text> : null}
-                </Text>
-              )}
-              {msg.type !== 'voice' && msg.replyTo && (
-                <Quote reply={msg.replyTo} mine={mine} onPress={msg.replyTo.kind === 'message' ? () => jumpTo(msg.replyTo!.id) : undefined} />
-              )}
-              {msg.type === 'voice' ? (
-                <VoiceBubble note={voiceNotes.find((n) => n.id === msg.voiceId)} mine={mine} />
-              ) : msg.type === 'photo' ? (
-                <>
-                  {msg.photo ? (
-                    <Pressable
-                      onPress={() => setViewing(msg)}
-                      onLongPress={() => {
-                        tap();
-                        setPicked(msg);
-                      }}
-                      delayLongPress={300}
-                      disabled={pending}
-                      accessibilityRole="imagebutton"
-                      accessibilityLabel={tr('Open photo')}
-                    >
-                      <Image source={msg.photo} style={styles.chatPhoto} />
-                    </Pressable>
-                  ) : (
-                    <Text style={[type.small, mine && { color: colors.onAccentSoft }]}>{tr('This photo is no longer available.')}</Text>
-                  )}
-                  {msg.caption ? <Text style={[type.body, { marginTop: 6 }, mine && { color: colors.onAccent }]}>{msg.caption}</Text> : null}
-                </>
-              ) : msg.type === 'audio' ? (
-                <View style={styles.audioRow}>
-                  <PlayButton playKey={`chat-${msg.id}`} url={msg.url} label={tr('voice note')} />
-                  <View style={[styles.wave, { backgroundColor: mine ? colors.onAccentSoft : colors.inkSoft }]} />
-                  <Text style={[styles.audioLen, mine && { color: colors.onAccent }]}>{formatDuration(msg.durationMs)}</Text>
-                </View>
-              ) : (
-                <Text style={[type.body, mine && { color: colors.onAccent }]}>{msg.text}</Text>
-              )}
-              <Text style={[styles.time, mine && { color: colors.onAccentSoft }]}>{msg.time}</Text>
-            </Pressable>
-            <ReactionPills list={list} meId={me.id} onPress={() => setPicked(msg)} />
-            {myLast?.id === msg.id && seenLabel && <Text style={styles.seen}>{seenLabel}</Text>}
-          </View>
-        </View>
-      </SwipeToReply>
+        msg={msg}
+        mine={msg.memberId === me.id}
+        sender={byId(msg.memberId)}
+        sameAsPrev={sameAsPrev}
+        list={reactions[`message:${msg.id}`]}
+        highlighted={picked?.id === msg.id || flash === msg.id}
+        seen={myLast?.id === msg.id ? seenLabel : null}
+        note={msg.type === 'voice' ? voiceNotes.find((n) => n.id === msg.voiceId) : undefined}
+        meId={me.id}
+        act={bubbleActs}
+      />
     );
   }
 
@@ -711,6 +657,113 @@ export function ChatScreen({
 }
 
 /** The message bar, with its own state: typing here doesn't redraw the chat above it. */
+type BubbleActs = {
+  reply: (m: Message) => void;
+  pick: (m: Message) => void;
+  jump: (id: string) => void;
+  view: (m: Message) => void;
+  top: (id: string, y: number) => void;
+};
+
+/**
+ * One chat message (text, photo or voice). Drawn on its own and skipped when nothing about it changed,
+ * so a new message, a reaction or someone reading the chat redraws one bubble, not the whole chat.
+ */
+const Bubble = React.memo(function Bubble({
+  msg,
+  mine,
+  sender,
+  sameAsPrev,
+  list,
+  highlighted,
+  seen,
+  note,
+  meId,
+  act,
+}: {
+  msg: Message;
+  mine: boolean;
+  sender: Member;
+  sameAsPrev: boolean;
+  list: Reaction[] | undefined;
+  highlighted: boolean;
+  seen: string | null;
+  note: VoiceNote | undefined;
+  meId: string;
+  act: React.RefObject<BubbleActs>;
+}) {
+  const pending = 'pending' in msg && !!msg.pending;
+  return (
+    <SwipeToReply
+      enabled={!pending}
+      onReply={() => act.current.reply(msg)}
+      onLayout={(y) => act.current.top(msg.id, y)}
+      style={[sameAsPrev && !list?.length && { marginTop: -6 }]}
+    >
+      <View style={[styles.row, mine && { justifyContent: 'flex-end' }]}>
+        {!mine && (sameAsPrev ? <View style={{ width: 32 }} /> : <Avatar member={sender} size={32} />)}
+        <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+          <Pressable
+            disabled={pending}
+            onLongPress={() => {
+              tap();
+              act.current.pick(msg);
+            }}
+            delayLongPress={300}
+            style={[styles.bubble, mine ? styles.mine : styles.theirs, pending && { opacity: 0.6 }, highlighted && styles.picked]}
+            accessibilityHint={tr('Press and hold to react, reply or copy. Swipe right to reply.')}
+          >
+            {!mine && !sameAsPrev && (
+              <Text style={styles.sender}>
+                {sender.name}
+                {sender.title ? <Text style={styles.senderTitle}> · {sender.title}</Text> : null}
+              </Text>
+            )}
+            {msg.type !== 'voice' && 'replyTo' in msg && msg.replyTo && (
+              <Quote reply={msg.replyTo} mine={mine} onPress={msg.replyTo.kind === 'message' ? () => act.current.jump(msg.replyTo!.id) : undefined} />
+            )}
+            {msg.type === 'voice' ? (
+              <VoiceBubble note={note} mine={mine} />
+            ) : msg.type === 'photo' ? (
+              <>
+                {msg.photo ? (
+                  <Pressable
+                    onPress={() => act.current.view(msg)}
+                    onLongPress={() => {
+                      tap();
+                      act.current.pick(msg);
+                    }}
+                    delayLongPress={300}
+                    disabled={pending}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={tr('Open photo')}
+                  >
+                    <Image source={msg.photo} style={styles.chatPhoto} />
+                  </Pressable>
+                ) : (
+                  <Text style={[type.small, mine && { color: colors.onAccentSoft }]}>{tr('This photo is no longer available.')}</Text>
+                )}
+                {msg.caption ? <Text style={[type.body, { marginTop: 6 }, mine && { color: colors.onAccent }]}>{msg.caption}</Text> : null}
+              </>
+            ) : msg.type === 'audio' ? (
+              <View style={styles.audioRow}>
+                <PlayButton playKey={`chat-${msg.id}`} url={msg.url} label={tr('voice note')} />
+                <View style={[styles.wave, { backgroundColor: mine ? colors.onAccentSoft : colors.inkSoft }]} />
+                <Text style={[styles.audioLen, mine && { color: colors.onAccent }]}>{formatDuration(msg.durationMs)}</Text>
+              </View>
+            ) : msg.type === 'text' ? (
+              <Text style={[type.body, mine && { color: colors.onAccent }]}>{msg.text}</Text>
+            ) : null}
+            <Text style={[styles.time, mine && { color: colors.onAccentSoft }]}>{msg.time}</Text>
+          </Pressable>
+          <ReactionPills list={list} meId={meId} onPress={() => act.current.pick(msg)} />
+          {seen ? <Text style={styles.seen}>{seen}</Text> : null}
+        </View>
+      </View>
+    </SwipeToReply>
+  );
+});
+
 function Composer({
   inputRef,
   replyTo,

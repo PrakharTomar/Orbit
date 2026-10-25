@@ -53,6 +53,26 @@ const TEST_MARKER =
     ? `bundle-${process.env.EXPO_PUBLIC_TEST_SHA || 'embedded'}`
     : null;
 
+// The five screens skip redrawing when the app frame around them redraws (they redraw for their own data).
+const TodayM = React.memo(TodayScreen);
+const ChatM = React.memo(ChatScreen);
+const PlansM = React.memo(PlansScreen);
+const PlayM = React.memo(PlayScreen);
+const UsM = React.memo(UsScreen);
+
+/** The tab bar, with the chat's unread count (worked out here, so only the bar redraws for new messages). */
+function ChatBadgeTabBar({ active, onChange }: { active: TabKey; onChange: (t: TabKey) => void }) {
+  const { messages, me, members } = useStore();
+  const seenAt = members.find((m) => m.id === me.id)?.chatSeenAt ?? null;
+  const chatUnread = useMemo(() => unreadChat(messages, me.id, seenAt), [messages, me.id, seenAt]);
+  return <TabBar active={active} onChange={onChange} badges={{ chat: chatUnread }} />;
+}
+
+function ToastHost() {
+  const { toast } = useStore();
+  return <ToastBanner toast={toast} />;
+}
+
 /**
  * One tab, as a page in a strip of five laid side by side (Today, Chat, Plans, Play, Us). The strip
  * follows your finger when you swipe, so the next tab slides in as you drag. The tab you're on and
@@ -98,8 +118,9 @@ function Tab({
 }
 
 function Main() {
-  const { status, toast, switchGroup, groups, group, messages, me, members, mode } = useStore();
-  const chatUnread = useMemo(() => unreadChat(messages, me.id, members.find((m) => m.id === me.id)?.chatSeenAt ?? null), [messages, me.id, members]);
+  // Main only reads what decides the layout; the screens, the tab bar's chat badge and toasts read their
+  // own parts of the store, so a new message or a toast doesn't redraw every tab.
+  const { status, switchGroup, groups, group, mode } = useStore();
   const [tab, setTab] = useState<TabKey>('today');
   const [settingsOpen, setSettingsOpen] = useState(false); // the Settings page (⚙️ in the top bar)
   // Swiping between tabs, like Instagram: the strip of tabs follows your finger (you see the next tab
@@ -178,6 +199,9 @@ function Main() {
   const isNear = (t: TabKey) => neighbours && Math.abs(TAB_ORDER.indexOf(t) - index) === 1;
   const [touring, setTouring] = useState(false); // the app tour (new people, or replayed from Settings)
   const { markChatSeen } = useStore();
+  const openPlans = useCallback(() => goTo('plans'), [goTo]);
+  const openPlay = useCallback(() => goTo('play'), [goTo]);
+  const openToday = useCallback(() => goTo('today'), [goTo]);
   // Each return to the chat tab is a new visit; leaving it counts everything there as read.
   // (Counted while rendering, so the chat already knows it's a new visit when it appears.)
   // Every tab counts its visits: coming back to one starts it fresh (at the top; the chat at the newest message).
@@ -317,29 +341,29 @@ function Main() {
         <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setPageW(Math.round(e.nativeEvent.layout.width))} {...pager.panHandlers}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
           <Tab name="today" active={tab} near={isNear('today')} seen={seen} visit={leaves.today} pos={pos} width={pageW}>
-            <TodayScreen />
+            <TodayM />
           </Tab>
           <Tab name="chat" active={tab} near={isNear('chat')} seen={seen} visit={visits.chat} pos={pos} width={pageW}>
-            <ChatScreen
+            <ChatM
               key={group?.id}
               active={tab === 'chat'}
               visit={chatVisit}
               isOpen={chatOpen}
-              onOpenPlans={() => setTab('plans')}
-              onOpenPlay={() => setTab('play')}
+              onOpenPlans={openPlans}
+              onOpenPlay={openPlay}
             />
           </Tab>
           <Tab name="plans" active={tab} near={isNear('plans')} seen={seen} visit={leaves.plans} pos={pos} width={pageW}>
-            <PlansScreen />
+            <PlansM />
           </Tab>
           <Tab name="play" active={tab} near={isNear('play')} seen={seen} visit={leaves.play} pos={pos} width={pageW}>
-            <PlayScreen onPlay={() => setTab('today')} />
+            <PlayM onPlay={openToday} />
           </Tab>
           <Tab name="us" active={tab} near={isNear('us')} seen={seen} visit={leaves.us} pos={pos} width={pageW}>
-            <UsScreen />
+            <UsM />
           </Tab>
         </View>
-        <TabBar active={gliding ?? tab} onChange={goTo} badges={{ chat: chatUnread }} />
+        <ChatBadgeTabBar active={gliding ?? tab} onChange={goTo} />
         {settingsOpen && (
           <SettingsScreen
             onClose={() => setSettingsOpen(false)}
@@ -369,7 +393,7 @@ function Main() {
     <View style={{ flex: 1 }}>
       {body}
       <UpdateBanner />
-      <ToastBanner toast={toast} />
+      <ToastHost />
     </View>
   );
 }
