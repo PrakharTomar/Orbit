@@ -19,7 +19,7 @@ on:
 
 # Which test to run: add_widget.py (home-screen widget) or chat_test.py (chat and group sheet).
 env:
-  TEST_SCRIPT: swipe_chat_test.py
+  TEST_SCRIPT: perf_chat_test.py
 
 permissions:
   contents: write

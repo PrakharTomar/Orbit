@@ -374,6 +374,40 @@ function Main() {
   );
 }
 
+/**
+ * Emulator test copies only: counts how smoothly the app's JavaScript keeps up (frames drawn, frames
+ * that took too long, the worst one), as hidden text the speed test reads before and after its work.
+ */
+function JsFrameMeter() {
+  const [text, setText] = useState('jsframes 0 long 0 worst 0');
+  useEffect(() => {
+    let frames = 0;
+    let long = 0;
+    let worst = 0;
+    let last = 0;
+    let alive = true;
+    let raf = 0;
+    const loop = (t: number) => {
+      if (last) {
+        const gap = t - last;
+        frames += 1;
+        if (gap > 34) long += 1;
+        if (gap > worst) worst = gap;
+      }
+      last = t;
+      if (alive) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    const tick = setInterval(() => setText(`jsframes ${frames} long ${long} worst ${Math.round(worst)}`), 1000);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      clearInterval(tick);
+    };
+  }, []);
+  return <Text style={[styles.testMarker, { left: 120 }]}>{text}</Text>;
+}
+
 /** Tells the app when your group has loaded, so the launch animation can fade away. */
 function ReadySignal({ onReady }: { onReady: () => void }) {
   const { status } = useStore();
@@ -440,6 +474,7 @@ export default function App() {
     <SafeAreaProvider>
       <View style={styles.root}>
         {TEST_MARKER && <Text style={styles.testMarker}>{TEST_MARKER}</Text>}
+        {TEST_MARKER && <JsFrameMeter />}
         {loaded && (
           <StoreProvider>
             {/* On a wide screen the app sits in a phone-width column. */}
