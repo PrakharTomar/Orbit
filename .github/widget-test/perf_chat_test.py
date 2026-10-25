@@ -40,6 +40,7 @@ def keyboard_off():
 
 
 def mem(label):
+    calm()
     out = adb('dumpsys', 'meminfo', 'in.orbitapp.friends')
     vals = {}
     for key in ['Java Heap', 'Native Heap', 'Graphics', 'TOTAL PSS', 'TOTAL RSS']:
@@ -51,6 +52,7 @@ def mem(label):
 
 
 def meter():
+    calm()
     m = d(textStartsWith='jsframes ')
     t = m.info.get('text', '') if bool(m.exists) else ''
     nums = [int(x) for x in re.findall(r'\d+', t)]
@@ -82,6 +84,7 @@ for round_ in range(2):
         time.sleep(0.7)
     keyboard_off()
     mem(f'round {round_ + 1} after chat votes')
+    calm()
     # Swipe through all the tabs and back
     tap(d(descriptionStartsWith='Today'), 'today'); time.sleep(1)
     for _ in range(4):
@@ -89,6 +92,7 @@ for round_ in range(2):
     for _ in range(4):
         d.swipe(int(w * 0.15), int(h * 0.2), int(w * 0.85), int(h * 0.2), 0.12); time.sleep(0.7)
     mem(f'round {round_ + 1} after tab swipes')
+    calm()
     # Scroll Today down and up
     for _ in range(3):
         d.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.3), 0.15); time.sleep(0.5)
