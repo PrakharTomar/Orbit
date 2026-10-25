@@ -107,6 +107,20 @@
           "hi": "Daily photo dekhne wali screen ka background ab solid hai, peeche ki screen nahi dikhti"
         }
       ]
+    },
+    {
+      "id": 6,
+      "date": "2026-10-25",
+      "title": {
+        "en": "Smoother swiping",
+        "hi": "Aur smooth swipe"
+      },
+      "changed": [
+        {
+          "en": "Swiping between tabs now follows your finger: the next tab slides in as you drag, like one long page",
+          "hi": "Tabs ke beech swipe ab ungli ke saath chalta hai: drag karte hi agla tab andar aata hai, jaise ek lamba page"
+        }
+      ]
     }
   ]
 }
