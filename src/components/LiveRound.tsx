@@ -4,7 +4,8 @@
 // Grid games (Color Hunt, Photo Bingo): when you tap "I'm done", your 3×3 grid is turned into one
 // picture and posted to the chat, where anyone can save or share it.
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, ImageSourcePropType, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewInstance } from 'react-native';
+import { Image, ImageSourcePropType, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewInstance } from 'react-native';
+import { Modal } from './AppModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import { useStore } from '../state/store';

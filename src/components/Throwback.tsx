@@ -1,6 +1,7 @@
 // Today → Throwback: the group's photos from a day like "1 month ago today". Tap one to see it big.
 import React, { useState } from 'react';
-import { Image, ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal } from './AppModal';
 import { useStore } from '../state/store';
 import { UNKNOWN_MEMBER } from '../state/types';
 import { shortDate, weekdayShort } from '../lib/dates';

@@ -1,7 +1,8 @@
 // Chat search: type a word, see every message with it (the whole chat, newest first). Tap one to jump to
 // it in the chat; if it's too old to be on screen, it opens here with the messages around it.
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal } from './AppModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../state/store';
 import { FoundMessage, UNKNOWN_MEMBER } from '../state/types';

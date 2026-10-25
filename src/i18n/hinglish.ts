@@ -1205,7 +1205,7 @@ export const HINGLISH: Record<string, string> = {
   'Welcome to Orbit!': 'Orbit mein swagat hai!',
   'Your group’s own little universe. Let me show you around. It takes about a minute, promise.': 'Tumhare group ka apna chhota sa universe. Chalo ghuma deta hoon, bas ek minute lagega, promise.',
   'Today is home base': 'Today hai home base',
-  'Everything happening in your group today lands here. Pop in once a day and you’re golden.': 'Group mein aaj jo bhi ho raha hai, sab yahan aata hai. Din mein ek baar aao, bas.',
+  'Everything happening in your group today lands here. Tip: swipe left or right to hop between tabs.': 'Group mein aaj jo bhi ho raha hai, sab yahan aata hai. Tip: tabs badalne ke liye left ya right swipe karo.',
   'Your 3 daily things': 'Roz ki 3 cheezein',
   'A photo, the game and the question. Do just one to keep your streak alive. Do all three to show off.': 'Ek photo, game aur sawaal. Streak bachane ke liye ek kaafi hai. Teeno karo to show-off.',
   'The orbit': 'Orbit',

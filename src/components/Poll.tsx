@@ -1,7 +1,8 @@
 // Quick polls in the chat: ask a question with 2 to 6 options, everyone taps one. Tap your choice
 // again to take your vote back. The person who asked can close it; the winner is then marked.
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal } from './AppModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../state/store';
 import { UNKNOWN_MEMBER } from '../state/types';

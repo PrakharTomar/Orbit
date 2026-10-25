@@ -34,7 +34,7 @@ export const TOUR: TourStep[] = [
     shape: 'circle',
     emoji: '🌞',
     title: tr('Today is home base'),
-    body: tr('Everything happening in your group today lands here. Pop in once a day and you’re golden.'),
+    body: tr('Everything happening in your group today lands here. Tip: swipe left or right to hop between tabs.'),
   },
   {
     tab: 'today',

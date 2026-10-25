@@ -87,6 +87,26 @@
           "hi": "Apni proof pe ab \"Your proof\" likha aata hai"
         }
       ]
+    },
+    {
+      "id": 5,
+      "date": "2026-10-25",
+      "title": {
+        "en": "Swipe between tabs",
+        "hi": "Swipe karke tabs badlo"
+      },
+      "added": [
+        {
+          "en": "Swipe left or right to move between Today, Chat, Plans, Play and Us",
+          "hi": "Today, Chat, Plans, Play aur Us ke beech left-right swipe karo"
+        }
+      ],
+      "changed": [
+        {
+          "en": "The daily photo viewer has a solid background, so the screen behind doesn't show through",
+          "hi": "Daily photo dekhne wali screen ka background ab solid hai, peeche ki screen nahi dikhti"
+        }
+      ]
     }
   ]
 }

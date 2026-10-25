@@ -1,7 +1,8 @@
 // Reactions: the emoji row you pick from, the little counts under a message or photo,
 // and the photo viewer where you react to or reply to someone's daily photo.
 import React, { useRef, useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View, ViewInstance } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View, ViewInstance } from 'react-native';
+import { Modal } from './AppModal';
 import { useKeyboardInset } from '../lib/useKeyboardInset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../state/store';
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
   pill: { backgroundColor: colors.paper, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 7, paddingVertical: 1 },
   pillMine: { borderColor: colors.violet },
   pillText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
-  sheet: { flex: 1, backgroundColor: 'rgba(26,20,70,0.96)' },
+  sheet: { flex: 1, backgroundColor: '#130F2B' }, // solid, so the screen behind doesn't show through
   saveBtn: { backgroundColor: colors.card, borderRadius: 999, borderWidth: 2, borderColor: colors.ink, paddingHorizontal: 12, paddingVertical: 6 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8 },
   photoWrap: { flex: 1, margin: 16, borderRadius: 20, overflow: 'hidden', borderWidth: outline, borderColor: colors.ink, backgroundColor: '#000' },

@@ -1,6 +1,7 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, PanResponder, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { popupOpen } from './src/components/AppModal';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -43,6 +44,8 @@ import { OrbitRing } from './src/components/OrbitRing';
 
 installGlobalErrorReporting();
 
+const TAB_ORDER: TabKey[] = ['today', 'chat', 'plans', 'play', 'us'];
+
 /** One tab: mounted on first visit, then kept (frozen while you're on another tab). Switching is instant. */
 function Tab({ name, active, seen, visit, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; visit: number; children: React.ReactNode }) {
   if (name !== active && !seen.has(name)) return null;
@@ -61,6 +64,26 @@ function Main() {
   const chatUnread = useMemo(() => unreadChat(messages, me.id, members.find((m) => m.id === me.id)?.chatSeenAt ?? null), [messages, me.id, members]);
   const [tab, setTab] = useState<TabKey>('today');
   const [settingsOpen, setSettingsOpen] = useState(false); // the Settings page (⚙️ in the top bar)
+  // Swipe left or right anywhere on a tab to go to the next or previous one (like Instagram). It only
+  // takes clearly sideways swipes, and gives way to anything that scrolls sideways itself (rows of
+  // chips) or uses the swipe (replying to a chat message), and to pop-ups.
+  const tabNowForSwipe = useRef(tab);
+  tabNowForSwipe.current = tab;
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => !popupOpen() && Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2,
+        onPanResponderTerminationRequest: () => true,
+        onPanResponderRelease: (_e, g) => {
+          const far = Math.abs(g.dx) > 70;
+          const flick = Math.abs(g.dx) > 35 && Math.abs(g.vx) > 0.45;
+          if (!far && !flick) return;
+          const i = TAB_ORDER.indexOf(tabNowForSwipe.current) + (g.dx < 0 ? 1 : -1);
+          if (i >= 0 && i < TAB_ORDER.length) setTab(TAB_ORDER[i]);
+        },
+      }),
+    []
+  );
   const [touring, setTouring] = useState(false); // the app tour (new people, or replayed from Settings)
   const { markChatSeen } = useStore();
   // Each return to the chat tab is a new visit; leaving it counts everything there as read.
@@ -188,7 +211,7 @@ function Main() {
     body = (
       <View style={{ flex: 1 }}>
         <Header onSettings={() => setSettingsOpen(true)} />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }} {...swipe.panHandlers}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
           <Tab name="today" active={tab} seen={seen} visit={visits.today}>
             <TodayScreen />

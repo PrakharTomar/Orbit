@@ -1,6 +1,7 @@
 // What happens after a plan locks in: "On my way" on the day, a shared photo dump, and splitting the bill.
 import React, { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal } from './AppModal';
 import { useStore } from '../state/store';
 import { payByUpi } from '../lib/upi';
 import { CheckIn, Plan, UNKNOWN_MEMBER } from '../state/types';

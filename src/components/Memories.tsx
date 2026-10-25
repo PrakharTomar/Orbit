@@ -1,7 +1,8 @@
 // Memories: every weekly collage the group has made, newest first, with that week's awards. Tap one to
 // see it big, save it to the phone or share it.
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal } from './AppModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore } from '../state/store';
 import { Memory } from '../state/types';

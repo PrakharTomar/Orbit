@@ -7,7 +7,6 @@ import {
   Image,
   PanResponder,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -19,6 +18,7 @@ import {
   View,
   ViewInstance,
 } from 'react-native';
+import { Modal } from '../components/AppModal';
 import { Avatar, Card, Chip } from '../components/ui';
 import { PlayButton, Recorder, VoiceBubble } from '../components/Voice';
 import { pickPhoto } from '../lib/pickPhoto';

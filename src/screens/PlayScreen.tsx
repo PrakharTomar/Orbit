@@ -2,7 +2,8 @@
 import React, { useRef, useState } from 'react';
 import { useKeyboardScroll } from '../lib/useKeyboardScroll';
 import { useScrollTopOnVisit } from '../lib/tabVisit';
-import { Modal, ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import { Modal } from '../components/AppModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Chip, SectionTitle } from '../components/ui';
 import { PledgesSection } from '../components/Pledges';

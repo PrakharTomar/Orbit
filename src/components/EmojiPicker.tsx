@@ -1,7 +1,8 @@
 // The full emoji picker for reactions: opened from "+" in the reaction row. A bottom sheet with a
 // few tabs of hand-picked emojis (what friends actually react with), plus your recent ones first.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal } from './AppModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, outline } from '../theme';
