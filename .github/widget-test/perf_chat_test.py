@@ -1,5 +1,5 @@
 # Speed test (demo group): the same everyday workload, measured. Reads the test app's hidden JS frame
-# meter before and after: reacting to chat messages, swiping through the tabs, scrolling Today.
+# meter before and after: voting on a chat poll, swiping through the tabs, scrolling Today.
 # Prints how many frames the app's JavaScript dropped (took over 34 ms) and the worst pause.
 import os, re, subprocess, sys, time
 import uiautomator2 as u2
@@ -32,9 +32,9 @@ def tap(sel, name, tries=20):
 
 def keyboard_off():
     # A stray reply opens the keyboard, which hides the tab bar: close it.
-    for _ in range(2):
-        if 'mInputShown=true' in adb('dumpsys', 'input_method'):
-            d.press('back'); time.sleep(0.5)
+    out = adb('dumpsys', 'input_method')
+    if 'mInputShown=true' in out or 'isInputViewShown=true' in out or 'mIsInputViewShown=true' in out:
+        d.press('back'); time.sleep(0.5)
     if bool(d(description='Cancel reply').exists):
         d(description='Cancel reply').click(); time.sleep(0.4)
 
@@ -56,22 +56,18 @@ before = meter()
 start = time.time()
 
 for round_ in range(2):
-    # Chat: react to messages (each reaction changes the group's data, like a new message would)
+    # Chat: vote on the demo poll, changing the vote back and forth (each vote changes the group's data,
+    # like a new message would). Plain taps: no long-presses, no keyboard.
     tap(d(descriptionStartsWith='Chat'), 'chat'); time.sleep(1.5)
-    for k in range(6):
-        msg = d(textContains='Somebody book') if k % 2 == 0 else d(textContains='Captain duty')
-        if not bool(msg.exists):
-            continue
-        msg[msg.count - 1].long_click(0.6); time.sleep(0.7)
-        btn = d(descriptionStartsWith='React ')
-        if not bool(btn.exists):
-            btn = d(descriptionStartsWith='Remove ')
-        if bool(btn.exists):
-            btn[k % max(1, min(btn.count, 3))].click()
-        else:
-            d.press('back')
-        time.sleep(0.8)
-        keyboard_off()
+    for _ in range(8):
+        if bool(d(textStartsWith='Chaat').exists):
+            break
+        d.swipe(w // 2, int(h * 0.35), w // 2, int(h * 0.7), 0.2); time.sleep(0.6)
+    for k in range(8):
+        opt = d(textStartsWith='Chaat') if k % 2 == 0 else d(textStartsWith='Biryani')
+        if bool(opt.exists):
+            opt.click()
+        time.sleep(0.7)
     keyboard_off()
     # Swipe through all the tabs and back
     tap(d(descriptionStartsWith='Today'), 'today'); time.sleep(1)
