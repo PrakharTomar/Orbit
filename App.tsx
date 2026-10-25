@@ -459,7 +459,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  testMarker: { position: 'absolute', top: 0, left: 0, fontSize: 2, opacity: 0.05 },
+  testMarker: { position: 'absolute', bottom: 0, left: 0, fontSize: 8, color: colors.paper }, // blends into the background
   root: { flex: 1, backgroundColor: colors.paper, alignItems: 'center' },
   column: {
     flex: 1,

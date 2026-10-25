@@ -2,6 +2,7 @@
 # Runs inside the Android emulator job (see widget-test.yml).
 set -x
 OUT=widget-test-out
+export OUT
 mkdir -p $OUT
 adb install -r app.apk
 sleep 10
@@ -10,6 +11,8 @@ if ! python3 .github/widget-test/warmup.py 2>&1 | tee $OUT/warmup.txt; then :; f
 if ! grep -q "warmup: running bundle-$EXPECTED_SHA" $OUT/warmup.txt; then
   echo "RESULT FAIL (the app never got the code being tested)" | tee $OUT/output.txt
   echo "test exit 1" > $OUT/result.txt
+  adb logcat -d > $OUT/logcat.txt
+  grep -iE "update|expo" $OUT/logcat.txt | tail -200 > $OUT/logcat-updates.txt
   exit 0
 fi
 adb logcat -c

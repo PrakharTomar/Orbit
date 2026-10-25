@@ -41,5 +41,12 @@ while time.time() - start < 480:
     adb('am', 'force-stop', 'in.orbitapp.friends')
     time.sleep(2)
 
+out = os.environ.get('OUT', 'widget-test-out')
+try:
+    d.screenshot(f'{out}/warmup-last.png')
+    with open(f'{out}/warmup-last.xml', 'w') as f:
+        f.write(d.dump_hierarchy())
+except Exception as e:
+    print('warmup: could not save the screen:', e)
 print('warmup: the test update never arrived (is the test-update job green?)')
 sys.exit(1)
