@@ -27,9 +27,9 @@ while time.time() - start < 480:
         time.sleep(2)
         if bool(d(text='Wait').exists):
             d(text='Wait').click()
-        marker = d(descriptionStartsWith='bundle-')
+        marker = d(textStartsWith='bundle-')
         if bool(marker.exists):
-            seen = marker.info.get('contentDescription', '')
+            seen = marker.info.get('text', '')
             break
     if seen == want:
         print('warmup: running', seen, 'after', int(time.time() - start), 's')

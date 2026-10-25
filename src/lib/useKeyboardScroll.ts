@@ -17,8 +17,10 @@ export function useKeyboardScroll(scroll: RefObject<ScrollViewInstance | null>, 
       const keyboardTop = screenY > 0 ? screenY : Dimensions.get('window').height - height;
       const view = scroll.current;
       if (!view) return;
-      view.measureInWindow((_x, y, w, h) => {
+      view.measureInWindow((x, y, w, h) => {
         if (!w || !h) return; // this page isn't on screen (another tab, or behind a sheet)
+        // A neighbouring tab waiting just off screen (ready to swipe in) leaves the keyboard alone.
+        if (x + w <= 1 || x >= Dimensions.get('window').width - 1) return;
         const covered = Math.max(0, Math.round(y + h - keyboardTop));
         insetRef.current = covered;
         setInset(covered);

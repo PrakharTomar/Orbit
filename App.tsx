@@ -1,6 +1,6 @@
 // Orbit app entry: loads fonts, then shows sign-in, group setup, or the group with its five tabs.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, PanResponder, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Animated, BackHandler, Easing, PanResponder, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { popupOpen } from './src/components/AppModal';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -53,16 +53,47 @@ const TEST_MARKER =
     ? `bundle-${process.env.EXPO_PUBLIC_TEST_SHA || 'embedded'}`
     : null;
 
-/** One tab: mounted on first visit, then kept (frozen while you're on another tab). Switching is instant. */
-function Tab({ name, active, seen, visit, children }: { name: TabKey; active: TabKey; seen: Set<TabKey>; visit: number; children: React.ReactNode }) {
-  if (name !== active && !seen.has(name)) return null;
+/**
+ * One tab, as a page in a strip of five laid side by side (Today, Chat, Plans, Play, Us). The strip
+ * follows your finger when you swipe, so the next tab slides in as you drag. The tab you're on and
+ * its two neighbours are drawn (just off screen, ready to slide in); the others sleep (frozen) and
+ * keep their state, so switching back to them is instant.
+ */
+function Tab({
+  name,
+  active,
+  near,
+  seen,
+  visit,
+  pos,
+  width,
+  children,
+}: {
+  name: TabKey;
+  active: TabKey;
+  near: boolean;
+  seen: Set<TabKey>;
+  visit: number;
+  pos: Animated.Value;
+  width: number;
+  children: React.ReactNode;
+}) {
+  const i = TAB_ORDER.indexOf(name);
+  const x = useMemo(() => Animated.multiply(Animated.subtract(i, pos), width), [i, pos, width]);
   const on = name === active;
+  const drawn = on || (near && width > 0);
+  if (!drawn && !seen.has(name)) return null;
+  const style = !drawn
+    ? { display: 'none' as const }
+    : width > 0
+      ? [StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]
+      : { flex: 1 };
   return (
-    <View style={on ? { flex: 1 } : { display: 'none' }}>
-      <Freeze freeze={!on}>
+    <Animated.View style={style} pointerEvents={on ? 'auto' : 'none'}>
+      <Freeze freeze={!drawn}>
         <TabVisit.Provider value={visit}>{children}</TabVisit.Provider>
       </Freeze>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -71,34 +102,92 @@ function Main() {
   const chatUnread = useMemo(() => unreadChat(messages, me.id, members.find((m) => m.id === me.id)?.chatSeenAt ?? null), [messages, me.id, members]);
   const [tab, setTab] = useState<TabKey>('today');
   const [settingsOpen, setSettingsOpen] = useState(false); // the Settings page (⚙️ in the top bar)
-  // Swipe left or right anywhere on a tab to go to the next or previous one (like Instagram). It only
-  // takes clearly sideways swipes, and gives way to anything that scrolls sideways itself (rows of
-  // chips) or uses the swipe (replying to a chat message), and to pop-ups.
-  const tabNowForSwipe = useRef(tab);
-  tabNowForSwipe.current = tab;
-  const swipe = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => !popupOpen() && Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2,
-        onPanResponderTerminationRequest: () => true,
-        onPanResponderRelease: (_e, g) => {
-          const far = Math.abs(g.dx) > 70;
-          const flick = Math.abs(g.dx) > 35 && Math.abs(g.vx) > 0.45;
-          if (!far && !flick) return;
-          const i = TAB_ORDER.indexOf(tabNowForSwipe.current) + (g.dx < 0 ? 1 : -1);
-          if (i >= 0 && i < TAB_ORDER.length) setTab(TAB_ORDER[i]);
-        },
-      }),
-    []
+  // Swiping between tabs, like Instagram: the strip of tabs follows your finger (you see the next tab
+  // coming in), and when you let go it glides to the next tab if you swiped far or fast enough, or
+  // back if not. `pos` is the tab position on screen (2.5 = halfway between Plans and Play); the
+  // movement runs on the phone's animation thread. Clearly sideways drags only; anything that scrolls
+  // sideways itself (rows of chips), swipe-to-reply on a chat message, and pop-ups come first.
+  const pos = useRef(new Animated.Value(0)).current;
+  const [pageW, setPageW] = useState(0);
+  const pageWRef = useRef(0);
+  pageWRef.current = pageW;
+  const index = TAB_ORDER.indexOf(tab);
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const dragging = useRef(false);
+  const [gliding, setGliding] = useState<TabKey | null>(null); // where the tab bar points during a glide
+  useLayoutEffect(() => {
+    if (!dragging.current) pos.setValue(index);
+  }, [index, pos]);
+  const goTo = useCallback(
+    (t: TabKey) => {
+      pos.stopAnimation();
+      dragging.current = false;
+      setGliding(null);
+      pos.setValue(TAB_ORDER.indexOf(t));
+      setTab(t);
+    },
+    [pos]
   );
+  const pager = useMemo(() => {
+    const finish = (dx: number, vx: number) => {
+      const w = pageWRef.current || 1;
+      const i = indexRef.current;
+      let target = i;
+      if (dx < -w * 0.3 || (dx < -20 && vx < -0.3)) target = i + 1;
+      else if (dx > w * 0.3 || (dx > 20 && vx > 0.3)) target = i - 1;
+      target = Math.max(0, Math.min(TAB_ORDER.length - 1, target));
+      const here = i - dx / w;
+      const left = Math.abs(target - here) * w; // pixels still to travel
+      const speed = Math.max(Math.abs(vx), 1.4); // px per ms: a fast flick finishes fast
+      const duration = Math.max(110, Math.min(280, left / speed));
+      if (target !== i) setGliding(TAB_ORDER[target]);
+      Animated.timing(pos, { toValue: target, duration, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(({ finished }) => {
+        dragging.current = false;
+        setGliding(null);
+        if (finished && target !== indexRef.current) setTab(TAB_ORDER[target]);
+      });
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) =>
+        !popupOpen() && pageWRef.current > 0 && Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
+      onPanResponderGrant: () => {
+        dragging.current = true;
+        pos.stopAnimation();
+      },
+      onPanResponderMove: (_e, g) => {
+        const w = pageWRef.current || 1;
+        const i = indexRef.current;
+        let dx = g.dx;
+        // Past the first or last tab it stretches a little, then stops.
+        if ((i === 0 && dx > 0) || (i === TAB_ORDER.length - 1 && dx < 0)) dx = dx * 0.25;
+        pos.setValue(i - dx / w);
+      },
+      onPanResponderRelease: (_e, g) => finish(g.dx, g.vx),
+      onPanResponderTerminate: () => finish(0, 0),
+      onPanResponderTerminationRequest: () => false,
+    });
+  }, [pos]);
+  // Shortly after opening, the neighbours of the tab you're on are drawn too, ready to slide in.
+  const [neighbours, setNeighbours] = useState(false);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const t = setTimeout(() => setNeighbours(true), 900);
+    return () => clearTimeout(t);
+  }, [status]);
+  const isNear = (t: TabKey) => neighbours && Math.abs(TAB_ORDER.indexOf(t) - index) === 1;
   const [touring, setTouring] = useState(false); // the app tour (new people, or replayed from Settings)
   const { markChatSeen } = useStore();
   // Each return to the chat tab is a new visit; leaving it counts everything there as read.
   // (Counted while rendering, so the chat already knows it's a new visit when it appears.)
   // Every tab counts its visits: coming back to one starts it fresh (at the top; the chat at the newest message).
+  // The chat counts arrivals (to place its unread line); the other tabs count departures, so they're
+  // scrolled back to the top while off screen and slide back in already fresh.
   const [visits, setVisits] = useState<Record<TabKey, number>>({ today: 0, chat: 0, plans: 0, play: 0, us: 0 });
+  const [leaves, setLeaves] = useState<Record<TabKey, number>>({ today: 0, chat: 0, plans: 0, play: 0, us: 0 });
   const [visitTab, setVisitTab] = useState(tab);
   if (visitTab !== tab) {
+    setLeaves((v) => ({ ...v, [visitTab]: v[visitTab] + 1 }));
     setVisitTab(tab);
     setVisits((v) => ({ ...v, [tab]: v[tab] + 1 }));
   }
@@ -129,7 +218,14 @@ function Main() {
   useEffect(() => usageTab(tab), [tab]);
   // Tabs opened so far (each stays mounted after its first visit).
   const [seen, setSeen] = useState<Set<TabKey>>(() => new Set(['today']));
-  useEffect(() => setSeen((s) => (s.has(tab) ? s : new Set([...s, tab]))), [tab]);
+  useEffect(
+    () =>
+      setSeen((s) => {
+        const want = TAB_ORDER.filter((t) => t === tab || (neighbours && Math.abs(TAB_ORDER.indexOf(t) - TAB_ORDER.indexOf(tab)) === 1));
+        return want.every((t) => s.has(t)) ? s : new Set([...s, ...want]);
+      }),
+    [tab, neighbours]
+  );
   const [invite, clearInvite] = usePendingInvite();
   // The launch animation stays until your group has loaded, then fades out over the app.
   const invitedTo = invite ? groups.find((g) => g.inviteCode === invite) : undefined;
@@ -218,12 +314,12 @@ function Main() {
     body = (
       <View style={{ flex: 1 }}>
         <Header onSettings={() => setSettingsOpen(true)} />
-        <View style={{ flex: 1 }} {...swipe.panHandlers}>
+        <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setPageW(Math.round(e.nativeEvent.layout.width))} {...pager.panHandlers}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
-          <Tab name="today" active={tab} seen={seen} visit={visits.today}>
+          <Tab name="today" active={tab} near={isNear('today')} seen={seen} visit={leaves.today} pos={pos} width={pageW}>
             <TodayScreen />
           </Tab>
-          <Tab name="chat" active={tab} seen={seen} visit={visits.chat}>
+          <Tab name="chat" active={tab} near={isNear('chat')} seen={seen} visit={visits.chat} pos={pos} width={pageW}>
             <ChatScreen
               key={group?.id}
               active={tab === 'chat'}
@@ -233,17 +329,17 @@ function Main() {
               onOpenPlay={() => setTab('play')}
             />
           </Tab>
-          <Tab name="plans" active={tab} seen={seen} visit={visits.plans}>
+          <Tab name="plans" active={tab} near={isNear('plans')} seen={seen} visit={leaves.plans} pos={pos} width={pageW}>
             <PlansScreen />
           </Tab>
-          <Tab name="play" active={tab} seen={seen} visit={visits.play}>
+          <Tab name="play" active={tab} near={isNear('play')} seen={seen} visit={leaves.play} pos={pos} width={pageW}>
             <PlayScreen onPlay={() => setTab('today')} />
           </Tab>
-          <Tab name="us" active={tab} seen={seen} visit={visits.us}>
+          <Tab name="us" active={tab} near={isNear('us')} seen={seen} visit={leaves.us} pos={pos} width={pageW}>
             <UsScreen />
           </Tab>
         </View>
-        <TabBar active={tab} onChange={setTab} badges={{ chat: chatUnread }} />
+        <TabBar active={gliding ?? tab} onChange={goTo} badges={{ chat: chatUnread }} />
         {settingsOpen && (
           <SettingsScreen
             onClose={() => setSettingsOpen(false)}
@@ -343,7 +439,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        {TEST_MARKER && <View accessible accessibilityLabel={TEST_MARKER} style={styles.testMarker} />}
+        {TEST_MARKER && <Text style={styles.testMarker}>{TEST_MARKER}</Text>}
         {loaded && (
           <StoreProvider>
             {/* On a wide screen the app sits in a phone-width column. */}
@@ -363,7 +459,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  testMarker: { position: 'absolute', top: 0, left: 0, width: 2, height: 2, opacity: 0.01 },
+  testMarker: { position: 'absolute', top: 0, left: 0, fontSize: 2, opacity: 0.05 },
   root: { flex: 1, backgroundColor: colors.paper, alignItems: 'center' },
   column: {
     flex: 1,

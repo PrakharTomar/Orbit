@@ -59,6 +59,22 @@ tap(d(textContains='Continue with Google'), 'sign-in'); time.sleep(4); calm()
 
 results = {}
 results['starts on Today'] = on('Today')
+time.sleep(2)
+
+# Hold a drag halfway: half of Today and half of Chat should show (the strip follows the finger).
+d.touch.down(int(w * 0.85), mid)
+for k in range(1, 13):
+    d.touch.move(int(w * 0.85) - int(w * 0.035) * k, mid)
+    time.sleep(0.03)
+time.sleep(0.4)
+shot('mid-drag')
+results['mid-drag shows both tabs'] = bool(d(textContains='Your tile').exists or d(textContains='in orbit today').exists) and bool(d(textContains='Message The Gang').exists)
+d.touch.up(int(w * 0.85) - int(w * 0.035) * 12, mid)
+time.sleep(1.2)
+results['let go past halfway -> Chat'] = on('Chat')
+shot('after-mid-drag')
+swipe('right')
+results['swipe right -> back to Today'] = on('Today')
 order = ['Chat', 'Plans', 'Play', 'Us']
 ok = True
 for t in order:
