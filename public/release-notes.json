@@ -139,6 +139,20 @@
           "hi": "Tab badalte waqt ab ruk-ruk ke nahi chalta, tap karo ya swipe"
         }
       ]
+    },
+    {
+      "id": 8,
+      "date": "2026-10-25",
+      "title": {
+        "en": "App tour fixed",
+        "hi": "App tour theek ho gaya"
+      },
+      "fixed": [
+        {
+          "en": "The app tour's spotlight points at the right thing on every tab again (it sometimes landed in a corner)",
+          "hi": "App tour ki roshni ab fir se har tab pe sahi cheez pe padti hai (kabhi kabhi kone mein chali jaati thi)"
+        }
+      ]
     }
   ]
 }
