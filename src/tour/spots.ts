@@ -1,4 +1,4 @@
-// Where the app tour can point. A screen marks a thing with ref={spot('today.ring')}, and the tour finds
+// Where the app tour can point (and how the app scrolls a tab back to the top when you leave it). A screen marks a thing with ref={spot('today.ring')}, and the tour finds
 // it by that name, measures it on screen and shines its spotlight there. Scrolling tabs also register
 // how to scroll, so the tour can bring something below the fold into view first.
 //
@@ -48,14 +48,14 @@ export function measureSpot(id: string): Promise<Rect | null> {
   });
 }
 
-type Scroller = { scrollTo: (y: number) => void; offset: () => number };
+type Scroller = { scrollTo: (y: number, animated?: boolean) => void; offset: () => number };
 const scrollers = new Map<string, Scroller>();
 
 /** Lets the tour scroll this tab (its main scrolling list and the ref that tracks how far it's scrolled). */
 export function useTourScroll(tab: string, scroll: RefObject<ScrollViewInstance | null>, offset: RefObject<number>) {
   useEffect(() => {
     scrollers.set(tab, {
-      scrollTo: (y) => scroll.current?.scrollTo({ y: Math.max(0, y), animated: true }),
+      scrollTo: (y, animated = true) => scroll.current?.scrollTo({ y: Math.max(0, y), animated }),
       offset: () => offset.current ?? 0,
     });
     return () => {

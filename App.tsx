@@ -37,8 +37,8 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { JoinPrompt } from './src/components/InviteBits';
 import { usePendingInvite } from './src/lib/invite';
 import { LaunchLoader } from './src/components/LaunchLoader';
-import { Freeze } from './src/components/Freeze';
 import { TabVisit } from './src/lib/tabVisit';
+import { tourScroller } from './src/tour/spots';
 import { CollagePreview, WeeklyCollageMaker } from './src/components/WeeklyCollage';
 import { initialMembers, ME, photos as samplePhotos } from './src/data/sample';
 import { OrbitRing } from './src/components/OrbitRing';
@@ -76,15 +76,17 @@ function ToastHost() {
 
 /**
  * One tab, as a page in a strip of five laid side by side (Today, Chat, Plans, Play, Us). The strip
- * follows your finger when you swipe, so the next tab slides in as you drag. The tab you're on and
- * its two neighbours are drawn (just off screen, ready to slide in); the others sleep (frozen) and
- * keep their state, so switching back to them is instant.
+ * follows your finger when you swipe, so the next tab slides in as you drag.
+ *
+ * Once opened, every tab stays laid out just off screen; switching only moves the strip. (Hiding a tab
+ * and showing it again made the phone work out its whole layout again, which caused a pause of up to
+ * half a second on each switch.) Tabs off screen are hidden from screen readers and can't be touched,
+ * and they only redraw when their own data changes.
  */
 function Tab({
   name,
   active,
-  near,
-  seen,
+  mounted,
   visit,
   pos,
   width,
@@ -92,8 +94,7 @@ function Tab({
 }: {
   name: TabKey;
   active: TabKey;
-  near: boolean;
-  seen: Set<TabKey>;
+  mounted: boolean;
   visit: number;
   pos: Animated.Value;
   width: number;
@@ -102,18 +103,16 @@ function Tab({
   const i = TAB_ORDER.indexOf(name);
   const x = useMemo(() => Animated.multiply(Animated.subtract(i, pos), width), [i, pos, width]);
   const on = name === active;
-  const drawn = on || (near && width > 0);
-  if (!drawn && !seen.has(name)) return null;
-  const style = !drawn
-    ? { display: 'none' as const }
-    : width > 0
-      ? [StyleSheet.absoluteFill, { transform: [{ translateX: x }] }]
-      : { flex: 1 };
+  if (!mounted && !on) return null;
+  const style = width > 0 ? [StyleSheet.absoluteFill, { transform: [{ translateX: x }] }] : on ? { flex: 1 } : { display: 'none' as const };
   return (
-    <Animated.View style={style} pointerEvents={on ? 'auto' : 'none'}>
-      <Freeze freeze={!drawn}>
-        <TabVisit.Provider value={visit}>{children}</TabVisit.Provider>
-      </Freeze>
+    <Animated.View
+      style={style}
+      pointerEvents={on ? 'auto' : 'none'}
+      importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
+      accessibilityElementsHidden={!on}
+    >
+      <TabVisit.Provider value={visit}>{children}</TabVisit.Provider>
     </Animated.View>
   );
 }
@@ -196,33 +195,52 @@ function Main() {
       onPanResponderTerminationRequest: () => false,
     });
   }, [pos]);
-  // Shortly after opening, the neighbours of the tab you're on are drawn too, ready to slide in.
-  const [neighbours, setNeighbours] = useState(false);
+  // Shortly after opening, the other tabs are set up one by one (nearest first) in the quiet moments, so
+  // the first swipe to each is already smooth; opening Orbit itself isn't slowed down.
+  const [mounted, setMounted] = useState<Set<TabKey>>(() => new Set(['today']));
   useEffect(() => {
     if (status !== 'ready') return;
-    const t = setTimeout(() => setNeighbours(true), 900);
-    return () => clearTimeout(t);
+    let alive = true;
+    const order = [...TAB_ORDER].sort((a, b) => Math.abs(TAB_ORDER.indexOf(a) - index) - Math.abs(TAB_ORDER.indexOf(b) - index));
+    let k = 0;
+    const next = () => {
+      if (!alive) return;
+      const t = order.find((o, j) => j >= k && !mountedRef.current.has(o));
+      if (!t) return;
+      k = order.indexOf(t) + 1;
+      setMounted((m) => new Set([...m, t]));
+      timer = setTimeout(next, 450);
+    };
+    let timer = setTimeout(next, 900);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
-  const isNear = (t: TabKey) => neighbours && Math.abs(TAB_ORDER.indexOf(t) - index) === 1;
+  const mountedRef = useRef(mounted);
+  mountedRef.current = mounted;
   const [touring, setTouring] = useState(false); // the app tour (new people, or replayed from Settings)
   const { markChatSeen } = useStore();
   const openPlans = useCallback(() => goTo('plans'), [goTo]);
   const openPlay = useCallback(() => goTo('play'), [goTo]);
   const openToday = useCallback(() => goTo('today'), [goTo]);
-  // Each return to the chat tab is a new visit; leaving it counts everything there as read.
-  // (Counted while rendering, so the chat already knows it's a new visit when it appears.)
-  // Every tab counts its visits: coming back to one starts it fresh (at the top; the chat at the newest message).
-  // The chat counts arrivals (to place its unread line); the other tabs count departures, so they're
-  // scrolled back to the top while off screen and slide back in already fresh.
-  const [visits, setVisits] = useState<Record<TabKey, number>>({ today: 0, chat: 0, plans: 0, play: 0, us: 0 });
-  const [leaves, setLeaves] = useState<Record<TabKey, number>>({ today: 0, chat: 0, plans: 0, play: 0, us: 0 });
+  // Each return to the chat tab is a new visit (the chat uses it to place its unread line and jump to
+  // the newest message); leaving it counts everything there as read. Counted while rendering, so the
+  // chat already knows it's a new visit when it appears.
+  const [chatVisit, setChatVisit] = useState(0);
   const [visitTab, setVisitTab] = useState(tab);
   if (visitTab !== tab) {
-    setLeaves((v) => ({ ...v, [visitTab]: v[visitTab] + 1 }));
     setVisitTab(tab);
-    setVisits((v) => ({ ...v, [tab]: v[tab] + 1 }));
+    if (tab === 'chat') setChatVisit((v) => v + 1);
   }
-  const chatVisit = visits.chat;
+  // Every other tab starts fresh at the top: the one you leave is scrolled back up while it's off
+  // screen (directly, without redrawing it), so it slides back in already fresh.
+  const leftTab = useRef(tab);
+  useEffect(() => {
+    if (leftTab.current !== tab) tourScroller(leftTab.current)?.scrollTo(0, false);
+    leftTab.current = tab;
+  }, [tab]);
   const prevTab = useRef(tab);
   const tabNow = useRef(tab);
   tabNow.current = tab;
@@ -247,16 +265,8 @@ function Main() {
     if (status === 'ready' && mode === 'live') startUsage();
   }, [status, mode]);
   useEffect(() => usageTab(tab), [tab]);
-  // Tabs opened so far (each stays mounted after its first visit).
-  const [seen, setSeen] = useState<Set<TabKey>>(() => new Set(['today']));
-  useEffect(
-    () =>
-      setSeen((s) => {
-        const want = TAB_ORDER.filter((t) => t === tab || (neighbours && Math.abs(TAB_ORDER.indexOf(t) - TAB_ORDER.indexOf(tab)) === 1));
-        return want.every((t) => s.has(t)) ? s : new Set([...s, ...want]);
-      }),
-    [tab, neighbours]
-  );
+  // The tab you open is set up straight away if it wasn't yet.
+  useEffect(() => setMounted((m) => (m.has(tab) ? m : new Set([...m, tab]))), [tab]);
   const [invite, clearInvite] = usePendingInvite();
   // The launch animation stays until your group has loaded, then fades out over the app.
   const invitedTo = invite ? groups.find((g) => g.inviteCode === invite) : undefined;
@@ -347,10 +357,10 @@ function Main() {
         <Header onSettings={() => setSettingsOpen(true)} />
         <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setPageW(Math.round(e.nativeEvent.layout.width))} {...pager.panHandlers}>
           {/* Tabs stay alive (asleep) once opened, so switching between them is instant. */}
-          <Tab name="today" active={tab} near={isNear('today')} seen={seen} visit={leaves.today} pos={pos} width={pageW}>
+          <Tab name="today" active={tab} mounted={mounted.has('today')} visit={0} pos={pos} width={pageW}>
             <TodayM />
           </Tab>
-          <Tab name="chat" active={tab} near={isNear('chat')} seen={seen} visit={visits.chat} pos={pos} width={pageW}>
+          <Tab name="chat" active={tab} mounted={mounted.has('chat')} visit={chatVisit} pos={pos} width={pageW}>
             <ChatM
               key={group?.id}
               active={tab === 'chat'}
@@ -360,13 +370,13 @@ function Main() {
               onOpenPlay={openPlay}
             />
           </Tab>
-          <Tab name="plans" active={tab} near={isNear('plans')} seen={seen} visit={leaves.plans} pos={pos} width={pageW}>
+          <Tab name="plans" active={tab} mounted={mounted.has('plans')} visit={0} pos={pos} width={pageW}>
             <PlansM />
           </Tab>
-          <Tab name="play" active={tab} near={isNear('play')} seen={seen} visit={leaves.play} pos={pos} width={pageW}>
+          <Tab name="play" active={tab} mounted={mounted.has('play')} visit={0} pos={pos} width={pageW}>
             <PlayM onPlay={openToday} />
           </Tab>
-          <Tab name="us" active={tab} near={isNear('us')} seen={seen} visit={leaves.us} pos={pos} width={pageW}>
+          <Tab name="us" active={tab} mounted={mounted.has('us')} visit={0} pos={pos} width={pageW}>
             <UsM />
           </Tab>
         </View>
