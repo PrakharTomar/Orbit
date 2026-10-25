@@ -1,7 +1,8 @@
 // Secret Mission (weekly): everyone gets a secret target and a sneaky task. Do it without getting caught,
 // guess who's after you, and on Sunday all missions are revealed.
 import React, { useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { FitPhoto } from '../FitPhoto';
 import { useStore } from '../../state/store';
 import { weekdayIndex } from '../../lib/dates';
 import { colors, type } from '../../theme';
@@ -163,7 +164,7 @@ export function SecretMission() {
                 .filter((r) => proofOf(r.memberId))
                 .map((r) => (
                   <View key={`proof-${r.memberId}`} style={{ gap: 4 }}>
-                    <Text style={type.small}>{tr('{0}’s proof', nameOf(r.memberId))}</Text>
+                    <Text style={type.small}>{r.memberId === me.id ? tr('Your proof') : tr('{0}’s proof', nameOf(r.memberId))}</Text>
                     <Proof entry={proofOf(r.memberId)!} />
                   </View>
                 ))}
@@ -180,7 +181,7 @@ export function SecretMission() {
 /** A mission proof: the photo, or a play button for the voice note. */
 function Proof({ entry }: { entry: GameEntry }) {
   if (entry.photo)
-    return <Image source={entry.photo} style={{ width: 180, height: 180, borderRadius: 14, borderWidth: 2, borderColor: colors.ink }} />;
+    return <FitPhoto source={entry.photo} style={{ borderRadius: 14, borderWidth: 2, borderColor: colors.ink }} />;
   if (entry.audioUrl)
     return (
       <View style={gameStyles.row}>

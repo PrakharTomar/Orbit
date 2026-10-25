@@ -69,6 +69,24 @@
           "hi": "Group Wrapped ab har message pe nahi, har 10 minute mein update hota hai, aur wapas aane pe turant dikhta hai"
         }
       ]
+    },
+    {
+      "id": 4,
+      "date": "2026-10-25",
+      "title": {
+        "en": "Secret Mission proofs, uncropped",
+        "hi": "Secret Mission proof, poori photo"
+      },
+      "fixed": [
+        {
+          "en": "Secret Mission proof photos now show whole, at their own shape, instead of being cropped into a square",
+          "hi": "Secret Mission ki proof photo ab poori dikhti hai, square mein kat ke nahi"
+        },
+        {
+          "en": "Your own proof now says \"Your proof\"",
+          "hi": "Apni proof pe ab \"Your proof\" likha aata hai"
+        }
+      ]
     }
   ]
 }
