@@ -121,6 +121,24 @@
           "hi": "Tabs ke beech swipe ab ungli ke saath chalta hai: drag karte hi agla tab andar aata hai, jaise ek lamba page"
         }
       ]
+    },
+    {
+      "id": 7,
+      "date": "2026-10-25",
+      "title": {
+        "en": "Faster Orbit",
+        "hi": "Tez Orbit"
+      },
+      "changed": [
+        {
+          "en": "Smoother on phones: screens only redraw what actually changed (a new message no longer redraws every tab)",
+          "hi": "Phone pe aur smooth: screen sirf wahi badalti hai jo badla (naya message ab har tab ko dobara nahi banata)"
+        },
+        {
+          "en": "Switching tabs no longer pauses, whether you tap or swipe",
+          "hi": "Tab badalte waqt ab ruk-ruk ke nahi chalta, tap karo ya swipe"
+        }
+      ]
     }
   ]
 }
