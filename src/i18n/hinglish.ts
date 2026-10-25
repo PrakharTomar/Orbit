@@ -50,6 +50,7 @@ export const HINGLISH: Record<string, string> = {
   '📷 Photo': '📷 Photo',
   'Open photo': 'Photo kholo',
   'This photo is no longer available.': 'Yeh photo ab available nahi hai.',
+  '🎙️ This voice note has expired (they last 60 days).': '🎙️ Yeh voice note expire ho gaya (60 din tak rehta hai).',
   'voice note': 'voice note',
   'Save / share': 'Save / share',
   'Add a caption, then send.': 'Caption likho, phir bhejo.',

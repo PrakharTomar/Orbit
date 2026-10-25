@@ -153,6 +153,26 @@
           "hi": "App tour ki roshni ab fir se har tab pe sahi cheez pe padti hai (kabhi kabhi kone mein chali jaati thi)"
         }
       ]
+    },
+    {
+      "id": 9,
+      "date": "2026-10-25",
+      "title": {
+        "en": "Voice notes, tidier",
+        "hi": "Voice notes, aur saaf"
+      },
+      "changed": [
+        {
+          "en": "Voice notes in the chat are kept for 60 days, so Orbit stays fast and free as more friends join",
+          "hi": "Chat ke voice notes ab 60 din tak rehte hain, taaki zyada dost aane pe bhi Orbit tez aur free rahe"
+        }
+      ],
+      "fixed": [
+        {
+          "en": "An old voice note that's gone now says so, instead of showing a play button that doesn't work",
+          "hi": "Purana voice note jo hat gaya, ab saaf batata hai, bina chalne wala play button nahi dikhata"
+        }
+      ]
     }
   ]
 }

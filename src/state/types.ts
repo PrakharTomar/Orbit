@@ -123,7 +123,7 @@ export type Message = { day?: string; at?: string } & (
       pending?: boolean;
       replyTo?: ReplyRef;
     }
-  | { id: string; type: 'audio'; time: string; memberId: string; url: string | null; durationMs: number; pending?: boolean; replyTo?: ReplyRef }
+  | { id: string; type: 'audio'; time: string; memberId: string; url: string | null; durationMs: number; pending?: boolean; replyTo?: ReplyRef; expired?: boolean }
   | { id: string; type: 'round'; time: string; memberId: string; roundId: string }
   | { id: string; type: 'poll'; time: string; memberId: string; pollId: string }
 );

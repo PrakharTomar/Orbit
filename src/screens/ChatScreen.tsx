@@ -745,6 +745,9 @@ const Bubble = React.memo(function Bubble({
                 )}
                 {msg.caption ? <Text style={[type.body, { marginTop: 6 }, mine && { color: colors.onAccent }]}>{msg.caption}</Text> : null}
               </>
+            ) : msg.type === 'audio' && msg.expired ? (
+              // Chat voice notes are kept for 60 days (see the storage clean-up job).
+              <Text style={[type.small, mine && { color: colors.onAccentSoft }]}>{tr('🎙️ This voice note has expired (they last 60 days).')}</Text>
             ) : msg.type === 'audio' ? (
               <View style={styles.audioRow}>
                 <PlayButton playKey={`chat-${msg.id}`} url={msg.url} label={tr('voice note')} />

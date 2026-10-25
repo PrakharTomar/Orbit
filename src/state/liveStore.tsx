@@ -639,7 +639,8 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       };
     if (m.kind === 'photo')
       return { ...base, type: 'photo', photo: urls[m.photo_path] ? { uri: urls[m.photo_path] } : null, caption: m.body ?? undefined, replyTo };
-    if (m.kind === 'audio') return { ...base, type: 'audio', url: voiceUrls[m.audio_path] ?? null, durationMs: m.duration_ms ?? 0, replyTo };
+    if (m.kind === 'audio')
+      return { ...base, type: 'audio', url: voiceUrls[m.audio_path] ?? null, durationMs: m.duration_ms ?? 0, replyTo, expired: m.audio_path === 'expired' };
     return { ...base, type: 'text', text: m.body ?? '', replyTo };
   });
 
