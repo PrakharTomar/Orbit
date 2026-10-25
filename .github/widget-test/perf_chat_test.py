@@ -39,6 +39,17 @@ def keyboard_off():
         d(description='Cancel reply').click(); time.sleep(0.4)
 
 
+def mem(label):
+    out = adb('dumpsys', 'meminfo', 'in.orbitapp.friends')
+    vals = {}
+    for key in ['Java Heap', 'Native Heap', 'Graphics', 'TOTAL PSS', 'TOTAL RSS']:
+        m = re.search(key + r':\s+(\d+)', out)
+        vals[key] = int(m.group(1)) // 1024 if m else -1
+    line = f'memory {label}: ' + ', '.join(f'{k} {v} MB' for k, v in vals.items())
+    print(line, flush=True)
+    return vals
+
+
 def meter():
     m = d(textStartsWith='jsframes ')
     t = m.info.get('text', '') if bool(m.exists) else ''
@@ -54,6 +65,7 @@ adb('dumpsys', 'gfxinfo', 'in.orbitapp.friends', 'reset')
 time.sleep(1.2)
 before = meter()
 start = time.time()
+mem('start')
 
 for round_ in range(2):
     # Chat: vote on the demo poll, changing the vote back and forth (each vote changes the group's data,
@@ -69,20 +81,26 @@ for round_ in range(2):
             opt.click()
         time.sleep(0.7)
     keyboard_off()
+    mem(f'round {round_ + 1} after chat votes')
     # Swipe through all the tabs and back
     tap(d(descriptionStartsWith='Today'), 'today'); time.sleep(1)
     for _ in range(4):
         d.swipe(int(w * 0.85), int(h * 0.2), int(w * 0.15), int(h * 0.2), 0.12); time.sleep(0.7)
     for _ in range(4):
         d.swipe(int(w * 0.15), int(h * 0.2), int(w * 0.85), int(h * 0.2), 0.12); time.sleep(0.7)
+    mem(f'round {round_ + 1} after tab swipes')
     # Scroll Today down and up
     for _ in range(3):
         d.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.3), 0.15); time.sleep(0.5)
     for _ in range(3):
         d.swipe(w // 2, int(h * 0.3), w // 2, int(h * 0.75), 0.15); time.sleep(0.5)
+    mem(f'round {round_ + 1} after swipes and scrolling')
 
 time.sleep(1.2)
+mem('end')
 after = meter()
+if after == [0, 0, 0]:
+    d.screenshot(f'{OUT}/end.png')
 secs = time.time() - start
 gfx = adb('dumpsys', 'gfxinfo', 'in.orbitapp.friends')
 janky = re.search(r'Janky frames: (\d+) \(([\d.]+)%\)', gfx)
