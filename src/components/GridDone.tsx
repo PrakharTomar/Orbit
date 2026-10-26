@@ -7,6 +7,7 @@ import React, { forwardRef, memo, useEffect, useRef, useState } from 'react';
 import { Image, ImageSourcePropType, Platform, StyleSheet, Text, View, ViewInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { Avatar, Chip } from './ui';
+import { imageUri, SaveImageButton } from './SaveImage';
 import { useStore } from '../state/store';
 import { GameEntry, Message, UNKNOWN_MEMBER } from '../state/types';
 import { addDays, gameOfTheDay, huntColorOf } from '../lib/daily';
@@ -43,6 +44,7 @@ export const GridDoneCard = memo(function GridDoneCard({ msg }: { msg: GridMsg }
           {tr('{0} finished {1}', name, tr(NAMES[msg.gameId] ?? msg.gameId))}
         </Text>
         <Chip label={when} color={colors.card} />
+        <SaveImageButton uri={imageUri(msg.photo)} style={styles.save} />
       </View>
       {msg.photo ? (
         <Image source={msg.photo} style={[styles.pic, { aspectRatio: PIC_W / picHeight(msg.gameId) }]} resizeMode="cover" />
@@ -184,6 +186,7 @@ function cellsFor(msg: GridMsg, entries: GameEntry[]): (ImageSourcePropType | nu
 const styles = StyleSheet.create({
   card: { borderRadius: 22, borderWidth: outline, borderColor: colors.ink, padding: 12, gap: 8, backgroundColor: colors.tintMint },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  save: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card },
   pic: { width: '100%', borderRadius: 14, backgroundColor: colors.card },
   offscreen: { position: 'absolute', left: -5000, top: 0 },
   picture: { width: PIC_W, backgroundColor: '#FFFFFF', borderRadius: 16, overflow: 'hidden' },

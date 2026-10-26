@@ -68,6 +68,13 @@ for _ in range(25):
 shot('card-with-picture')
 results['the picture replaces the waiting note'] = not d(textContains='photos are on the way').exists
 results['no extra buttons on the card'] = not d(text='See photos').exists
+results['the card has a Save button'] = bool(d(text='Save').exists)
+d(text='Save').click(); time.sleep(2)
+shot('save-tapped')
+# The first save asks where to keep Orbit's photos (then saves straight to that folder every time).
+results['Save asks where to save (first time)'] = bool(d(textContains='Pick where to save').exists) or bool(d(text='Saved ✓').exists)
+if d(text='Cancel').exists:
+    d(text='Cancel').click(); time.sleep(1)
 for k, v in results.items():
     print('ok  ' if v else 'FAIL', k)
 ok = all(results.values())

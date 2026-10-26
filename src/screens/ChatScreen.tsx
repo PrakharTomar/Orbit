@@ -757,6 +757,7 @@ const Bubble = React.memo(function Bubble({
                   <Text style={[type.small, mine && { color: colors.onAccentSoft }]}>{tr('This photo is no longer available.')}</Text>
                 )}
                 {msg.caption ? <Text style={[type.body, { marginTop: 6 }, mine && { color: colors.onAccent }]}>{msg.caption}</Text> : null}
+                {msg.photo && isGamePicture(msg.caption) ? <SaveImageButton uri={photoUri(msg)} style={styles.savePill} /> : null}
               </>
             ) : msg.type === 'audio' && msg.expired ? (
               // Chat voice notes are kept for 60 days (see the storage clean-up job).
@@ -923,6 +924,11 @@ function previewText(m: Message): string {
   return '';
 }
 
+/** A game's grid picture or the weekly collage (their captions start with these): these get a Save button. */
+function isGamePicture(caption?: string): boolean {
+  return !!caption && /^(🎨|🧩|🔤|🖼️)/u.test(caption);
+}
+
 /** The web link of a chat photo, for saving or sharing it. */
 function photoUri(m: Message): string | null {
   if (m.type !== 'photo' || !m.photo || typeof m.photo !== 'object' || !('uri' in m.photo)) return null;
@@ -1058,6 +1064,16 @@ function SwipeToReply({
 }
 
 const styles = StyleSheet.create({
+  savePill: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: colors.ink,
+    backgroundColor: colors.card,
+  },
   list: { padding: 16, gap: 14 },
   systemCard: { gap: 4 },
   link: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.violet, textDecorationLine: 'underline' },
