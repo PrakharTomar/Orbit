@@ -109,7 +109,7 @@ export const sampleCaptions = [
   { memberId: 'kabir', value: 'Dinner of champions' },
 ];
 
-export const sampleProgress: Record<string, number> = { riya: 7, kabir: 5, zoya: 2, dev: 0, ishaan: 0 };
+export const sampleProgress: Record<string, number> = { riya: 9, kabir: 5, zoya: 2, dev: 0, ishaan: 0 };
 
 export const initialMessages: Message[] = [
   { id: 'm1', at: `${dayIST(-3)}T16:10:00Z`, day: dayIST(-3), type: 'pledge', pledgeId: 'pl1', memberId: 'kabir', time: '9:40 pm' },
@@ -134,6 +134,7 @@ export const initialMessages: Message[] = [
   },
   { id: 'm3p', at: `${dayIST(-1)}T13:30:00Z`, day: dayIST(-1), type: 'poll', pollId: 'poll1', memberId: 'zoya', time: '7:00 pm' },
   { id: 'm4', at: `${dayIST(0)}T06:00:00Z`, day: dayIST(0), type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
+  { id: 'm4g', at: `${dayIST(0)}T06:20:00Z`, day: dayIST(0), type: 'grid', gameId: 'photo-bingo', gameDay: dayIST(0), memberId: 'riya', time: '11:50 am' },
   {
     id: 'm5',
     at: `${dayIST(0)}T06:01:00Z`,

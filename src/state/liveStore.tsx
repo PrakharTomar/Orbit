@@ -8,7 +8,7 @@ import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { db } from '../lib/supabase';
 import { dayIST, dayNumber, mondayOf, timeLabel, todayIST, weekNumber } from '../lib/dates';
-import { GameId, gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily';
+import { addDays, GameId, gameOfTheDay, questionOfTheDay, weeklyGame } from '../lib/daily';
 import { uploadPhoto, viewUrls } from '../lib/photos';
 import { uploadVoice } from '../lib/voice';
 import { clearChatNotification, pushToken, scheduleWeek } from '../lib/notifications';
@@ -223,7 +223,7 @@ async function loadMessages(gid: string) {
   const full = await db()
     .from('messages')
     .select(
-      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, game_id, game_day, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
     )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
@@ -233,7 +233,7 @@ async function loadMessages(gid: string) {
   return db()
     .from('messages')
     .select(
-      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, created_at, reply_to, reply_post'
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, game_id, game_day, created_at, reply_to, reply_post'
     )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
@@ -616,6 +616,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
     if (m.kind === 'pledge') return { ...base, type: 'pledge', pledgeId: m.pledge_id };
     if (m.kind === 'round') return { ...base, type: 'round', roundId: m.round_id };
     if (m.kind === 'poll') return { ...base, type: 'poll', pollId: m.poll_id };
+    if (m.kind === 'grid' && m.game_id && m.game_day) return { ...base, type: 'grid', gameId: m.game_id, gameDay: m.game_day };
     let replyTo: ReplyRef | undefined;
     if (m.reply_to) {
       const q = quoted(m);
@@ -1395,6 +1396,23 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
         if (!error) setRevealed((r) => ({ ...r, [key]: (s as string | null) ?? null }));
       },
       practice: false,
+
+      loadGrid: async (memberId, gameId, gameDay) => {
+        // The weekly game's photos can come from any day of its week; the newest photo per square counts.
+        let q = db().from('game_entries').select('cell, day, photo_path').eq('group_id', gid).eq('user_id', memberId).eq('game_id', gameId).not('photo_path', 'is', null);
+        q = gameId === 'alphabet-hunt' ? q.gte('day', gameDay).lte('day', addDays(gameDay, 6)) : q.eq('day', gameDay);
+        const { data: rows, error } = await q;
+        if (error) throw error;
+        const best = new Map<number, { day: string; path: string }>();
+        for (const r of (rows ?? []) as any[]) {
+          const had = best.get(r.cell);
+          if (!had || had.day <= r.day) best.set(r.cell, { day: r.day, path: r.photo_path });
+        }
+        const urls = await viewUrls([...best.values()].map((b) => b.path).filter((p) => p !== 'expired'));
+        return [...best.entries()]
+          .map(([cell, b]) => ({ cell, photo: urls[b.path] ? { uri: urls[b.path] } : null }))
+          .sort((a, b) => a.cell - b.cell);
+      },
 
       rounds: data?.rounds ?? [],
       startRound: async (gameId) => {

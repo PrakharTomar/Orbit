@@ -33,6 +33,7 @@ import { ReactionBar, ReactionPills } from '../components/Reactions';
 import { PollCard, PollComposer } from '../components/Poll';
 import { ChatSearch } from '../components/ChatSearch';
 import { RoundCard } from '../components/LiveRound';
+import { GridDoneCard } from '../components/GridDone';
 import { ReportPanel } from '../components/Safety';
 import { tap } from '../lib/haptics';
 import { useStore } from '../state/store';
@@ -334,6 +335,18 @@ export function ChatScreen({
           }}
         >
           <RoundCard roundId={msg.roundId} />
+        </View>
+      );
+    }
+    if (msg.type === 'grid') {
+      return (
+        <View
+          key={msg.id}
+          onLayout={(e) => {
+            msgTops.current[msg.id] = e.nativeEvent.layout.y;
+          }}
+        >
+          <GridDoneCard memberId={msg.memberId} gameId={msg.gameId} gameDay={msg.gameDay} />
         </View>
       );
     }
@@ -906,6 +919,7 @@ function previewText(m: Message): string {
   if (m.type === 'text') return m.text;
   if (m.type === 'photo') return m.caption ? `📷 ${m.caption}` : tr('📷 Photo');
   if (m.type === 'audio' || m.type === 'voice') return tr('🎙️ Voice note');
+  if (m.type === 'grid') return tr('📸 Finished a photo game');
   return '';
 }
 

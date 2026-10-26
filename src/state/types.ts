@@ -126,6 +126,8 @@ export type Message = { day?: string; at?: string } & (
   | { id: string; type: 'audio'; time: string; memberId: string; url: string | null; durationMs: number; pending?: boolean; replyTo?: ReplyRef; expired?: boolean }
   | { id: string; type: 'round'; time: string; memberId: string; roundId: string }
   | { id: string; type: 'poll'; time: string; memberId: string; pollId: string }
+  // Someone finished a photo grid: the daily Photo Bingo / Color Hunt (day) or the weekly Alphabet Hunt (its Monday).
+  | { id: string; type: 'grid'; time: string; memberId: string; gameId: string; gameDay: string }
 );
 
 /** The message pinned to the top of the chat (one per group). */
@@ -257,6 +259,8 @@ export type Report = {
 };
 
 /** One row of a game: a photo, a text answer, a voice note, a vote or a guess. */
+export type GridPhoto = { cell: number; photo: ImageSourcePropType | null };
+
 export type GameEntry = {
   memberId: string;
   gameId: string; // e.g. "same-shot", "same-shot:vote", "hum-it:guess:<memberId>"
@@ -381,6 +385,9 @@ export type Store = {
   playEntry: (input: PlayInput) => Promise<boolean>; // true when saved
   revealed: Record<string, string | null>; // "<game>|<author>|<day>" -> secret, once you may see it
   revealSecret: (gameId: string, authorId: string, day?: string) => Promise<void>; // 'two-truths', 'hum-it', or a live round's 'live:<code>:<game>'; day defaults to today
+
+  /** A friend's finished photo grid (see the 'grid' chat card): each square's photo, null once it has expired. */
+  loadGrid: (memberId: string, gameId: string, gameDay: string) => Promise<GridPhoto[]>;
 
   rounds: LiveRound[]; // live rounds from the last two days, newest first
   startRound: (gameId: GameId | PartyGameId) => Promise<string | null>; // the new round's id
