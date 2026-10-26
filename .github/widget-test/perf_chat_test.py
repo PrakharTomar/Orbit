@@ -21,8 +21,10 @@ def calm():
 
 
 def tap(sel, name, tries=20):
-    for _ in range(tries):
+    for k in range(tries):
         calm()
+        if k == 3:
+            keyboard_off()  # an open keyboard can cover the tab bar
         if bool(sel.exists):
             sel.click()
             return True
