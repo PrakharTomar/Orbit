@@ -191,6 +191,30 @@
           "hi": "Ek nazar mein: aaj kitne dost aaye, streak ki flame, aur poora hafta, light aur dark dono mein"
         }
       ]
+    },
+    {
+      "id": 11,
+      "date": "2026-10-26",
+      "title": {
+        "en": "See everyone's photo grids",
+        "hi": "Sabke photo grid dekho"
+      },
+      "added": [
+        {
+          "en": "Finish Photo Bingo or Color Hunt (all 9 squares) and a card goes to the chat with your photos. Tap it to see them full screen, with each square's prompt",
+          "hi": "Photo Bingo ya Color Hunt complete karo (saare 9 squares) aur chat mein aapki photos ka card aata hai. Tap karke full screen dekho, har square ke prompt ke saath"
+        },
+        {
+          "en": "The weekly Alphabet Hunt does the same when someone gets all 26 letters",
+          "hi": "Weekly Alphabet Hunt mein bhi, jab koi saare 26 letters kar le"
+        }
+      ],
+      "fixed": [
+        {
+          "en": "Friends' finished grids used to be invisible (only \"6/9\" showed). Grids finished earlier today now have their cards too",
+          "hi": "Doston ke complete grid pehle dikhte hi nahi the (sirf \"6/9\" aata tha). Aaj pehle complete hue grid ke card bhi aa gaye"
+        }
+      ]
     }
   ]
 }
