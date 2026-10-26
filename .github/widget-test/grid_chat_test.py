@@ -60,27 +60,14 @@ if found:
     if b['top'] > h * 0.45:
         d.swipe(int(w * 0.5), int(h * 0.7), int(w * 0.5), int(h * 0.45), 0.4); time.sleep(1)
 shot('card')
-results['the card has a See photos button'] = bool(d(text='See photos').exists)
-tap(d(text='See photos'), 'see photos'); time.sleep(3)
-shot('grid')
-results['the full grid opens with the prompts'] = bool(d(text='Photo Bingo').exists) and bool(d(descriptionContains='').exists)
-# open one photo
-cells = d(className='android.view.ViewGroup', clickable=True)
-opened = False
-for lbl in ['Something round', 'A dog or cat', 'Your lunch', 'Your shoes', 'A plant', 'The sky right now']:
-    if d(description=lbl).exists:
-        d(description=lbl).click(); opened = True; break
-if not opened:
-    d.click(int(w * 0.2), int(h * 0.3))
-time.sleep(2)
-shot('one-photo')
-results['one photo opens big with Previous/Next'] = bool(d(textContains='Next').exists)
-d.press('back'); time.sleep(1.5)
-results['back returns to the grid'] = bool(d(text='Close').exists)
-d.press('back'); time.sleep(1.5)
-shot('back-in-chat')
-results['back again closes it'] = bool(d(textContains='finished Photo Bingo').exists)
-
+# The card shows one picture of the grid (drawn by the phone, a few seconds after opening), nothing to open.
+for _ in range(25):
+    if not d(textContains='photos are on the way').exists:
+        break
+    time.sleep(1)
+shot('card-with-picture')
+results['the picture replaces the waiting note'] = not d(textContains='photos are on the way').exists
+results['no extra buttons on the card'] = not d(text='See photos').exists
 for k, v in results.items():
     print('ok  ' if v else 'FAIL', k)
 ok = all(results.values())

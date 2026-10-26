@@ -863,6 +863,7 @@ export const HINGLISH: Record<string, string> = {
   'Next ›': 'Agla ›',
   'Photo {0}': 'Photo {0}',
   '📸 Finished a photo game': '📸 Photo game complete kiya',
+  '📸 Their photos are on the way…': '📸 Photos aa rahi hain…',
   'See {0}’s photos': '{0} ki photos dekho',
   'Google sign-in failed: {0}. Try again.': 'Google sign-in nahi hua: {0}. Phir try karo.',
   '+10  Photo posted. Streak saved!': '+10  Photo post ho gayi. Streak bach gayi!',

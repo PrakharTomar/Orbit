@@ -79,5 +79,16 @@ await as(A, `insert into public.game_entries (group_id, user_id, game_id, cell, 
 check('a vote game posts nothing', (await one(`select count(*)::int n from public.messages where kind = 'grid'`)).n === 3);
 check('the Hinglish notification text exists', (await one(`select private.localize('Finished Photo Bingo! Tap to see the photos 📸', 'hinglish') t`)).t.startsWith('Photo Bingo complete kar liya'));
 
+// ---------------------------------------------------------------- the card's one picture
+const mid = (await one(`select id from public.messages where kind = 'grid' and user_id = $1 and game_id = 'photo-bingo'`, [A])).id;
+let refused = false;
+try { await as(B, `select public.set_grid_picture($1, 'g/b/x.jpg')`, [mid]); } catch { refused = true; }
+const after = (await one(`select photo_path from public.messages where id = $1`, [mid])).photo_path;
+check('someone else cannot put a picture on your card', after === null);
+await as(A, `select public.set_grid_picture($1, 'g/a/grid.jpg')`, [mid]);
+check('you can attach your grid picture to your card', (await one(`select photo_path from public.messages where id = $1`, [mid])).photo_path === 'g/a/grid.jpg');
+await as(A, `select public.set_grid_picture($1, 'g/a/other.jpg')`, [mid]);
+check('…once (it is not replaced afterwards)', (await one(`select photo_path from public.messages where id = $1`, [mid])).photo_path === 'g/a/grid.jpg');
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

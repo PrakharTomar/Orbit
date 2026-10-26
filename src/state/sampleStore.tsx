@@ -341,16 +341,8 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         setRevealed((r) => ({ ...r, [`${gameId}|${authorId}|${day ?? today}`]: secrets[`${gameId}|${authorId}`] ?? null }));
       },
       practice: isPractice,
-      loadGrid: async (memberId, gameId, gameDay) => {
-        const pool = gameId === 'alphabet-hunt' ? weekEntries : entries;
-        const best = new Map<number, GameEntry>();
-        for (const e of pool) {
-          if (e.memberId !== memberId || e.gameId !== gameId || !e.photo) continue;
-          if (gameId !== 'alphabet-hunt' && e.day !== gameDay) continue;
-          const had = best.get(e.cell);
-          if (!had || had.day <= e.day) best.set(e.cell, e);
-        }
-        return [...best.values()].map((e) => ({ cell: e.cell, photo: e.photo })).sort((a, b) => a.cell - b.cell);
+      attachGridPicture: async (messageId, uri) => {
+        setMessages((ms) => ms.map((m) => (m.id === messageId && m.type === 'grid' ? { ...m, photo: { uri } } : m)));
       },
       rounds: demoRounds.map((r) => ({
         ...r,

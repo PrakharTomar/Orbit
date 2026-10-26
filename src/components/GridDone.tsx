@@ -1,195 +1,195 @@
 // "Riya finished Photo Bingo": the chat card the group gets when someone fills a whole photo grid (the
-// daily Photo Bingo or Color Hunt, or all 26 letters of the weekly Alphabet Hunt). It shows their photos
-// in a mini grid; tapping opens them full screen with each square's prompt, letter or colour.
-// The database posts the card (see migration 0036), so it arrives exactly once.
-import React, { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Modal } from './AppModal';
-import { FitPhoto } from './FitPhoto';
-import { Avatar, Button, Chip } from './ui';
+// daily Photo Bingo or Color Hunt, or all 26 letters of the weekly Alphabet Hunt). The database posts
+// the card (migration 0036); the finisher's phone then draws their grid as ONE picture and attaches it
+// (migration 0037), like the Play tab's Color Hunt posts. The card shows just that one picture: no
+// separate photos, nothing to open, so the chat stays light and smooth.
+import React, { forwardRef, memo, useEffect, useRef, useState } from 'react';
+import { Image, ImageSourcePropType, Platform, StyleSheet, Text, View, ViewInstance } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+import { Avatar, Chip } from './ui';
 import { useStore } from '../state/store';
-import { GridPhoto, UNKNOWN_MEMBER } from '../state/types';
-import { gameOfTheDay, huntColorOf } from '../lib/daily';
+import { GameEntry, Message, UNKNOWN_MEMBER } from '../state/types';
+import { addDays, gameOfTheDay, huntColorOf } from '../lib/daily';
 import { shortDate, todayIST } from '../lib/dates';
 import { tr } from '../lib/i18n';
+import { reportError } from '../lib/errors';
 import { colors, fonts, outline, type } from '../theme';
 
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+type GridMsg = Extract<Message, { type: 'grid' }>;
 const NAMES: Record<string, string> = { 'photo-bingo': 'Photo Bingo', 'color-hunt': 'Color Hunt', 'alphabet-hunt': 'Alphabet Hunt' };
 
-// Photos already fetched, so scrolling the chat doesn't fetch them again (signed links last an hour).
-const cache = new Map<string, { at: number; photos: GridPhoto[] }>();
+// The picture's fixed shape, so the card can reserve its space before the image arrives (no jumping).
+const PIC_W = 300;
+const BAND = 44;
+const FOOT = 26;
+const colsFor = (gameId: string) => (gameId === 'alphabet-hunt' ? 6 : 3);
+const slotsFor = (gameId: string) => (gameId === 'alphabet-hunt' ? 30 : 9);
+const picHeight = (gameId: string) => {
+  const cols = colsFor(gameId);
+  return BAND + (PIC_W / cols) * Math.ceil(slotsFor(gameId) / cols) + FOOT;
+};
 
-function useGrid(memberId: string, gameId: string, gameDay: string) {
-  const { loadGrid } = useStore();
-  const key = `${memberId}|${gameId}|${gameDay}`;
-  const fresh = cache.get(key);
-  const [photos, setPhotos] = useState<GridPhoto[] | null>(fresh && Date.now() - fresh.at < 30 * 60_000 ? fresh.photos : null);
-  useEffect(() => {
-    if (photos) return;
-    let live = true;
-    loadGrid(memberId, gameId, gameDay)
-      .then((p) => {
-        cache.set(key, { at: Date.now(), photos: p });
-        if (live) setPhotos(p);
-      })
-      .catch(() => live && setPhotos([]));
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return photos;
-}
-
-/** What each square was for: Photo Bingo's prompts, the Alphabet Hunt's letters (Color Hunt: one colour). */
-function useLabels(memberId: string, gameId: string, gameDay: string) {
-  const { group, members } = useStore();
-  const gid = group?.id ?? '';
-  if (gameId === 'alphabet-hunt') return { labelOf: (cell: number) => LETTERS[cell] ?? '', colour: null };
-  if (gameId === 'photo-bingo') {
-    const g = gameOfTheDay(gid, gameDay, undefined, 'photo-bingo');
-    return { labelOf: (cell: number) => (g.id === 'photo-bingo' ? (g.prompts[cell] ?? '') : ''), colour: null };
-  }
-  const colour = huntColorOf(gameOfTheDay(gid, gameDay, undefined, 'color-hunt'), members.map((m) => m.id), memberId);
-  return { labelOf: () => '', colour };
-}
-
-export function GridDoneCard({ memberId, gameId, gameDay }: { memberId: string; gameId: string; gameDay: string }) {
+export const GridDoneCard = memo(function GridDoneCard({ msg }: { msg: GridMsg }) {
   const { members, me } = useStore();
-  const who = members.find((m) => m.id === memberId) ?? UNKNOWN_MEMBER;
-  const photos = useGrid(memberId, gameId, gameDay);
-  const { colour } = useLabels(memberId, gameId, gameDay);
-  const [open, setOpen] = useState(false);
-  const weekly = gameId === 'alphabet-hunt';
-  const total = weekly ? 26 : 9;
-  const shown = (photos ?? []).filter((p) => p.photo);
-  const expired = photos !== null && shown.length === 0;
-  const thumbs = shown.slice(0, weekly ? 8 : 9);
-  const name = memberId === me.id ? tr('You') : who.name;
-  const when = weekly ? tr('This week') : gameDay === todayIST() ? tr('Today') : shortDate(gameDay);
-
+  const who = members.find((m) => m.id === msg.memberId) ?? UNKNOWN_MEMBER;
+  const weekly = msg.gameId === 'alphabet-hunt';
+  const name = msg.memberId === me.id ? tr('You') : who.name;
+  const when = weekly ? tr('This week') : msg.gameDay === todayIST() ? tr('Today') : shortDate(msg.gameDay);
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <Text style={styles.kicker}>{tr('📸 Photo game')}</Text>
+        <Avatar member={who} size={30} />
+        <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
+          {tr('{0} finished {1}', name, tr(NAMES[msg.gameId] ?? msg.gameId))}
+        </Text>
         <Chip label={when} color={colors.card} />
       </View>
-      <View style={[styles.row, { justifyContent: 'flex-start', marginTop: 4 }]}>
-        <Avatar member={who} size={34} />
-        <Text style={[type.heading, { flex: 1 }]} numberOfLines={2}>
-          {tr('{0} finished {1}', name, tr(NAMES[gameId] ?? gameId))}
-        </Text>
-      </View>
-      {colour?.name ? (
-        <View style={[styles.row, { justifyContent: 'flex-start', marginTop: 2 }]}>
-          <View style={[styles.swatch, { backgroundColor: colour.hex }]} />
-          <Text style={type.small}>{tr('Their colour: {0}', colour.name)}</Text>
-        </View>
-      ) : null}
-
-      {expired ? (
-        <Text style={[type.small, { marginTop: 8 }]}>{tr('These photos have expired (game photos are kept for a week).')}</Text>
+      {msg.photo ? (
+        <Image source={msg.photo} style={[styles.pic, { aspectRatio: PIC_W / picHeight(msg.gameId) }]} resizeMode="cover" />
       ) : (
-        <Pressable onPress={() => setOpen(true)} style={styles.thumbs} accessibilityRole="button" accessibilityLabel={tr('See {0}’s photos', name)}>
-          {(photos === null ? Array.from({ length: 9 }, () => null) : thumbs).map((p, i) => (
-            <View key={i} style={styles.thumbCell}>
-              <View style={styles.thumb}>{p?.photo ? <Image source={p.photo} style={StyleSheet.absoluteFill} /> : null}</View>
+        <Text style={[type.small, { marginTop: 6 }]}>{tr('📸 Their photos are on the way…')}</Text>
+      )}
+    </View>
+  );
+});
+
+/** The grid as one picture (the same look as the Play tab's grid games). */
+const GridDonePicture = forwardRef<ViewInstance, { title: string; accent: string; gameId: string; cells: (ImageSourcePropType | null)[]; onImage: () => void }>(
+  function GridDonePicture({ title, accent, gameId, cells, onImage }, ref) {
+    const cols = colsFor(gameId);
+    const size = PIC_W / cols;
+    return (
+      <View ref={ref} collapsable={false} style={[styles.picture, { height: picHeight(gameId) }]}>
+        <View style={[styles.band, { backgroundColor: accent }]}>
+          <Text style={[styles.bandText, { color: inkOn(accent) }]} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+        <View style={styles.grid}>
+          {cells.map((c, i) => (
+            <View key={i} style={{ width: size, height: size, padding: 3 }}>
+              {c ? <Image source={c} style={styles.cell} onLoadEnd={onImage} /> : <View style={[styles.cell, { backgroundColor: colors.paper }]} />}
             </View>
           ))}
-          {weekly && shown.length > 8 ? (
-            <View style={styles.thumbCell}>
-              <View style={[styles.thumb, styles.more]}>
-                <Text style={styles.moreText}>+{shown.length - 8}</Text>
-              </View>
-            </View>
-          ) : null}
-        </Pressable>
-      )}
-      {!expired && (
-        <View style={[styles.row, { marginTop: 6 }]}>
-          <Text style={type.small}>{tr('{0} of {1} squares', shown.length || total, total)}</Text>
-          <Button label={tr('See photos')} small onPress={() => setOpen(true)} />
         </View>
-      )}
-      {open && photos && <GridSheet memberId={memberId} gameId={gameId} gameDay={gameDay} photos={photos} onClose={() => setOpen(false)} />}
+        <Text style={styles.foot}>Orbit</Text>
+      </View>
+    );
+  }
+);
+
+/**
+ * Off screen, after the app settles: if you finished a grid and your card has no picture yet, draw your
+ * grid, take a picture of it and attach it (once). In the demo group it does this for anyone's card.
+ */
+export function GridPictureMaker({ demo }: { demo?: boolean }) {
+  const { status, messages, me, members, group, gameState, weekly, attachGridPicture } = useStore();
+  const [job, setJob] = useState<{ id: string; title: string; accent: string; gameId: string; cells: (ImageSourcePropType | null)[] } | null>(null);
+  const tried = useRef(new Set<string>());
+  const shot = useRef<ViewInstance | null>(null);
+  const loaded = useRef(0);
+  const done = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || status !== 'ready' || job) return;
+    const next = messages.find(
+      (m): m is GridMsg => m.type === 'grid' && !m.photo && (demo || m.memberId === me.id) && !tried.current.has(m.id)
+    );
+    if (!next) return;
+    const t = setTimeout(() => {
+      tried.current.add(next.id);
+      const cells = cellsFor(next, next.gameId === 'alphabet-hunt' ? weekly.entries : gameState.entries);
+      const need = next.gameId === 'alphabet-hunt' ? 26 : 9;
+      if (cells.filter(Boolean).length < need) return; // the photos aren't here (or have expired)
+      const who = members.find((m) => m.id === next.memberId) ?? UNKNOWN_MEMBER;
+      const gid = group?.id ?? '';
+      let title = tr('🧩 {0}’s Photo Bingo', who.name);
+      let accent: string = colors.sun;
+      if (next.gameId === 'color-hunt') {
+        const c = huntColorOf(gameOfTheDay(gid, next.gameDay, undefined, 'color-hunt'), members.map((m) => m.id), who.id);
+        title = tr('🎨 {0}’s Color Hunt: {1}', who.name, c.name);
+        accent = c.hex;
+      } else if (next.gameId === 'alphabet-hunt') {
+        title = tr('🔤 {0}’s Alphabet Hunt', who.name);
+        accent = colors.orange;
+      }
+      loaded.current = 0;
+      done.current = false;
+      setJob({ id: next.id, title, accent, gameId: next.gameId, cells: [...cells, ...Array(slotsFor(next.gameId) - cells.length).fill(null)] });
+    }, 3000); // let the app settle first
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, messages, job]);
+
+  async function finish() {
+    if (!job || done.current) return;
+    done.current = true;
+    await new Promise((r) => setTimeout(r, 300));
+    try {
+      if (shot.current) {
+        const uri = await captureRef(shot.current, { format: 'jpg', quality: 0.85, result: 'tmpfile', width: 900 });
+        await attachGridPicture(job.id, uri);
+      }
+    } catch (e) {
+      reportError(e, 'grid picture');
+    } finally {
+      setJob(null);
+    }
+  }
+  useEffect(() => {
+    if (!job) return;
+    const t = setTimeout(finish, 15_000); // whatever has loaded by then
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job]);
+
+  if (!job) return null;
+  const want = job.cells.filter(Boolean).length;
+  return (
+    <View style={styles.offscreen} pointerEvents="none">
+      <GridDonePicture
+        ref={shot}
+        title={job.title}
+        accent={job.accent}
+        gameId={job.gameId}
+        cells={job.cells}
+        onImage={() => {
+          loaded.current += 1;
+          if (loaded.current >= want) finish();
+        }}
+      />
     </View>
   );
 }
 
-function GridSheet({ memberId, gameId, gameDay, photos, onClose }: { memberId: string; gameId: string; gameDay: string; photos: GridPhoto[]; onClose: () => void }) {
-  const { members, me } = useStore();
-  const who = members.find((m) => m.id === memberId) ?? UNKNOWN_MEMBER;
-  const { labelOf, colour } = useLabels(memberId, gameId, gameDay);
-  const [big, setBig] = useState<number | null>(null);
-  const list = photos.filter((p) => p.photo);
-  const name = memberId === me.id ? tr('You') : who.name;
-  const cols = gameId === 'alphabet-hunt' ? 4 : 3;
-  const current = big !== null ? list[big] : null;
+const inkOn = (hex: string) => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? '#1A1446' : '#FFFFFF';
+};
 
-  return (
-    <Modal visible animationType="slide" onRequestClose={() => (big !== null ? setBig(null) : onClose())}>
-      <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
-        <View style={styles.head}>
-          <Avatar member={who} size={32} />
-          <View style={{ flex: 1 }}>
-            <Text style={type.heading}>{tr(NAMES[gameId] ?? gameId)}</Text>
-            <Text style={type.small}>{colour?.name ? tr('{0} · their colour: {1}', name, colour.name) : name}</Text>
-          </View>
-          <Button label={big !== null ? tr('Back') : tr('Close')} small variant="secondary" onPress={() => (big !== null ? setBig(null) : onClose())} />
-        </View>
-        {current?.photo ? (
-          <View style={{ flex: 1, padding: 16, gap: 12 }}>
-            {labelOf(current.cell) ? <Text style={styles.bigLabel}>{labelOf(current.cell)}</Text> : null}
-            <FitPhoto source={current.photo} style={styles.bigPhoto} />
-            <View style={[styles.row, { marginTop: 'auto' }]}>
-              <Button label={tr('‹ Previous')} small variant="secondary" disabled={big === 0} onPress={() => setBig((b) => Math.max(0, (b ?? 0) - 1))} />
-              <Text style={type.small}>
-                {(big ?? 0) + 1} / {list.length}
-              </Text>
-              <Button label={tr('Next ›')} small variant="secondary" disabled={big === list.length - 1} onPress={() => setBig((b) => Math.min(list.length - 1, (b ?? 0) + 1))} />
-            </View>
-          </View>
-        ) : (
-          <ScrollView contentContainerStyle={styles.sheetGrid}>
-            {list.map((p, i) => (
-              <Pressable key={p.cell} style={{ width: `${100 / cols}%`, padding: 4 }} onPress={() => setBig(i)} accessibilityRole="button" accessibilityLabel={labelOf(p.cell) || tr('Photo {0}', i + 1)}>
-                <View style={[styles.sheetCell, colour?.hex ? { borderColor: colour.hex } : null]}>
-                  {p.photo ? <Image source={p.photo} style={StyleSheet.absoluteFill} /> : null}
-                  {labelOf(p.cell) ? (
-                    <View style={styles.tag}>
-                      <Text style={styles.tagText} numberOfLines={2}>
-                        {labelOf(p.cell)}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              </Pressable>
-            ))}
-          </ScrollView>
-        )}
-      </SafeAreaView>
-    </Modal>
-  );
+/** The newest photo for each square of that person's grid, in order. */
+function cellsFor(msg: GridMsg, entries: GameEntry[]): (ImageSourcePropType | null)[] {
+  const weekly = msg.gameId === 'alphabet-hunt';
+  const n = weekly ? 26 : 9;
+  const best = new Map<number, GameEntry>();
+  for (const e of entries) {
+    if (e.memberId !== msg.memberId || e.gameId !== msg.gameId || !e.photo) continue;
+    if (weekly ? e.day < msg.gameDay || e.day > addDays(msg.gameDay, 6) : e.day !== msg.gameDay) continue;
+    const had = best.get(e.cell);
+    if (!had || had.day <= e.day) best.set(e.cell, e);
+  }
+  return Array.from({ length: n }, (_, i) => best.get(i)?.photo ?? null);
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 22, borderWidth: outline, borderColor: colors.ink, padding: 14, gap: 2, backgroundColor: colors.tintMint },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  kicker: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
-  swatch: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: colors.ink },
-  thumbs: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, marginHorizontal: -3 },
-  thumbCell: { width: '33.333%', aspectRatio: 1, padding: 3 },
-  thumb: { flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 2, borderColor: colors.ink },
-  more: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.violet },
-  moreText: { fontFamily: fonts.display, fontSize: 24, color: colors.onAccent },
-  modal: { flex: 1, backgroundColor: colors.paper, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  sheetGrid: { flexDirection: 'row', flexWrap: 'wrap', padding: 12 },
-  sheetCell: { aspectRatio: 1, borderRadius: 14, overflow: 'hidden', borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card },
-  tag: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 4, backgroundColor: 'rgba(20,16,46,0.72)' },
-  tagText: { fontFamily: fonts.bodyBold, fontSize: 11, color: '#FFFFFF' },
-  bigLabel: { fontFamily: fonts.display, fontSize: 22, color: colors.ink },
-  bigPhoto: { width: '100%', borderRadius: 18, borderWidth: outline, borderColor: colors.ink },
+  card: { borderRadius: 22, borderWidth: outline, borderColor: colors.ink, padding: 12, gap: 8, backgroundColor: colors.tintMint },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pic: { width: '100%', borderRadius: 14, backgroundColor: colors.card },
+  offscreen: { position: 'absolute', left: -5000, top: 0 },
+  picture: { width: PIC_W, backgroundColor: '#FFFFFF', borderRadius: 16, overflow: 'hidden' },
+  band: { height: BAND, paddingHorizontal: 12, justifyContent: 'center' },
+  bandText: { fontFamily: fonts.display, fontSize: 18, color: '#1A1446' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { width: '100%', height: '100%', borderRadius: 8 },
+  foot: { height: FOOT, fontFamily: fonts.display, fontSize: 13, color: '#1A1446', textAlign: 'right', paddingHorizontal: 10, paddingTop: 4 },
 });

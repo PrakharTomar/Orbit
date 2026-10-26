@@ -40,6 +40,7 @@ import { LaunchLoader } from './src/components/LaunchLoader';
 import { TabVisit } from './src/lib/tabVisit';
 import { pagerFrame, tabFrame, tourScroller } from './src/tour/spots';
 import { CollagePreview, WeeklyCollageMaker } from './src/components/WeeklyCollage';
+import { GridPictureMaker } from './src/components/GridDone';
 import { initialMembers, ME, photos as samplePhotos } from './src/data/sample';
 import { OrbitRing } from './src/components/OrbitRing';
 
@@ -403,6 +404,7 @@ function Main() {
           />
         )}
         <WeeklyCollageMaker />
+        <GridPictureMaker demo={mode !== 'live'} />
         {invite && !invitedTo && <JoinPrompt code={invite} onClose={clearInvite} />}
       </View>
     );

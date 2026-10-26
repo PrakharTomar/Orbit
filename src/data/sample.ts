@@ -134,7 +134,7 @@ export const initialMessages: Message[] = [
   },
   { id: 'm3p', at: `${dayIST(-1)}T13:30:00Z`, day: dayIST(-1), type: 'poll', pollId: 'poll1', memberId: 'zoya', time: '7:00 pm' },
   { id: 'm4', at: `${dayIST(0)}T06:00:00Z`, day: dayIST(0), type: 'plan', planId: 'p1', memberId: 'kabir', time: '11:30 am' },
-  { id: 'm4g', at: `${dayIST(0)}T06:20:00Z`, day: dayIST(0), type: 'grid', gameId: 'photo-bingo', gameDay: dayIST(0), memberId: 'riya', time: '11:50 am' },
+  { id: 'm4g', at: `${dayIST(0)}T06:20:00Z`, day: dayIST(0), type: 'grid', gameId: 'photo-bingo', gameDay: dayIST(0), memberId: 'riya', time: '11:50 am', photo: null },
   {
     id: 'm5',
     at: `${dayIST(0)}T06:01:00Z`,

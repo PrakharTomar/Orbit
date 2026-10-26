@@ -346,7 +346,7 @@ export function ChatScreen({
             msgTops.current[msg.id] = e.nativeEvent.layout.y;
           }}
         >
-          <GridDoneCard memberId={msg.memberId} gameId={msg.gameId} gameDay={msg.gameDay} />
+          <GridDoneCard msg={msg} />
         </View>
       );
     }
