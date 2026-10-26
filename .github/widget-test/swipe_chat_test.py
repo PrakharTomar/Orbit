@@ -59,7 +59,7 @@ tap(d(textContains='Continue with Google'), 'sign-in'); time.sleep(4); calm()
 
 results = {}
 results['starts on Today'] = on('Today')
-time.sleep(2)
+time.sleep(2); calm(); time.sleep(1); calm()  # the emulator's launcher sometimes hangs; its dialog would swallow the swipes
 
 # Hold a drag halfway: half of Today and half of Chat should show (the strip follows the finger).
 d.touch.down(int(w * 0.85), mid)
