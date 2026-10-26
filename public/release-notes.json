@@ -235,6 +235,20 @@
           "hi": "Photo grid cards hone pe chat slow ho rahi thi"
         }
       ]
+    },
+    {
+      "id": 13,
+      "date": "2026-10-26",
+      "title": {
+        "en": "Save game pictures",
+        "hi": "Game pictures save karo"
+      },
+      "added": [
+        {
+          "en": "A Save button on every game picture in the chat (finished photo grids, Play tab grids and the weekly collage), so you can keep anyone's in your gallery",
+          "hi": "Chat mein har game picture pe Save button (complete photo grid, Play tab ke grid aur weekly collage), kisi ki bhi picture gallery mein rakh lo"
+        }
+      ]
     }
   ]
 }
