@@ -173,6 +173,24 @@
           "hi": "Purana voice note jo hat gaya, ab saaf batata hai, bina chalne wala play button nahi dikhata"
         }
       ]
+    },
+    {
+      "id": 10,
+      "date": "2026-10-26",
+      "title": {
+        "en": "A brand-new streak widget",
+        "hi": "Naya streak widget"
+      },
+      "changed": [
+        {
+          "en": "The home-screen widget has a new look: your group as a little solar system, with a planet for each friend that lights up when they post, and the planets travel round the orbit through the day",
+          "hi": "Home-screen widget naye look mein: aapka group ek chhota solar system, har dost ka ek planet jo post karte hi chamakta hai, aur planets din bhar orbit mein ghoomte hain"
+        },
+        {
+          "en": "See how many friends are in today, your streak flame, and the week at a glance, in light and dark",
+          "hi": "Ek nazar mein: aaj kitne dost aaye, streak ki flame, aur poora hafta, light aur dark dono mein"
+        }
+      ]
     }
   ]
 }
