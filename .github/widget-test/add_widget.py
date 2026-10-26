@@ -40,8 +40,19 @@ if not added:
     shot('no-dialog'); print('No add-widget dialog'); sys.exit(1)
 time.sleep(5); d.press('home'); time.sleep(15); shot('widget-light')
 
+
+def home_with_widget():
+    # Home jumps to the first page; the widget may have been placed on the next one.
+    d.press('home'); time.sleep(3)
+    for _ in range(2):
+        if d(descriptionContains='Orbit:').exists:
+            return
+        w, h = d.window_size(); d.swipe(int(w * 0.85), int(h * 0.5), int(w * 0.15), int(h * 0.5), 0.2); time.sleep(2)
+
+
 # Close Orbit completely: from here on only the background route can draw the widget.
 adb('am', 'force-stop', 'in.orbitapp.friends'); time.sleep(3)
-adb('cmd', 'uimode', 'night', 'yes'); time.sleep(15); d.press('home'); time.sleep(5); shot('widget-dark')
-adb('cmd', 'uimode', 'night', 'no'); time.sleep(15); d.press('home'); time.sleep(5); shot('widget-light-again')
+adb('cmd', 'uimode', 'night', 'yes'); time.sleep(15); home_with_widget(); time.sleep(3); shot('widget-dark')
+adb('cmd', 'uimode', 'night', 'no'); time.sleep(15); home_with_widget(); time.sleep(3); shot('widget-light-again')
+print('widget visible after app closed:', bool(d(descriptionContains='Orbit:').exists))
 print('done')

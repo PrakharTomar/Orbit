@@ -108,18 +108,18 @@ export type Day = { label: string; kind: 'tick' | 'today' | 'empty'; isToday: bo
 /** The row of days: day letters above slim bars (letters left out on a short widget). */
 export function weekSvg(w: number, h: number, days: Day[], t: Theme, letters: boolean) {
   const p = PAL[t];
-  const gap = 5, n = days.length, bw = (w - gap * (n - 1)) / n, bh = 7, by = h - bh;
+  const gap = h >= 28 ? 8 : 5, n = days.length, bw = (w - gap * (n - 1)) / n, bh = h >= 28 ? 10 : 7, by = h - bh;
   const bars = days
     .map((d, i) => {
       const x = r1(i * (bw + gap));
       const bar =
         d.kind === 'tick'
-          ? `<rect x="${x}" y="${by}" width="${r1(bw)}" height="${bh}" rx="3.5" fill="url(#seg)"/>`
+          ? `<rect x="${x}" y="${by}" width="${r1(bw)}" height="${bh}" rx="${bh / 2}" fill="url(#seg)"/>`
           : d.kind === 'today'
-            ? `<rect x="${r1(x + 0.75)}" y="${by + 0.75}" width="${r1(bw - 1.5)}" height="${bh - 1.5}" rx="2.8" fill="none" stroke="${p.today}" stroke-width="1.5"/>`
-            : `<rect x="${x}" y="${by}" width="${r1(bw)}" height="${bh}" rx="3.5" fill="${p.empty}" fill-opacity="${t === 'dark' ? 0.12 : 0.08}"/>`;
+            ? `<rect x="${r1(x + 0.75)}" y="${by + 0.75}" width="${r1(bw - 1.5)}" height="${bh - 1.5}" rx="${bh / 2 - 0.75}" fill="none" stroke="${p.today}" stroke-width="1.5"/>`
+            : `<rect x="${x}" y="${by}" width="${r1(bw)}" height="${bh}" rx="${bh / 2}" fill="${p.empty}" fill-opacity="${t === 'dark' ? 0.12 : 0.08}"/>`;
       const label = letters
-        ? `<text x="${r1(x + bw / 2)}" y="${by - 4}" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="8.5" fill="${d.isToday ? p.ink : p.soft}" fill-opacity="${d.isToday ? 1 : 0.85}">${d.label}</text>`
+        ? `<text x="${r1(x + bw / 2)}" y="${by - 4}" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="${h >= 28 ? 11 : 8.5}" fill="${d.isToday ? p.ink : p.soft}" fill-opacity="${d.isToday ? 1 : 0.85}">${d.label}</text>`
         : '';
       return label + bar;
     })
