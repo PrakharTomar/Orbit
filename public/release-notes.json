@@ -215,6 +215,26 @@
           "hi": "Doston ke complete grid pehle dikhte hi nahi the (sirf \"6/9\" aata tha). Aaj pehle complete hue grid ke card bhi aa gaye"
         }
       ]
+    },
+    {
+      "id": 12,
+      "date": "2026-10-26",
+      "title": {
+        "en": "Smoother chat again",
+        "hi": "Chat fir se smooth"
+      },
+      "changed": [
+        {
+          "en": "Finished photo grids now show in the chat as one picture, like the Play tab's games, so the chat stays fast",
+          "hi": "Complete photo grid ab chat mein ek hi picture ki tarah dikhte hain, Play tab ke games jaise, taaki chat tez rahe"
+        }
+      ],
+      "fixed": [
+        {
+          "en": "The chat was slow when photo grid cards were in it",
+          "hi": "Photo grid cards hone pe chat slow ho rahi thi"
+        }
+      ]
     }
   ]
 }
