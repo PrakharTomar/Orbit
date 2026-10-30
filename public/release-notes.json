@@ -249,6 +249,26 @@
           "hi": "Chat mein har game picture pe Save button (complete photo grid, Play tab ke grid aur weekly collage), kisi ki bhi picture gallery mein rakh lo"
         }
       ]
+    },
+    {
+      "id": 14,
+      "date": "2026-10-30",
+      "title": {
+        "en": "155 new Spy Among Us words",
+        "hi": "Spy Among Us ke 155 naye words"
+      },
+      "added": [
+        {
+          "en": "Spy Among Us has 155 new word pairs (221 in all), like Garba vs Dandiya, Fog vs Smog and Blinkit vs Zepto",
+          "hi": "Spy Among Us mein 155 naye word pairs (kul 221), jaise Garba vs Dandiya, Fog vs Smog aur Blinkit vs Zepto"
+        }
+      ],
+      "fixed": [
+        {
+          "en": "Words no longer repeat: your group gets every pair once before any comes back",
+          "hi": "Words ab repeat nahi hote: har pair aapke group ko ek baar milta hai, uske baad hi koi wapas aata hai"
+        }
+      ]
     }
   ]
 }
