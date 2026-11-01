@@ -289,6 +289,20 @@
           "hi": "Sawaal ab har kuch hafte mein repeat nahi hote: har sawaal aapke group ko saal mein ek baar milta hai"
         }
       ]
+    },
+    {
+      "id": 16,
+      "date": "2026-11-01",
+      "title": {
+        "en": "Free times fix",
+        "hi": "Free time ka fix"
+      },
+      "fixed": [
+        {
+          "en": "Tapping a free time twice quickly no longer shows an error",
+          "hi": "Free time pe jaldi se do baar tap karne pe ab error nahi aata"
+        }
+      ]
     }
   ]
 }

@@ -2048,7 +2048,10 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           const mineNow = data?.freeTimes.some((f) => f.memberId === uid && f.day === day && f.slot === slot);
           const q = mineNow
             ? db().from('availability').delete().eq('group_id', gid).eq('user_id', uid!).eq('day', day).eq('slot', slot)
-            : db().from('availability').insert({ group_id: gid, user_id: uid, day, slot });
+            : // a quick double tap sends two of these; the second just does nothing
+              db()
+                .from('availability')
+                .upsert({ group_id: gid, user_id: uid, day, slot }, { onConflict: 'group_id,user_id,day,slot', ignoreDuplicates: true });
           const { error } = await q;
           if (error) throw error;
         }),
