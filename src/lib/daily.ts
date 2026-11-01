@@ -4,6 +4,7 @@
 import { colors } from '../theme';
 import { dayIST, dayNumber, weekNumber, weekdayIndex } from './dates';
 import { tr } from './i18n';
+import { MORE_QUESTIONS } from './questions';
 
 export type GameId =
   | 'color-hunt'
@@ -313,9 +314,34 @@ export const isGridGame = (id: string) => id === 'color-hunt' || id === 'photo-b
 
 export { dayIST };
 
-/** The daily question, the same for the whole group. */
+// From this day the question comes from the big list (the first 24 plus MORE_QUESTIONS). Days before it
+// keep the question they had, so past answers (and the Know Me quiz) still match their question.
+const BIG_LIST_START = '2026-11-02';
+const ALL_QUESTIONS = [...QUESTIONS, ...MORE_QUESTIONS];
+const orderCache = new Map<string, number[]>();
+
+/** One group's shuffled order of every question, worked out once. Every lap (about a year) follows it,
+ *  so a question only comes back after all the others have had their day. */
+function questionOrder(groupId: string): number[] {
+  let order = orderCache.get(groupId);
+  if (!order) {
+    const rand = seeded(hash(groupId) ^ 0x9e3779b1);
+    order = ALL_QUESTIONS.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    if (orderCache.size > 20) orderCache.clear();
+    orderCache.set(groupId, order);
+  }
+  return order;
+}
+
+/** The daily question, the same for the whole group. A group sees every question once before any repeats. */
 export function questionOfTheDay(groupId: string, day: string): string {
-  return QUESTIONS[(dayNumber(day) + hash(groupId)) % QUESTIONS.length];
+  if (day < BIG_LIST_START) return QUESTIONS[(dayNumber(day) + hash(groupId)) % QUESTIONS.length];
+  const n = dayNumber(day) - dayNumber(BIG_LIST_START);
+  return ALL_QUESTIONS[questionOrder(groupId)[n % ALL_QUESTIONS.length]];
 }
 
 export function gameName(id: GameId | WeeklyGameId): string {

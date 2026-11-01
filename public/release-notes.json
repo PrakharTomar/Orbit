@@ -269,6 +269,26 @@
           "hi": "Words ab repeat nahi hote: har pair aapke group ko ek baar milta hai, uske baad hi koi wapas aata hai"
         }
       ]
+    },
+    {
+      "id": 15,
+      "date": "2026-11-01",
+      "title": {
+        "en": "335 new daily questions",
+        "hi": "335 naye daily sawaal"
+      },
+      "added": [
+        {
+          "en": "The daily question has 335 new ones (359 in all): food, Delhi, travel, would-you-rather, childhood and more",
+          "hi": "Daily question mein 335 naye sawaal (kul 359): khana, Delhi, travel, would-you-rather, bachpan aur bahut kuch"
+        }
+      ],
+      "fixed": [
+        {
+          "en": "Questions no longer come round every few weeks: your group gets each one once a year",
+          "hi": "Sawaal ab har kuch hafte mein repeat nahi hote: har sawaal aapke group ko saal mein ek baar milta hai"
+        }
+      ]
     }
   ]
 }
