@@ -303,6 +303,20 @@
           "hi": "Free time pe jaldi se do baar tap karne pe ab error nahi aata"
         }
       ]
+    },
+    {
+      "id": 17,
+      "date": "2026-11-02",
+      "title": {
+        "en": "Wrapped opens on this month",
+        "hi": "Wrapped ab is mahine pe khulta hai"
+      },
+      "fixed": [
+        {
+          "en": "Group Wrapped now always opens on the current month. Tap last month to see it",
+          "hi": "Group Wrapped ab hamesha is mahine pe khulta hai. Pichla mahina dekhne ke liye uspe tap karo"
+        }
+      ]
     }
   ]
 }

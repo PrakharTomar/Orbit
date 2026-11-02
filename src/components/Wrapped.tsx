@@ -34,9 +34,8 @@ const cache = new Map<string, { at: number; w: Wrapped | null }>();
 
 export function WrappedSection() {
   const { today, loadWrapped, group } = useStore();
-  // In the first week of a month, last month's Wrapped leads; otherwise this month so far.
-  const early = Number(today.slice(8)) <= 7;
-  const [which, setWhich] = useState<'this' | 'last'>(early ? 'last' : 'this');
+  // Always opens on this month so far; tap last month's tab to see it.
+  const [which, setWhich] = useState<'this' | 'last'>('this');
   const day = which === 'this' ? today : lastMonthDay(today);
   const key = `${group?.id ?? ''}|${day.slice(0, 7)}`;
   const [data, setData] = useState<Wrapped | null | 'loading'>(() => cache.get(key)?.w ?? 'loading');
