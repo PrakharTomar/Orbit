@@ -1,6 +1,7 @@
 // Gets a photo from the person: from the camera or the gallery. Every place in Orbit that adds a photo
 // (daily photo, games, chat, plans, mission proof) goes through here, so they all offer both.
 // Quality 0.6 keeps photos small, which keeps Orbit inside the free storage limit.
+// After picking or taking a photo, a crop screen opens (any shape, or tap ✓ to keep the whole photo).
 //
 // The camera needs app version 1.3.3 or newer (older installs were built without camera permission),
 // so on older versions this quietly offers the gallery only.
@@ -21,14 +22,14 @@ export function cameraSupported(): boolean {
 }
 
 async function fromGallery(): Promise<string | null> {
-  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6, allowsEditing: true });
   if (result.canceled || !result.assets?.length) return null;
   return result.assets[0].uri;
 }
 
 async function fromCamera(): Promise<string | null> {
   try {
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.6 });
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.6, allowsEditing: true });
     if (result.canceled || !result.assets?.length) return null;
     return result.assets[0].uri;
   } catch {

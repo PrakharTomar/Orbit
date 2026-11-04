@@ -317,6 +317,20 @@
           "hi": "Group Wrapped ab hamesha is mahine pe khulta hai. Pichla mahina dekhne ke liye uspe tap karo"
         }
       ]
+    },
+    {
+      "id": 18,
+      "date": "2026-11-04",
+      "title": {
+        "en": "Crop your photos",
+        "hi": "Apni photos crop karo"
+      },
+      "added": [
+        {
+          "en": "After you take or pick a photo, you can crop it before it's added. Tap Crop to keep the whole photo",
+          "hi": "Photo lene ya chunne ke baad, add hone se pehle use crop kar sakte ho. Poori photo rakhni ho toh seedha Crop dabao"
+        }
+      ]
     }
   ]
 }
