@@ -1601,4 +1601,5 @@ export const HINGLISH: Record<string, string> = {
   'What does home mean to you?': 'Tumhare liye ghar ka matlab kya hai?',
   'What is something that always makes you nostalgic?': 'Kya cheez hamesha nostalgic kar deti hai?',
   'What is a small act of kindness you will never forget?': 'Kaunsi chhoti si achhai kabhi nahi bhoologe?',
+  'You can crop it next. Tap Crop when it looks right.': 'Agle screen pe crop kar sakte ho. Sahi lage toh Crop dabao.',
 };

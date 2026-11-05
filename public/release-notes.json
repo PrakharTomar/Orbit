@@ -331,6 +331,20 @@
           "hi": "Photo lene ya chunne ke baad, add hone se pehle use crop kar sakte ho. Poori photo rakhni ho toh seedha Crop dabao"
         }
       ]
+    },
+    {
+      "id": 19,
+      "date": "2026-11-05",
+      "title": {
+        "en": "Crop hint",
+        "hi": "Crop ka hint"
+      },
+      "changed": [
+        {
+          "en": "When adding a photo, a short line tells you to tap Crop when it looks right",
+          "hi": "Photo add karte waqt ek chhoti line batati hai ki sahi lage toh Crop dabao"
+        }
+      ]
     }
   ]
 }

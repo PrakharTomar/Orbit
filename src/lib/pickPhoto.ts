@@ -44,7 +44,7 @@ export async function pickPhoto(): Promise<string | null> {
   const choice = await new Promise<'camera' | 'gallery' | null>((resolve) => {
     Alert.alert(
       tr('Add a photo'),
-      undefined,
+      tr('You can crop it next. Tap Crop when it looks right.'),
       [
         { text: tr('Take photo'), onPress: () => resolve('camera') },
         { text: tr('Choose from gallery'), onPress: () => resolve('gallery') },
