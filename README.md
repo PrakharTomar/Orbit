@@ -13,6 +13,7 @@
   <img alt="Android and web" src="https://img.shields.io/badge/Android%20%2B%20web-free-3DDC97?style=flat-square">
   <img alt="Latest version" src="https://img.shields.io/github/v/release/PrakharTomar/Orbit?style=flat-square&label=latest&color=6B4EFF">
   <img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/PrakharTomar/Orbit/checks.yml?branch=main&style=flat-square&label=checks">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-FFD23F?style=flat-square">
   <img alt="Made in Delhi" src="https://img.shields.io/badge/made%20in-Delhi-FF5FA2?style=flat-square">
 </p>
 
@@ -74,7 +75,7 @@ No public profiles, no followers, no feed of strangers. Just your people.
 
 ## Your data and privacy
 
-Orbit is a personal project, so here is plainly what it does with your data. The full version is in the [privacy policy](https://orbit-delhi.expo.app/privacy.html), and because the code is public you can check every word of it below.
+Orbit is a personal project, so here is plainly what it does with your data. The full version is in the [privacy policy](https://orbit-delhi.expo.app/privacy.html), and because Orbit is open source you can check every word of it in the code.
 
 - **What's collected:** your Google name and email (to sign you in), and what you add in your group: photos, messages, voice notes, answers and plans, plus your birthday and metro stations if you choose to add them. Also simple usage counts (how often and how long you open each tab, never what's on screen) and crash reports without your messages or photos. No contacts, no location tracking, no ads, no third-party analytics.
 - **Who can see it:** only the people in your group. Every request is checked by the database itself ([row-level security](supabase/migrations)), so even a modified app can't read another group's data. Those rules are covered by automated tests. Orbit's developer can access stored data only to run and fix the app.
@@ -112,6 +113,23 @@ Orbit started as a side project to keep my own friend group in touch, and grew f
 
 Found a bug or have an idea? [Open an issue](https://github.com/PrakharTomar/Orbit/issues), or send feedback from inside the app (Settings → *Send feedback*).
 
+## Run it yourself
+
+Orbit is open source, so you can run your own copy.
+
+```bash
+git clone https://github.com/PrakharTomar/Orbit.git
+cd Orbit
+npm ci
+EXPO_PUBLIC_SAMPLE_APP=1 npx expo start   # opens with the demo group, no account needed
+```
+
+To run it with your own backend, create a free [Supabase](https://supabase.com) project, apply the SQL files in [`supabase/migrations`](supabase/migrations) in order, and put your project's URL and publishable key in [`src/config.ts`](src/config.ts). The database tests run with `node supabase/tests/run.mjs`.
+
+## Contributing
+
+Ideas, bug reports and pull requests are welcome. For anything bigger than a small fix, please [open an issue](https://github.com/PrakharTomar/Orbit/issues) first so we can talk it through. A few house rules live in [`AGENTS.md`](AGENTS.md): every user-facing change gets a line in `public/release-notes.json`, and new features get a step in the app tour.
+
 ## Licence
 
-The code is public so anyone can read it and check what the app does. It is **not open source**: all rights are reserved, and you may not copy it or publish apps or services built from it without permission. See [LICENSE](LICENSE).
+Orbit is open source under the [MIT licence](LICENSE): you're free to use, copy, change and share the code. The Orbit name and logo identify this project, so if you publish your own version, please give it a different name.
