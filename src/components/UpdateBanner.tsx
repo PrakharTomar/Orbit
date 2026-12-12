@@ -116,11 +116,15 @@ export function ApkUpdateCard({ apk, onLater }: { apk: ApkInfo; onLater: () => v
   const busy = state === 'downloading';
   const label =
     state === 'downloading'
-      ? tr('Downloading… {0}%', Math.round(progress * 100))
+      ? progress >= 1
+        ? tr('Opening the installer…')
+        : tr('Downloading… {0}%', Math.round(progress * 100))
       : state === 'failed'
         ? tr('Try again')
-        : state === 'installing' || state === 'browser'
-          ? tr('Download again')
+        : state === 'installing'
+          ? tr('Install again')
+          : state === 'browser'
+            ? tr('Download again')
           : inApp
             ? tr('Update now')
             : tr('Download update');

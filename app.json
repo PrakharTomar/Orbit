@@ -2,7 +2,7 @@
   "expo": {
     "name": "Orbit",
     "slug": "orbit",
-    "version": "1.3.3",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -19,7 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "in.orbitapp.friends",
-      "versionCode": 8,
+      "versionCode": 9,
       "googleServicesFile": "./google-services.json",
       "intentFilters": [
         {
@@ -32,10 +32,16 @@
               "pathPrefix": "/join"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ],
-      "permissions": ["android.permission.CAMERA"]
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -98,9 +104,9 @@
               "label": "Orbit streak",
               "description": "Your streak, day by day",
               "minWidth": "250dp",
-              "minHeight": "110dp",
+              "minHeight": "40dp",
               "targetCellWidth": 4,
-              "targetCellHeight": 2,
+              "targetCellHeight": 1,
               "previewImage": "./assets/widget-preview.png",
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000
@@ -108,7 +114,8 @@
           ]
         }
       ],
-      "./plugins/withWidgetKeepRules.js"
+      "./plugins/withWidgetKeepRules.js",
+      "./plugins/withCropSaveLabel.js"
     ],
     "runtimeVersion": {
       "policy": "appVersion"

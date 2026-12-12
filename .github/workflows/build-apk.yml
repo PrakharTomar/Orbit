@@ -92,7 +92,9 @@ jobs:
           VERSION=$(node -p "require('./app.json').expo.version")
           APK="orbit-${VERSION}-build-${{ github.run_number }}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"
-          gh release create "build-${{ github.run_number }}" "$APK" \
+          # Also as orbit.apk, so .../releases/latest/download/orbit.apk always gives the newest app.
+          cp "$APK" orbit.apk
+          gh release create "build-${{ github.run_number }}" "$APK" orbit.apk \
             --title "Orbit ${VERSION} (build ${{ github.run_number }})" \
             --notes "Open this page on your Android phone, tap ${APK} to download it, then open the file to install. Share the file on WhatsApp to send it to friends." \
             --latest

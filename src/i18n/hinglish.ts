@@ -1626,4 +1626,7 @@ export const HINGLISH: Record<string, string> = {
   '2. Open it. If Android asks, allow your browser to install apps.': '2. File kholo. Android pooche toh browser ko apps install karne do.',
   '3. Tap Install. If it warns about an unknown app, tap More details, then Install anyway.': '3. Install dabao. Unknown app ki warning aaye toh More details, phir Install anyway dabao.',
   'Orbit isn’t on the Play Store yet, so Android shows this warning for any app from the web.': 'Orbit abhi Play Store pe nahi hai, isliye web se aane wale har app pe Android yeh warning dikhata hai.',
+  'Opening the installer…': 'Installer khul raha hai…',
+  'Install again': 'Phir se install karo',
+  'You can crop it next. Tap Save when it looks right.': 'Agle screen pe crop kar sakte ho. Sahi lage toh Save dabao.',
 };

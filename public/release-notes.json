@@ -359,6 +359,30 @@
           "hi": "Jab Orbit app ka naya version aayega, Orbit batayega aur install karne mein madad karega. Tumhare groups aur chats waise hi rahenge"
         }
       ]
+    },
+    {
+      "id": 21,
+      "date": "2026-12-12",
+      "title": {
+        "en": "Orbit 1.4.0",
+        "hi": "Orbit 1.4.0"
+      },
+      "added": [
+        {
+          "en": "Future app versions install from inside Orbit: tap Update now, confirm, done",
+          "hi": "Aage ke app versions Orbit ke andar se install honge: Update now dabao, confirm karo, ho gaya"
+        }
+      ],
+      "changed": [
+        {
+          "en": "The home-screen widget is one row now: shorter and wider. You can still stretch it",
+          "hi": "Home-screen widget ab ek line ka hai: chhota aur chauda. Chaho toh abhi bhi bada kar sakte ho"
+        },
+        {
+          "en": "The photo crop screen's button now says Save",
+          "hi": "Photo crop screen ka button ab Save kehta hai"
+        }
+      ]
     }
   ]
 }

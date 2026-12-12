@@ -9,6 +9,7 @@ import { Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Updates from 'expo-updates';
 import { tr } from './i18n';
+import { atLeast } from './appVersion';
 
 const CAMERA_FROM = [1, 3, 3];
 
@@ -44,7 +45,7 @@ export async function pickPhoto(): Promise<string | null> {
   const choice = await new Promise<'camera' | 'gallery' | null>((resolve) => {
     Alert.alert(
       tr('Add a photo'),
-      tr('You can crop it next. Tap Crop when it looks right.'),
+      atLeast('1.4.0') ? tr('You can crop it next. Tap Save when it looks right.') : tr('You can crop it next. Tap Crop when it looks right.'),
       [
         { text: tr('Take photo'), onPress: () => resolve('camera') },
         { text: tr('Choose from gallery'), onPress: () => resolve('gallery') },

@@ -55,4 +55,7 @@ adb('am', 'force-stop', 'in.orbitapp.friends'); time.sleep(3)
 adb('cmd', 'uimode', 'night', 'yes'); time.sleep(15); home_with_widget(); time.sleep(3); shot('widget-dark')
 adb('cmd', 'uimode', 'night', 'no'); time.sleep(15); home_with_widget(); time.sleep(3); shot('widget-light-again')
 print('widget visible after app closed:', bool(d(descriptionContains='Orbit:').exists))
+if d(descriptionContains='Orbit:').exists:
+    b = d(descriptionContains='Orbit:').info['bounds']; dens = int(adb('wm', 'density').split()[-1]) / 160
+    print('widget size: %d x %d dp' % ((b['right'] - b['left']) / dens, (b['bottom'] - b['top']) / dens))
 print('done')

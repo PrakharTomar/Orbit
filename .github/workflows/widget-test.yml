@@ -19,7 +19,7 @@ on:
 
 # Which test to run: add_widget.py (home-screen widget) or chat_test.py (chat and group sheet).
 env:
-  TEST_SCRIPT: crop_chat_test.py
+  TEST_SCRIPT: add_widget.py
 
 permissions:
   contents: write
@@ -65,6 +65,7 @@ jobs:
         env:
           EXPO_PUBLIC_WIDGET_DEMO: ${{ contains(env.TEST_SCRIPT, 'widget') && '1' || '' }}
           EXPO_PUBLIC_SAMPLE_APP: ${{ contains(env.TEST_SCRIPT, 'chat') && '1' || '' }}
+          EXPO_PUBLIC_FAKE_APK: ${{ contains(env.TEST_SCRIPT, 'update') && '1' || '' }}
           EXPO_PUBLIC_TEST_SHA: ${{ github.sha }}
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
       - uses: actions/upload-artifact@v4
@@ -92,6 +93,7 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_PUBLIC_WIDGET_DEMO: ${{ contains(env.TEST_SCRIPT, 'widget') && '1' || '' }}
           EXPO_PUBLIC_SAMPLE_APP: ${{ contains(env.TEST_SCRIPT, 'chat') && '1' || '' }}
+          EXPO_PUBLIC_FAKE_APK: ${{ contains(env.TEST_SCRIPT, 'update') && '1' || '' }}
           EXPO_PUBLIC_TEST_SHA: ${{ github.sha }}
         run: |
           npx eas-cli@25 channel:create emulator-test --non-interactive || true
