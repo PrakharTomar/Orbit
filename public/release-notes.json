@@ -383,6 +383,39 @@
           "hi": "Photo crop screen ka button ab Save kehta hai"
         }
       ]
+    },
+    {
+      "id": 22,
+      "date": "2026-12-12",
+      "title": {
+        "en": "Get the app from the website",
+        "hi": "Website se app lo"
+      },
+      "added": [
+        {
+          "en": "The Orbit website now has a Download button for the Android app, with install steps",
+          "hi": "Orbit website pe ab Android app ka Download button hai, install steps ke saath"
+        }
+      ]
     }
-  ]
+  ],
+  "apk": {
+    "version": "1.4.0",
+    "url": "https://github.com/PrakharTomar/Orbit/releases/download/build-11/orbit-1.4.0-build-11.apk",
+    "sizeMb": 41,
+    "notes": [
+      {
+        "en": "Future versions install from inside Orbit, no browser needed",
+        "hi": "Aage ke versions Orbit ke andar se install honge, browser ki zaroorat nahi"
+      },
+      {
+        "en": "A shorter, wider home-screen widget",
+        "hi": "Chhota aur chauda home-screen widget"
+      },
+      {
+        "en": "The crop screen's button says Save",
+        "hi": "Crop screen ka button Save kehta hai"
+      }
+    ]
+  }
 }
