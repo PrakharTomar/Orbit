@@ -7,6 +7,14 @@ name: Publish app update
 on:
   push:
     branches: [main]
+    # Pushes that only touch these don't change the app, so phones aren't asked to restart for them.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/workflows/**'
+      - '.github/widget-test/**'
+      - 'supabase/tests/**'
   workflow_dispatch:
 
 concurrency:
