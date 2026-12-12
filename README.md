@@ -113,19 +113,6 @@ Orbit started as a side project to keep my own friend group in touch, and grew f
 
 Found a bug or have an idea? [Open an issue](https://github.com/PrakharTomar/Orbit/issues), or send feedback from inside the app (Settings → *Send feedback*).
 
-## Run it yourself
-
-Orbit is open source, so you can run your own copy.
-
-```bash
-git clone https://github.com/PrakharTomar/Orbit.git
-cd Orbit
-npm ci
-EXPO_PUBLIC_SAMPLE_APP=1 npx expo start   # opens with the demo group, no account needed
-```
-
-To run it with your own backend, create a free [Supabase](https://supabase.com) project, apply the SQL files in [`supabase/migrations`](supabase/migrations) in order, and put your project's URL and publishable key in [`src/config.ts`](src/config.ts). The database tests run with `node supabase/tests/run.mjs`.
-
 ## Contributing
 
 Ideas, bug reports and pull requests are welcome. For anything bigger than a small fix, please [open an issue](https://github.com/PrakharTomar/Orbit/issues) first so we can talk it through. A few house rules live in [`AGENTS.md`](AGENTS.md): every user-facing change gets a line in `public/release-notes.json`, and new features get a step in the app tour.
