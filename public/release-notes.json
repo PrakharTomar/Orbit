@@ -397,6 +397,20 @@
           "hi": "Orbit website pe ab Android app ka Download button hai, install steps ke saath"
         }
       ]
+    },
+    {
+      "id": 23,
+      "date": "2026-12-12",
+      "title": {
+        "en": "Room for everyone, a few at a time",
+        "hi": "Sabke liye jagah, thoda thoda karke"
+      },
+      "added": [
+        {
+          "en": "If Orbit ever fills up, new people see a friendly waiting-list screen instead of an error. Everyone already in a group is unaffected",
+          "hi": "Agar Orbit kabhi full ho jaye, naye logon ko error ki jagah ek waiting list screen dikhegi. Jo pehle se group mein hain unpe koi asar nahi"
+        }
+      ]
     }
   ],
   "apk": {

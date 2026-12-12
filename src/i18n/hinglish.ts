@@ -1629,4 +1629,10 @@ export const HINGLISH: Record<string, string> = {
   'Opening the installer…': 'Installer khul raha hai…',
   'Install again': 'Phir se install karo',
   'You can crop it next. Tap Save when it looks right.': 'Agle screen pe crop kar sakte ho. Sahi lage toh Save dabao.',
+  // User limit (waiting list)
+  '⏳ Orbit is full right now': '⏳ Orbit abhi full hai',
+  'We’re letting people in a few at a time, and all {0} spots are taken. You’re on the waiting list: when a spot opens, you can start or join a group right here.': 'Hum logon ko thoda thoda karke andar le rahe hain, aur saare {0} spots bhar gaye hain. Tum waiting list pe ho: jaise hi jagah khulegi, yahin se group bana ya join kar sakoge.',
+  'Checking…': 'Check ho raha hai…',
+  'Check again': 'Phir check karo',
+  'Orbit is full right now. You’re on the waiting list and can join as soon as there’s room.': 'Orbit abhi full hai. Tum waiting list pe ho, jagah khulte hi join kar sakoge.',
 };
