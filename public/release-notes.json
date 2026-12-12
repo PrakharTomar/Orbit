@@ -345,6 +345,20 @@
           "hi": "Photo add karte waqt ek chhoti line batati hai ki sahi lage toh Crop dabao"
         }
       ]
+    },
+    {
+      "id": 20,
+      "date": "2026-12-12",
+      "title": {
+        "en": "Ready for new app versions",
+        "hi": "Naye app versions ke liye taiyaar"
+      },
+      "added": [
+        {
+          "en": "When a new version of the Orbit app is out, Orbit tells you and helps you install it. Your groups and chats stay",
+          "hi": "Jab Orbit app ka naya version aayega, Orbit batayega aur install karne mein madad karega. Tumhare groups aur chats waise hi rahenge"
+        }
+      ]
     }
   ]
 }
