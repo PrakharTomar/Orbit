@@ -1,0 +1,8 @@
+ok   a full grid shows "All done" and Send to chat
+ok   nothing posted to the chat before sending
+ok   it says Sent to chat ✓ afterwards
+ok   the card is in the chat after sending
+ok   swiping the card starts a reply
+ok   the reply quotes the card
+ok   the reply is sent with the quote
+RESULT PASS

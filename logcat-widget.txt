@@ -1,0 +1,39 @@
+12-18 15:28:02.767  5264  5264 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 15:28:02.802  5264  5264 I AndroidRuntime: Using default boot image
+12-18 15:28:02.802  5264  5264 I AndroidRuntime: Leaving lock profiling enabled
+12-18 15:28:03.153  5264  5264 D AndroidRuntime: Calling main entry com.wetest.uia2.Main
+12-18 15:28:10.192  4134  4280 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=3d2b0409-2d07-4fd8-bb44-ae3cac2c94b3, tags={ com.google.android.apps.messaging.rcsprovisioning.RcsProvisioningListenableWorker, provisioning } ]
+12-18 15:28:12.627  5450  5496 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-18 15:28:13.425  5450  5602 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-18 15:28:19.794   519  2319 E RecoverySnapshotStorage: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-18 15:28:19.797   157  5180 E keystore2:     3: Error::Rc(r#SYSTEM_ERROR)
+12-18 15:28:21.943  5450  5599 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-18 15:28:22.231  5450  5599 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-18 15:28:29.517  5922  5922 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 15:28:29.526  5922  5922 I AndroidRuntime: Using default boot image
+12-18 15:28:29.528  5922  5922 I AndroidRuntime: Leaving lock profiling enabled
+12-18 15:28:29.695  5922  5922 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-18 15:28:29.832  5922  5922 I AndroidRuntime: VM exiting with result code 0.
+12-18 15:28:30.592  5935  5935 D WM-WrkMgrInitializer: Initializing WorkManager with default configuration.
+12-18 15:28:31.236  5935  5991 I ReactNativeJS: Running "main"
+12-18 15:28:47.335  2890  3030 I WM-WorkerWrapper: Worker result RETRY for Work [ id=8374fd96-aab8-43f5-a2a4-44119d4ad829, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.businessvoice.control.worker.ConstellationSyncWorker } ]
+12-18 15:29:17.115  5450  6236 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-18 15:29:17.121  5450  6236 I SemanticLocation: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-18 15:30:47.459  2890  3035 I WM-WorkerWrapper: Worker result RETRY for Work [ id=8374fd96-aab8-43f5-a2a4-44119d4ad829, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.businessvoice.control.worker.ConstellationSyncWorker } ]
+12-18 15:30:52.598  6631  6631 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 15:30:52.606  6631  6631 I AndroidRuntime: Using default boot image
+12-18 15:30:52.606  6631  6631 I AndroidRuntime: Leaving lock profiling enabled
+12-18 15:30:52.809  6631  6631 D AndroidRuntime: Calling main entry com.wetest.uia2.Main
+12-18 15:31:18.260  6667  6667 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 15:31:18.263  6667  6667 I AndroidRuntime: Using default boot image
+12-18 15:31:18.263  6667  6667 I AndroidRuntime: Leaving lock profiling enabled
+12-18 15:31:18.355  6667  6667 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-18 15:31:18.394  6667  6667 I AndroidRuntime: VM exiting with result code 0.
+12-18 15:31:19.255  6681  6681 D WM-WrkMgrInitializer: Initializing WorkManager with default configuration.
+12-18 15:31:19.832  6681  6736 I ReactNativeJS: Running "main"
+12-18 15:32:05.046  6932  6932 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-18 15:32:05.051  6932  6932 I AndroidRuntime: Using default boot image
+12-18 15:32:05.051  6932  6932 I AndroidRuntime: Leaving lock profiling enabled
+12-18 15:32:05.185  6932  6932 D AndroidRuntime: Calling main entry com.android.commands.appwidget.AppWidget
+12-18 15:32:05.186  6932  6932 D AndroidRuntime: Shutting down VM
+12-18 15:32:05.191  6932  6943 I AndroidRuntime: NOTE: attach of thread 'binder:6932_1' failed

@@ -1,0 +1,9 @@
+ok   the message is sent
+ok   no "edited" label yet
+ok   the menu has Edit for your own message
+ok   the edit bar shows
+ok   the box is filled with the text
+ok   the new text shows
+ok   edited label shows
+ok   the edit bar is gone
+RESULT PASS
