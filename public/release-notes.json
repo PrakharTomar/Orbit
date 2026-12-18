@@ -411,6 +411,28 @@
           "hi": "Agar Orbit kabhi full ho jaye, naye logon ko error ki jagah ek waiting list screen dikhegi. Jo pehle se group mein hain unpe koi asar nahi"
         }
       ]
+    },
+    {
+      "id": 24,
+      "date": "2026-12-18",
+      "title": "Send your photo grids, reply to anything, edit messages",
+      "added": [
+        {
+          "en": "Edit your own messages for 15 minutes: press and hold, then Edit. An “edited” tag shows next to the time",
+          "hi": "Apne messages 15 minute tak edit karo: dabake pakdo, phir Edit. Time ke saath “edit kiya” dikhega"
+        },
+        {
+          "en": "You can now reply to anything in the chat: photo game cards, plans, pledges, polls and games. Just swipe right",
+          "hi": "Chat mein ab kisi bhi cheez ko reply kar sakte ho: photo game cards, plans, pledges, polls aur games. Bas right swipe karo"
+        }
+      ],
+      "changed": [
+        {
+          "en": "Photo Bingo, Color Hunt and Alphabet Hunt wait for you: once the grid is full, check it, retake any photo, then tap Send to chat",
+          "hi": "Photo Bingo, Color Hunt aur Alphabet Hunt ab tumhara intezaar karte hain: grid poora hone pe check karo, koi bhi photo dobara lo, phir Chat mein bhejo dabao"
+        }
+      ],
+      "fixed": []
     }
   ],
   "apk": {
