@@ -70,8 +70,11 @@ results = {}
 tap(d(descriptionStartsWith='Chat'), 'chat tab'); time.sleep(3); calm()
 box = d(className='android.widget.EditText')
 tap(box, 'message box')
-box.set_text('Edit me please'); time.sleep(1)
-d(description='Send message').click(); time.sleep(3)
+for _ in range(3):
+    box.set_text('Edit me please'); time.sleep(2)
+    if (box.get_text() or '') == 'Edit me please':
+        break
+d(description='Send message').click(); time.sleep(4)
 d.press('back'); time.sleep(1)
 shot('sent')
 msg = d(text='Edit me please')

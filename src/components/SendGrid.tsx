@@ -11,8 +11,8 @@ export type GridGame = 'color-hunt' | 'photo-bingo' | 'alphabet-hunt';
 
 /** Shown under a grid once every square is filled: "Send to chat", then "Sent to chat ✓". */
 export function SendGrid({ gameId, filled, need }: { gameId: GridGame; filled: number; need: number }) {
-  const { messages, me, weekly, submitGrid, busy } = useStore();
-  if (filled < need) return null;
+  const { messages, me, weekly, submitGrid, busy, practice } = useStore();
+  if (practice || filled < need) return null; // (a practice round with a pretend group posts nothing)
   const day = gameId === 'alphabet-hunt' ? weekly.game.weekStart : todayIST();
   const sent = messages.some((m) => m.type === 'grid' && m.memberId === me.id && m.gameId === gameId && m.gameDay === day);
   if (sent)

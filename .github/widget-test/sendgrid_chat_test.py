@@ -67,10 +67,15 @@ def finish(results):
 
 start()
 results = {}
-found = scroll_to(d(text='Send to chat'))
+
+def find_send():
+    return scroll_to(d(text='Send to chat'), tries=8) or scroll_to(d(text='Send to chat'), tries=16, down=False)
+
+
+found = find_send()
 if not found:
     tap(d(descriptionStartsWith='Play'), 'play tab'); time.sleep(2)
-    found = scroll_to(d(text='Send to chat'))
+    found = find_send()
 shot('review-state')
 results['a full grid shows "All done" and Send to chat'] = found and bool(d(text='All done! Check your grid').exists)
 
@@ -81,7 +86,7 @@ shot('chat-before')
 # back to the grid and send it
 for tab in ['Today', 'Play']:
     tap(d(descriptionStartsWith=tab), tab); time.sleep(2)
-    if scroll_to(d(text='Send to chat'), tries=10):
+    if find_send():
         break
 d(text='Send to chat').click(); time.sleep(3)
 shot('after-send')
