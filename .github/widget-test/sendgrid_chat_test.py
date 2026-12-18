@@ -111,6 +111,7 @@ if results['the card is in the chat after sending']:
     b = card.info['bounds']
     y = (b['top'] + b['bottom']) // 2
     d.swipe(int(w * 0.2), y, int(w * 0.8), y, 0.35); time.sleep(1.2)
+    calm(); time.sleep(1); calm()
     shot('reply-bar')
     results['swiping the card starts a reply'] = bool(d(description='Cancel reply').exists)
     results['the reply quotes the card'] = bool(d(textContains='Finished a photo game').exists)
@@ -118,6 +119,7 @@ if results['the card is in the chat after sending']:
     if box.exists:
         box.set_text('great grid'); time.sleep(1)
         send_box(); time.sleep(3)
+        calm(); time.sleep(1); calm()
         shot('sent-reply')
         results['the reply is sent with the quote'] = bool(d(text='great grid').exists) and not d(description='Cancel reply').exists
 finish(results)

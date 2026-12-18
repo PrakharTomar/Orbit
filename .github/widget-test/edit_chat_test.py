@@ -87,15 +87,16 @@ for _ in range(3):
         break
 send_box(); time.sleep(4)
 d.press('back'); time.sleep(1)
+calm(); time.sleep(1); calm()
 shot('sent')
 msg = d(text='Edit me please')
 results['the message is sent'] = bool(msg.exists)
 if msg.exists:
     results['no "edited" label yet'] = not d(textContains='edited').exists
-    msg.long_click(); time.sleep(1.5)
+    msg.long_click(); time.sleep(1.5); calm()
     shot('menu')
     results['the menu has Edit for your own message'] = bool(d(text='✏️ Edit').exists)
-    d(text='✏️ Edit').click(); time.sleep(1.5)
+    d(text='✏️ Edit').click(); time.sleep(1.5); calm()
     shot('editing')
     results['the edit bar shows'] = bool(d(text='Editing message').exists)
     box = d(className='android.widget.EditText')
@@ -103,6 +104,7 @@ if msg.exists:
     box.set_text('Edit me please, fixed'); time.sleep(1)
     send_box(); time.sleep(3)
     d.press('back'); time.sleep(1)
+    calm(); time.sleep(1); calm()
     shot('edited')
     results['the new text shows'] = bool(d(text='Edit me please, fixed').exists)
     results['edited label shows'] = bool(d(textContains='edited').exists)
