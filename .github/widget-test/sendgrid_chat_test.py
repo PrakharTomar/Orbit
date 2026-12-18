@@ -40,6 +40,7 @@ def tap(sel, name, tries=20):
 
 def scroll_to(sel, tries=14, down=True):
     for _ in range(tries):
+        calm()
         if bool(sel.exists):
             return True
         if down:
@@ -48,6 +49,16 @@ def scroll_to(sel, tries=14, down=True):
             d.swipe(int(w * 0.5), int(h * 0.35), int(w * 0.5), int(h * 0.7), 0.25)
         time.sleep(0.8)
     return bool(sel.exists)
+
+
+def send_box():
+    for _ in range(8):
+        calm()
+        if bool(d(description='Send message').exists):
+            d(description='Send message').click()
+            return True
+        time.sleep(1)
+    return False
 
 
 def start():
@@ -106,7 +117,7 @@ if results['the card is in the chat after sending']:
     box = d(className='android.widget.EditText')
     if box.exists:
         box.set_text('great grid'); time.sleep(1)
-        d(description='Send message').click(); time.sleep(3)
+        send_box(); time.sleep(3)
         shot('sent-reply')
         results['the reply is sent with the quote'] = bool(d(text='great grid').exists) and not d(description='Cancel reply').exists
 finish(results)

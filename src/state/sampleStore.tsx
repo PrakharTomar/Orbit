@@ -183,8 +183,8 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
       ],
     },
   ]);
-  const game = useMemo(() => gameOfTheDay(SAMPLE_GROUP.id, today, undefined, practice?.game), [today, practice?.game]);
-  const week = useMemo(() => weeklyGame(today, practice?.weekly), [today, practice?.weekly]);
+  const game = useMemo(() => gameOfTheDay(SAMPLE_GROUP.id, today, undefined, practice?.game ?? (process.env.EXPO_PUBLIC_FULL_GRID ? 'photo-bingo' : undefined)), [today, practice?.game]);
+  const week = useMemo(() => weeklyGame(today, practice?.weekly ?? (process.env.EXPO_PUBLIC_FULL_GRID ? 'alphabet-hunt' : undefined)), [today, practice?.weekly]);
   const seeds = useMemo(() => sampleEntries(today, week.weekStart), [today, week.weekStart]);
   const [entries, setEntries] = useState<GameEntry[]>(seeds.today);
   const [weekEntries, setWeekEntries] = useState<GameEntry[]>(seeds.week);

@@ -40,6 +40,7 @@ def tap(sel, name, tries=20):
 
 def scroll_to(sel, tries=14, down=True):
     for _ in range(tries):
+        calm()
         if bool(sel.exists):
             return True
         if down:
@@ -48,6 +49,16 @@ def scroll_to(sel, tries=14, down=True):
             d.swipe(int(w * 0.5), int(h * 0.35), int(w * 0.5), int(h * 0.7), 0.25)
         time.sleep(0.8)
     return bool(sel.exists)
+
+
+def send_box():
+    for _ in range(8):
+        calm()
+        if bool(d(description='Send message').exists):
+            d(description='Send message').click()
+            return True
+        time.sleep(1)
+    return False
 
 
 def start():
@@ -74,7 +85,7 @@ for _ in range(3):
     box.set_text('Edit me please'); time.sleep(2)
     if (box.get_text() or '') == 'Edit me please':
         break
-d(description='Send message').click(); time.sleep(4)
+send_box(); time.sleep(4)
 d.press('back'); time.sleep(1)
 shot('sent')
 msg = d(text='Edit me please')
@@ -90,7 +101,7 @@ if msg.exists:
     box = d(className='android.widget.EditText')
     results['the box is filled with the text'] = 'Edit me please' in (box.get_text() or '')
     box.set_text('Edit me please, fixed'); time.sleep(1)
-    d(description='Send message').click(); time.sleep(3)
+    send_box(); time.sleep(3)
     d.press('back'); time.sleep(1)
     shot('edited')
     results['the new text shows'] = bool(d(text='Edit me please, fixed').exists)
