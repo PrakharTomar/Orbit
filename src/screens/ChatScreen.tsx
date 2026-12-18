@@ -40,6 +40,7 @@ import { useStore } from '../state/store';
 import { Member, Message, planStatus, Reaction, ReplyRef, UNKNOWN_MEMBER, VoiceNote } from '../state/types';
 import { colors, fonts, onBright, outline, type } from '../theme';
 import { tr } from '../lib/i18n';
+import { quoteText } from '../lib/quoteText';
 import { dayNumber, todayIST } from '../lib/dates';
 import { useKeyboardInset } from '../lib/useKeyboardInset';
 import { spot } from '../tour/spots';
@@ -95,6 +96,7 @@ export function ChatScreen({
   const [reporting, setReporting] = useState<string | null>(null);
   const [picked, setPicked] = useState<Message | null>(null); // long-pressed message: react or reply
   const [replyTo, setReplyTo] = useState<ReplyRef | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null); // your text message being edited
   const input = useRef<TextInputInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const root = useRef<ViewInstance>(null);
@@ -217,7 +219,8 @@ export function ChatScreen({
   }
 
   function startReply(msg: Message) {
-    if (!isBubble(msg)) return;
+    if (msg.id.startsWith('tmp-')) return;
+    setEditing(null);
     setReplyTo({ kind: 'message', id: msg.id, memberId: msg.memberId, text: previewText(msg) });
     setPicked(null);
     setTimeout(() => input.current?.focus(), 50);
@@ -283,7 +286,25 @@ export function ChatScreen({
     },
   };
 
+  // Plans, pledges, games, polls and photo-game cards can be swiped to reply to, like any message.
   function render(msg: Message, prev?: Message) {
+    const node = renderInner(msg, prev);
+    if (!node || isBubble(msg)) return node;
+    return (
+      <SwipeToReply
+        key={msg.id}
+        enabled
+        onReply={() => startReply(msg)}
+        onLayout={(y) => {
+          msgTops.current[msg.id] = y;
+        }}
+      >
+        {node}
+      </SwipeToReply>
+    );
+  }
+
+  function renderInner(msg: Message, prev?: Message) {
     if (msg.type === 'plan') {
       const plan = plans.find((p) => p.id === msg.planId);
       if (!plan) return null;
@@ -328,36 +349,21 @@ export function ChatScreen({
     }
     if (msg.type === 'round') {
       return (
-        <View
-          key={msg.id}
-          onLayout={(e) => {
-            msgTops.current[msg.id] = e.nativeEvent.layout.y;
-          }}
-        >
+        <View key={msg.id}>
           <RoundCard roundId={msg.roundId} />
         </View>
       );
     }
     if (msg.type === 'grid') {
       return (
-        <View
-          key={msg.id}
-          onLayout={(e) => {
-            msgTops.current[msg.id] = e.nativeEvent.layout.y;
-          }}
-        >
+        <View key={msg.id}>
           <GridDoneCard msg={msg} />
         </View>
       );
     }
     if (msg.type === 'poll') {
       return (
-        <View
-          key={msg.id}
-          onLayout={(e) => {
-            msgTops.current[msg.id] = e.nativeEvent.layout.y;
-          }}
-        >
+        <View key={msg.id}>
           <PollCard pollId={msg.pollId} askedBy={msg.memberId} />
         </View>
       );
@@ -560,6 +566,20 @@ export function ChatScreen({
               <Pressable onPress={() => startReply(picked)} style={styles.actionBtn} accessibilityRole="button">
                 <Text style={type.bodyStrong}>{tr('↩ Reply')}</Text>
               </Pressable>
+              {picked.type === 'text' && picked.memberId === me.id && !picked.id.startsWith('tmp-') && picked.at && Date.now() - Date.parse(picked.at) < EDIT_WINDOW_MS && (
+                <Pressable
+                  onPress={() => {
+                    setEditing({ id: picked.id, text: picked.text });
+                    setReplyTo(null);
+                    setPicked(null);
+                    setTimeout(() => input.current?.focus(), 50);
+                  }}
+                  style={styles.actionBtn}
+                  accessibilityRole="button"
+                >
+                  <Text style={type.bodyStrong}>{tr('✏️ Edit')}</Text>
+                </Pressable>
+              )}
               {picked.type === 'text' && (
                 <Pressable
                   onPress={async () => {
@@ -658,7 +678,20 @@ export function ChatScreen({
             </Pressable>
           </View>
         )}
-        <Composer inputRef={input} replyTo={replyTo} clearReply={() => setReplyTo(null)} />
+        {editing && (
+          <View style={styles.replyBar}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sender}>{tr('Editing message')}</Text>
+              <Text style={type.small} numberOfLines={1}>
+                {editing.text}
+              </Text>
+            </View>
+            <Pressable onPress={() => setEditing(null)} accessibilityRole="button" accessibilityLabel={tr('Cancel edit')} style={{ padding: 6 }}>
+              <Text style={type.bodyStrong}>✕</Text>
+            </Pressable>
+          </View>
+        )}
+        <Composer inputRef={input} replyTo={replyTo} clearReply={() => setReplyTo(null)} editing={editing} clearEditing={() => setEditing(null)} />
         <PhotoViewer
           photo={viewing}
           who={viewing ? (viewing.memberId === me.id ? tr('You') : byId(viewing.memberId).name) : ''}
@@ -771,7 +804,10 @@ const Bubble = React.memo(function Bubble({
             ) : msg.type === 'text' ? (
               <Text style={[type.body, mine && { color: colors.onAccent }]}>{msg.text}</Text>
             ) : null}
-            <Text style={[styles.time, mine && { color: colors.onAccentSoft }]}>{msg.time}</Text>
+            <Text style={[styles.time, mine && { color: colors.onAccentSoft }]}>
+              {msg.type === 'text' && msg.edited ? `${tr('edited')} · ` : ''}
+              {msg.time}
+            </Text>
           </Pressable>
           <ReactionPills list={list} meId={meId} onPress={() => act.current.pick(msg)} />
           {seen ? <Text style={styles.seen}>{seen}</Text> : null}
@@ -785,12 +821,16 @@ function Composer({
   inputRef,
   replyTo,
   clearReply,
+  editing,
+  clearEditing,
 }: {
   inputRef: React.RefObject<TextInputInstance | null>;
   replyTo: ReplyRef | null;
   clearReply: () => void;
+  editing: { id: string; text: string } | null;
+  clearEditing: () => void;
 }) {
-  const { group, busy, sendMessage, sendTyping, sendPhoto, sendAudio, voiceSupported } = useStore();
+  const { group, busy, sendMessage, editMessage, sendTyping, sendPhoto, sendAudio, voiceSupported } = useStore();
   const [draft, setDraft] = useState('');
   const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
@@ -806,8 +846,24 @@ function Composer({
     if (uri) setPendingPhoto(uri);
   }
 
+  // Starting an edit puts the message's text in the box; cancelling (or sending) empties it again.
+  const lastEdit = useRef<string | null>(null);
+  useEffect(() => {
+    if (editing && lastEdit.current !== editing.id) setDraft(editing.text);
+    else if (!editing && lastEdit.current) setDraft('');
+    lastEdit.current = editing?.id ?? null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+
   async function send() {
     const text = draft.trim();
+    if (editing) {
+      if (!text || busy) return;
+      const id = editing.id;
+      const ok = text === editing.text ? true : await editMessage(id, text);
+      if (ok) clearEditing();
+      return;
+    }
     if (pendingPhoto) {
       const uri = pendingPhoto;
       setPendingPhoto(null);
@@ -911,6 +967,8 @@ function Composer({
 }
 
 /** A chat bubble (text, photo or voice), as opposed to a plan, pledge or game card. */
+const EDIT_WINDOW_MS = 15 * 60 * 1000; // matches public.edit_message
+
 function isBubble(m: Message): m is Extract<Message, { type: 'text' | 'voice' | 'photo' | 'audio' }> {
   return m.type === 'text' || m.type === 'voice' || m.type === 'photo' || m.type === 'audio';
 }
@@ -920,8 +978,7 @@ function previewText(m: Message): string {
   if (m.type === 'text') return m.text;
   if (m.type === 'photo') return m.caption ? `📷 ${m.caption}` : tr('📷 Photo');
   if (m.type === 'audio' || m.type === 'voice') return tr('🎙️ Voice note');
-  if (m.type === 'grid') return tr('📸 Finished a photo game');
-  return '';
+  return quoteText(m.type);
 }
 
 /** A game's grid picture or the weekly collage (their captions start with these): these get a Save button. */

@@ -19,7 +19,7 @@ on:
 
 # Which test to run: add_widget.py (home-screen widget) or chat_test.py (chat and group sheet).
 env:
-  TEST_SCRIPT: add_widget.py
+  TEST_SCRIPT: sendgrid_chat_test.py edit_chat_test.py
 
 permissions:
   contents: write
@@ -66,6 +66,7 @@ jobs:
           EXPO_PUBLIC_WIDGET_DEMO: ${{ contains(env.TEST_SCRIPT, 'widget') && '1' || '' }}
           EXPO_PUBLIC_SAMPLE_APP: ${{ contains(env.TEST_SCRIPT, 'chat') && '1' || '' }}
           EXPO_PUBLIC_FAKE_APK: ${{ contains(env.TEST_SCRIPT, 'update') && '1' || '' }}
+          EXPO_PUBLIC_FULL_GRID: ${{ contains(env.TEST_SCRIPT, 'sendgrid') && '1' || '' }}
           EXPO_PUBLIC_TEST_SHA: ${{ github.sha }}
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
       - uses: actions/upload-artifact@v4
@@ -94,6 +95,7 @@ jobs:
           EXPO_PUBLIC_WIDGET_DEMO: ${{ contains(env.TEST_SCRIPT, 'widget') && '1' || '' }}
           EXPO_PUBLIC_SAMPLE_APP: ${{ contains(env.TEST_SCRIPT, 'chat') && '1' || '' }}
           EXPO_PUBLIC_FAKE_APK: ${{ contains(env.TEST_SCRIPT, 'update') && '1' || '' }}
+          EXPO_PUBLIC_FULL_GRID: ${{ contains(env.TEST_SCRIPT, 'sendgrid') && '1' || '' }}
           EXPO_PUBLIC_TEST_SHA: ${{ github.sha }}
         run: |
           npx eas-cli@25 channel:create emulator-test --non-interactive || true

@@ -109,7 +109,7 @@ export type TalkSignal = {
 
 // `day` is the India-time date the message was sent (YYYY-MM-DD), for the date labels in Chat.
 export type Message = { day?: string; at?: string } & (
-  | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean; replyTo?: ReplyRef }
+  | { id: string; type: 'text'; memberId: string; text: string; time: string; pending?: boolean; replyTo?: ReplyRef; edited?: boolean }
   | { id: string; type: 'plan'; time: string; planId: string; memberId: string }
   | { id: string; type: 'voice'; time: string; voiceId: string; memberId: string }
   | { id: string; type: 'pledge'; time: string; pledgeId: string; memberId: string }
@@ -386,6 +386,8 @@ export type Store = {
 
   /** Attach the picture of your finished grid to its chat card (made off screen by GridPictureMaker). */
   attachGridPicture: (messageId: string, uri: string) => Promise<void>;
+  /** Post your finished photo grid to the chat (the last step, after you have looked it over). */
+  submitGrid: (gameId: 'color-hunt' | 'photo-bingo' | 'alphabet-hunt') => Promise<boolean>;
 
   rounds: LiveRound[]; // live rounds from the last two days, newest first
   startRound: (gameId: GameId | PartyGameId) => Promise<string | null>; // the new round's id
@@ -411,6 +413,8 @@ export type Store = {
   /** When each person last had this group's chat open (for "Seen by" and unread counts). */
   seenAt: Record<string, string | null>;
   sendMessage: (text: string, replyTo?: ReplyRef) => Promise<void>;
+  /** Change the text of your own message (allowed for 15 minutes after sending). */
+  editMessage: (id: string, text: string) => Promise<boolean>;
   sendPhoto: (uri: string, caption?: string, replyTo?: ReplyRef) => Promise<void>;
   sendAudio: (uri: string, durationMs: number, replyTo?: ReplyRef) => Promise<void>;
   reactions: Record<string, Reaction[]>; // "message:<id>" or "post:<id>" -> everyone's reactions

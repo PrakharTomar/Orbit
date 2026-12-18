@@ -1635,4 +1635,18 @@ export const HINGLISH: Record<string, string> = {
   'Checking…': 'Check ho raha hai…',
   'Check again': 'Phir check karo',
   'Orbit is full right now. You’re on the waiting list and can join as soon as there’s room.': 'Orbit abhi full hai. Tum waiting list pe ho, jagah khulte hi join kar sakoge.',
+  // Send a finished photo grid, reply to any card, edit a message
+  'Sent to chat ✓': 'Chat mein bhej diya ✓',
+  'Your friends can see it now. Retaking a photo here won’t post it again.': 'Ab dost isse dekh sakte hain. Yahan photo dobara kheenchne se ye phir se post nahi hoga.',
+  'All done! Check your grid': 'Ho gaya! Apna grid check karo',
+  'Tap any square to retake it. Nobody sees this until you send it.': 'Kisi bhi square pe tap karke photo dobara lo. Jab tak bhejoge nahi, koi nahi dekhega.',
+  'Send to chat': 'Chat mein bhejo',
+  '📅 Plan': '📅 Plan',
+  '🤝 Pledge': '🤝 Pledge',
+  '🎮 Game': '🎮 Game',
+  '✏️ Edit': '✏️ Edit karo',
+  'Editing message': 'Message edit ho raha hai',
+  'Cancel edit': 'Edit cancel karo',
+  'edited': 'edit kiya',
+  'You can only edit a message for 15 minutes.': 'Message sirf 15 minute tak edit ho sakta hai.',
 };

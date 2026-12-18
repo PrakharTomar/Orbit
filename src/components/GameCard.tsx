@@ -19,6 +19,7 @@ import { SecretMission } from './games/SecretMission';
 import { AlphabetHunt } from './games/AlphabetHunt';
 import { huntColorOf, isGridGame, shortRange } from '../lib/daily';
 import { tr } from '../lib/i18n';
+import { SendGrid } from './SendGrid';
 
 const TINT: Record<string, string> = {
   'color-hunt': colors.tintPeach,
@@ -160,6 +161,9 @@ function PhotoGrid() {
           </Pressable>
         ))}
       </Grid>
+      {!liveRound && (game.id === 'color-hunt' || game.id === 'photo-bingo') && (
+        <SendGrid gameId={game.id} filled={myCells.filter(Boolean).length} need={9} />
+      )}
     </>
   );
 }

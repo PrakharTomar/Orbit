@@ -341,6 +341,15 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
         setRevealed((r) => ({ ...r, [`${gameId}|${authorId}|${day ?? today}`]: secrets[`${gameId}|${authorId}`] ?? null }));
       },
       practice: isPractice,
+      submitGrid: async (gameId) => {
+        const gameDay = gameId === 'alphabet-hunt' ? week.weekStart : today;
+        setMessages((ms) =>
+          ms.some((m) => m.type === 'grid' && m.memberId === ME && m.gameId === gameId && m.gameDay === gameDay)
+            ? ms
+            : [...ms, { id: `g${Date.now()}`, type: 'grid', memberId: ME, gameId, gameDay, photo: null, time: timeNow(), day: todayIST(), at: new Date().toISOString() }]
+        );
+        return true;
+      },
       attachGridPicture: async (messageId, uri) => {
         setMessages((ms) => ms.map((m) => (m.id === messageId && m.type === 'grid' ? { ...m, photo: { uri } } : m)));
       },
@@ -611,6 +620,12 @@ export function SampleStoreProvider({ children, practice }: { children: React.Re
             ]);
           }, 3400);
         }
+      },
+      editMessage: async (id, text) => {
+        const t = text.trim();
+        if (!t) return false;
+        setMessages((ms) => ms.map((m) => (m.id === id && m.type === 'text' && m.text !== t ? { ...m, text: t, edited: true } : m)));
+        return true;
       },
       shop,
       buy: async (item, arg) => {

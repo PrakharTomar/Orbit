@@ -48,6 +48,12 @@ export function sampleEntries(today: string, weekStart: string): { today: GameEn
   rows.push(entry('dev', 'hum-it', today, { value: 'sample' }));
 
   const week: GameEntry[] = [];
+  // Emulator tests only: your own grids are already full, so the "Send to chat" step can be tested.
+  if (process.env.EXPO_PUBLIC_FULL_GRID) {
+    for (const gameId of ['color-hunt', 'photo-bingo'])
+      for (let i = 0; i < 9; i++) rows.push(entry(ME, gameId, today, { cell: i, photo: gridPhotos[i] }));
+    for (let i = 0; i < 26; i++) week.push(entry(ME, 'alphabet-hunt', weekStart, { cell: i, photo: gridPhotos[i % gridPhotos.length] }));
+  }
   [0, 1, 2, 12, 18].forEach((cell, i) => week.push(entry('riya', 'alphabet-hunt', weekStart, { cell, photo: gridPhotos[i] })));
   [0, 7, 11].forEach((cell, i) => week.push(entry('kabir', 'alphabet-hunt', weekStart, { cell, photo: gridPhotos[i + 3] })));
   week.push(entry('riya', 'secret-mission', weekStart, { value: 'done' }));

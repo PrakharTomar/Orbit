@@ -60,6 +60,7 @@ import {
 import { deriveGame, hasPlayed } from './gameDerive';
 import { StoreHost } from './context';
 import { lang, tr, trMessage } from '../lib/i18n';
+import { quoteText } from '../lib/quoteText';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -223,7 +224,7 @@ async function loadMessages(gid: string) {
   const full = await db()
     .from('messages')
     .select(
-      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, game_id, game_day, created_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, game_id, game_day, created_at, edited_at, reply_to, reply_post, rt:reply_to(user_id, body, kind), rp:reply_post(user_id, photo_path)'
     )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
@@ -233,7 +234,7 @@ async function loadMessages(gid: string) {
   return db()
     .from('messages')
     .select(
-      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, game_id, game_day, created_at, reply_to, reply_post'
+      'id, user_id, kind, body, plan_id, voice_id, pledge_id, photo_path, audio_path, duration_ms, round_id, poll_id, game_id, game_day, created_at, edited_at, reply_to, reply_post'
     )
     .eq('group_id', gid)
     .order('created_at', { ascending: false })
@@ -625,9 +626,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
         kind: 'message',
         id: String(m.reply_to),
         memberId: q?.user_id ?? 'unknown',
-        text: q
-          ? (q.body ?? (q.kind === 'voice' || q.kind === 'audio' ? tr('🎙️ Voice note') : q.kind === 'photo' ? tr('📷 Photo') : tr('Earlier message')))
-          : tr('Earlier message'),
+        text: q ? quoteText(q.kind, q.body) : tr('Earlier message'),
       };
     } else if (m.reply_post)
       replyTo = {
@@ -643,7 +642,7 @@ async function loadGroupData(gid: string, uid: string, today: string, startDay?:
       return { ...base, type: 'photo', photo: urls[m.photo_path] ? { uri: urls[m.photo_path] } : null, caption: m.body ?? undefined, replyTo };
     if (m.kind === 'audio')
       return { ...base, type: 'audio', url: voiceUrls[m.audio_path] ?? null, durationMs: m.duration_ms ?? 0, replyTo, expired: m.audio_path === 'expired' };
-    return { ...base, type: 'text', text: m.body ?? '', replyTo };
+    return { ...base, type: 'text', text: m.body ?? '', replyTo, edited: !!m.edited_at };
   });
 
   const reactions: Record<string, Reaction[]> = {};
@@ -882,7 +881,7 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           kind: 'message',
           id: String(row.reply_to),
           memberId: orig?.memberId ?? 'unknown',
-          text: orig?.type === 'text' ? orig.text : tr('Earlier message'),
+          text: orig ? quoteText(orig.type, orig.type === 'text' ? orig.text : orig.type === 'photo' ? orig.caption : null) : tr('Earlier message'),
         };
       } else if (!replyTo && row.reply_post) {
         const owner = d.members.find((m) => m.postId === row.reply_post);
@@ -997,7 +996,13 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `group_id=eq.${groupId}` }, (change: any) => {
         if (table === 'messages' && change.eventType === 'INSERT') stopTyping(change.new?.user_id);
         if (table === 'messages' && change.eventType === 'INSERT' && change.new?.kind === 'text') addTextMessage(change.new);
-        else if (table === 'group_members' && change.eventType === 'UPDATE' && isSeenOnly(change.new))
+        else if (table === 'messages' && change.eventType === 'UPDATE' && change.new?.kind === 'text' && change.new?.edited_at) {
+          // Someone edited a message: change just that one.
+          const row = change.new;
+          setData((d) =>
+            d ? { ...d, messages: d.messages.map((m) => (m.id === String(row.id) && m.type === 'text' ? { ...m, text: row.body ?? m.text, edited: true } : m)) } : d
+          );
+        } else if (table === 'group_members' && change.eventType === 'UPDATE' && isSeenOnly(change.new))
           setSeen(change.new.user_id, change.new.chat_seen_at);
         // A party game moving on changes its round row on every move; the game screen follows those
         // itself, so the app only reloads when a round starts or ends.
@@ -1398,6 +1403,15 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
       },
       practice: false,
 
+      submitGrid: async (gameId) => {
+        let ok = false;
+        await act(async () => {
+          const { error } = await db().rpc('submit_grid', { gid, game: gameId, d: today });
+          if (error) throw error;
+          ok = true;
+        });
+        return ok;
+      },
       attachGridPicture: async (messageId, uri) => {
         if (!gid || !uid) return;
         const path = await uploadPhoto(uri, gid, uid, today, 0.8);
@@ -1681,6 +1695,19 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         addTextMessage(row, tempId, replyTo);
+      },
+      editMessage: async (id, text) => {
+        const t = text.trim();
+        if (!t) return false;
+        const { error } = await db().rpc('edit_message', { mid: Number(id), new_body: t });
+        if (error) {
+          show(/15 minutes/.test(error.message) ? tr('You can only edit a message for 15 minutes.') : friendly(error), 'error');
+          return false;
+        }
+        setData((d) =>
+          d ? { ...d, messages: d.messages.map((m) => (m.id === id && m.type === 'text' && m.text !== t ? { ...m, text: t, edited: true } : m)) } : d
+        );
+        return true;
       },
       isAdmin: group?.role === 'admin',
       renameGroup: (name) =>

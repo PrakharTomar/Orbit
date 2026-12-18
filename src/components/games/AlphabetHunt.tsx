@@ -9,6 +9,7 @@ import { Avatar } from '../ui';
 import { Grid } from '../Grid';
 import { gameStyles, useMembers } from './shared';
 import { tr } from '../../lib/i18n';
+import { SendGrid } from '../SendGrid';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -52,6 +53,7 @@ export function AlphabetHunt() {
           );
         })}
       </Grid>
+      <SendGrid gameId="alphabet-hunt" filled={mine.size} need={26} />
       {board.length > 0 && (
         <View style={{ gap: 6 }}>
           <Text style={type.small}>{tr('Who’s ahead')}</Text>
